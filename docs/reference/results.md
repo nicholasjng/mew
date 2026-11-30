@@ -14,7 +14,7 @@ Gzipped archives grow by one gzip member per `--append`.
     "num_cpus": 10,
     "cpu_scaling_enabled": false,
     "python": {"version": "3.15.0", "implementation": "cpython", "free_threaded_build": false, "gil_enabled": true},
-    "vcs": {"backend": "git", "commit": "4f1c…", "dirty": false},
+    "vcs": {"backend": "git", "commit": "4f1c…", "commit_date": "2026-05-18T16:42:07Z", "dirty": false},
     "dataset": {"name": "uniform-1k", "size": 1000}
   },
   "name": "benchmarks/bench_sort.py::bench_sort[n=1000]",

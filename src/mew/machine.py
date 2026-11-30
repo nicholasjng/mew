@@ -16,6 +16,7 @@ import os
 import platform
 import sys
 import sysconfig
+import time
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
@@ -161,6 +162,11 @@ def _run(cwd: Path | None, program: str, *args: str) -> str | None:
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
+# A commit's committer date in UTC, as a run's date is written, to the second.
+_DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+_JJ_DATE = f'timestamp().utc().format("{_DATE_FORMAT}")'
+
+
 def _jj(cwd: Path | None) -> dict[str, Any] | None:
     # One process for all fields. jj snapshots the working copy first,
     # so uncommitted edits show up as dirty.
@@ -172,16 +178,18 @@ def _jj(cwd: Path | None) -> dict[str, Any] | None:
         "-r",
         "@",
         "-T",
-        'commit_id ++ " " ++ change_id.short(12) ++ " " ++ if(empty, "clean", "dirty") ++ "\\n"'
-        ' ++ parents.map(|c| c.commit_id() ++ " " ++ c.change_id().short(12)).join("\\n")',
+        f'commit_id ++ " " ++ change_id.short(12) ++ " " ++ committer.{_JJ_DATE}'
+        ' ++ " " ++ if(empty, "clean", "dirty") ++ "\\n"'
+        ' ++ parents.map(|c| c.commit_id() ++ " " ++ c.change_id().short(12)'
+        f' ++ " " ++ c.committer().{_JJ_DATE}).join("\\n")',
     )
     if not out:
         return None
     lines = out.splitlines()
     head = lines[0].split()
-    if len(head) != 3 or any(len(p.split()) != 2 for p in lines[1:]):
+    if len(head) != 4 or any(len(p.split()) != 3 for p in lines[1:]):
         return None
-    commit, change_id, state = head
+    commit, change_id, date, state = head
     dirty = state == "dirty"
     parents = [p.split() for p in lines[1:]]
     # @'s commit id changes with every snapshot, and an empty @ is abandoned at
@@ -189,9 +197,15 @@ def _jj(cwd: Path | None) -> dict[str, Any] | None:
     # HEAD: the parent, with the parent's change when @ adds nothing. A merge
     # or a child of the root has no such parent, so @ stands for itself.
     if len(parents) == 1 and parents[0][0].strip("0"):  # the root commit is all zeros
-        base, base_change = parents[0]
+        base, base_change, date = parents[0]
         commit, change_id = base, change_id if dirty else base_change
-    return {"backend": "jj", "change_id": change_id, "commit": commit, "dirty": dirty}
+    return {
+        "backend": "jj",
+        "change_id": change_id,
+        "commit": commit,
+        "commit_date": date,
+        "dirty": dirty,
+    }
 
 
 def _git(cwd: Path | None) -> dict[str, Any] | None:
@@ -200,6 +214,9 @@ def _git(cwd: Path | None) -> dict[str, Any] | None:
         return None
     commit, _, branch = out.partition("\n")
     info: dict[str, Any] = {"backend": "git", "commit": commit}
+    date = _run(cwd, "git", "log", "-1", "--format=%ct", commit)
+    if date and date.isdigit():
+        info["commit_date"] = time.strftime(_DATE_FORMAT, time.gmtime(int(date)))
     # Tracked changes only: untracked results or build artifacts don't change what
     # was benchmarked. A failed status, e.g. a timeout, leaves the state unknown
     # rather than clean.
@@ -229,6 +246,7 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any]:
         ``{"vcs": {...}}`` with backend, commit, and dirty state, or ``{}``.
         ``commit`` is the last commit the working copy builds on, ``HEAD`` in
         git and ``@-`` in jj, and ``dirty`` says whether it has edits on top.
+        ``commit_date`` is when that commit was committed, in UTC.
         jj also records the ``change_id``: the parent's for a clean working
         copy, else the working copy's own, which survives rewrites. ``dirty``
         is left out when ``git status`` fails, e.g. times out.
