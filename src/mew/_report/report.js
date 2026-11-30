@@ -12,15 +12,21 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const FONT = getComputedStyle(document.body).fontFamily;
 const H = 180, MAX_CASES = 5, GRID_MAX = 12;
-const state = { machine: 0, metric: D.metrics[0].key, range: null, layout: 'auto', sort: 'attention' };
+const state = { machine: 0, metric: D.metrics[0].key, range: null, layout: 'auto', sort: 'attention', axis: 'commit' };
+// A range ending at the newest point is kept as its length, so a link follows new points.
+let lastN = null;
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
   if (k === 'm' && D.machines[+v]) state.machine = +v;
   if (k === 'metric' && D.metrics.some(m => m.key === v)) state.metric = v;
   if (k === 'r' && /^\d+-\d+$/.test(v)) state.range = v.split('-').map(Number);
+  if (k === 'last' && /^\d+$/.test(v) && +v > 0) lastN = +v;
   if (k === 'layout' && ['auto', 'grid', 'table'].includes(v)) state.layout = v;
   if (k === 'sort' && ['attention', 'change', 'name'].includes(v)) state.sort = v;
+  if (k === 'x' && v === 'date') state.axis = 'date';
 }
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Cached per rebuild: draw hooks ask for a colour per step and per row.
+const cssCache = new Map();
+const css = n => cssCache.get(n) ?? cssCache.set(n, getComputedStyle(document.documentElement).getPropertyValue(n).trim()).get(n);
 const M = () => D.machines[state.machine];
 const meta = () => D.metrics.find(m => m.key === state.metric);
 const nRuns = () => M().points.length;
@@ -177,15 +183,18 @@ function vline(u, x, color, dash, text) {
 function axes(kind) {
   const common = { stroke: css('--muted'), grid: { stroke: css('--grid'), width: 1 }, ticks: { show: false }, font: `10px ${FONT}` };
   return [
-    { ...common, space: 70, size: 22, incrs: [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000],
-      values: (u, s) => s.map(v => Number.isInteger(v) ? short(v) : '') },
-    { ...common, size: 66, values: (u, s) => s.map(v => fmt(v, kind)) },
+    { ...common, space: state.axis === 'date' ? 95 : 70, size: 22, incrs: [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000],
+      // A commit's date, as the axis is commits: a point without one keeps its hash.
+      values: (u, s) => s.map(v => !Number.isInteger(v) ? '' : state.axis === 'date' && run(v)?.t ? run(v).t.slice(0, 10) : short(v)) },
+    // Byte counts tick at powers of two, which their binary units print as round numbers.
+    { ...common, size: 66, values: (u, s) => s.map(v => fmt(v, kind)), ...(kind.startsWith('bytes') ? { incrs: Array.from({ length: 50 }, (_, k) => 2 ** k) } : {}) },
   ];
 }
-const yRange = (u, min, max) => {
+// Span at least `rel` of the middle either side, as the sparklines do, so noise doesn't fill the chart.
+const yRange = rel => (u, min, max) => {
   if (min == null) return [0, 1];
-  const pad = (max - min) * 0.1 || Math.abs(max) * 0.05 || 1;
-  return [min - pad, max + pad];
+  const mid = (min + max) / 2, half = Math.max((max - min) / 2 * 1.2, Math.abs(mid) * rel) || 1;
+  return [mid - half, mid + half];
 };
 
 // ---- the full chart for one item -----------------------------------------------------
@@ -215,7 +224,8 @@ function valueHTML(it, pos) {
 }
 function makePlot(el, valEl, it) {
   const cs = colors(), card = css('--card');
-  const aside = c => ({ stroke: c, paths: () => null, points: { show: true, size: 7, width: 1.5, fill: card, stroke: c } });
+  // auto: false keeps a dirty run, which can lie anywhere, from setting the y range.
+  const aside = c => ({ auto: false, stroke: c, paths: () => null, points: { show: true, size: 7, width: 1.5, fill: card, stroke: c } });
   const series = it.family
     ? [{}, ...it.cases.map((c, j) => ({ stroke: cs[j], width: 1.5, spanGaps: false, points: { size: 4, fill: cs[j], stroke: cs[j], space: 9 } })),
        ...it.cases.map((c, j) => aside(cs[j]))]
@@ -223,8 +233,8 @@ function makePlot(el, valEl, it) {
        { stroke: cs[0], width: 1.5, spanGaps: false, points: { size: 4, fill: cs[0], stroke: cs[0], space: 7 } }, aside(cs[0])];
   let down = null;
   const u = new uPlot({
-    width: el.clientWidth, height: H, padding: [18, 10, 0, 0], legend: { show: false },
-    scales: { x: { time: false }, y: { range: yRange } },
+    width: el.clientWidth, height: H, padding: [18, state.axis === 'date' ? 34 : 24, 0, 0], legend: { show: false },
+    scales: { x: { time: false }, y: { range: yRange(it.threshold) } },
     axes: axes(it.family ? 'ratio' : meta().kind),
     series, bands: it.family ? [] : [{ series: [1, 2], fill: css('--band') }],
     cursor: {
@@ -266,24 +276,17 @@ function showInfo(pos, it) {
   const r = run(pos), s = it && !it.family ? S(it.cases[0]) : null, ver = s && s.v[pos] != null ? D.versions[s.v[pos]] : null;
   let prev = pos - 1; while (prev >= 0 && !usable(prev)) prev--;
   const since = usable(pos) && prev >= 0 ? between(prev, pos) : null;
-  const flags = [r.k > 1 && `${r.k} runs pooled`, r.dirty && 'dirty: uncommitted edits', r.off && `not in the history of ${D.rev}`, r.rw && 'rewritten since it ran'].filter(Boolean);
-  el.innerHTML = `<b>#${pos + 1}</b> · <b>${esc(r.c.slice(0, 10))}</b> ${esc(r.s)} · ${esc(r.d)}` + (r.n ? ` · ${esc(r.n)}` : '') +
+  const flags = [r.k > 1 && `${r.k} runs pooled`, r.dirty && 'dirty: uncommitted edits', r.off && `not in the history of ${esc(D.rev)}`, r.rw && 'rewritten since it ran'].filter(Boolean);
+  el.innerHTML = `<b>#${pos + 1}</b> · <b>${esc(r.c.slice(0, 10))}</b> ${esc(r.s)}` + (r.t ? ` · committed ${esc(r.t)}` : '') + ` · ran ${esc(r.d)}` + (r.n ? ` · ${esc(r.n)}` : '') +
     (since && since.length > 1 ? ` · ${since.length} commits since the previous point` : '') +
     flags.map(f => ` · <span class="flag">${f}</span>`).join('') + (ver ? ` · ${esc(ver)}` : '');
 }
 
-// ---- two points compared: what changed, the commits between, a mew compare command ----
+// ---- two points compared: what changed, the commits between, the runs' ids ----
 let pin = null;
 const shortName = it => it.key.slice(it.key.lastIndexOf('::') + 2);
-const shq = t => /^[\w./:@=+-]+$/.test(t) ? t : `'${t.replace(/'/g, `'\\''`)}'`;
-function compareCommand(it, a, b) {
-  // mew compare pools a file's runs and applies --where to every file alike, so cut
-  // each point's runs out of the archive first: run ids are unique in the rows.
-  const f = D.title, gz = f.endsWith('.gz');
-  const sel = (pos, out) => (gz ? `gzip -dc ${shq(f)} | grep -F` : 'grep -F') +
-    ' ' + run(pos).ids.map(id => `-e ${id}`).join(' ') + (gz ? '' : ' ' + shq(f)) + ` > ${out}`;
-  return [sel(a, 'base.jsonl'), sel(b, 'head.jsonl'), `mew compare base.jsonl head.jsonl -F -k ${shq(it.key)}`].join('\n');
-}
+// A point's runs by id, which tell its rows apart in the archive (run.id).
+const runIds = pos => `<li><span class="hint">#${pos + 1} run${run(pos).ids.length === 1 ? '' : 's'}</span> ${run(pos).ids.map(id => `<code>${esc(id)}</code>`).join(' ')}</li>`;
 function openCompare(it, a, b) {
   const el = $('#cmp');
   el.hidden = false;
@@ -307,10 +310,7 @@ function openCompare(it, a, b) {
       : `<p class="hint">${D.chain.length ? `A point is not in the history of ${esc(D.rev)}, so there is no commit range between them.` : "Run mew report from the project's repository to list the commits between the points."}</p>`;
     el.innerHTML = `<div class="cmp-head"><span><b>#${a + 1}</b> ${commitLink(run(a).c)} → <b>#${b + 1}</b> ${commitLink(run(b).c)} · ${esc(it.key)}</span>${close}</div>` +
       `<ul class="cmp-rows">${rows.join('')}</ul>${commits}` +
-      `<div class="cmd"><pre>${esc(compareCommand(it, a, b))}</pre><button class="copy">Copy</button></div>`;
-    el.querySelector('.copy').addEventListener('click', e => {
-      navigator.clipboard?.writeText(compareCommand(it, a, b)).then(() => { e.target.textContent = 'Copied'; });
-    });
+      `<ul class="cmp-rows">${runIds(a)}${runIds(b)}</ul>`;
   }
   el.querySelector('.x').addEventListener('click', () => { el.hidden = true; pin = null; });
 }
@@ -323,10 +323,11 @@ function allSteps() {
 }
 function makeOverview() {
   const el = $('#overview'), idx = M().index[state.metric], steps = allSteps();
-  $('#suite-hint').textContent = 'Geometric mean of every benchmark over its typical value (1× = typical' + (meta().dir ? ', up = worse' : '') + '). Drag to choose the range.';
+  const base = M().base[state.metric];
+  $('#suite-hint').textContent = base == null ? '' : `Geometric mean of every benchmark's change since ${short(base)} (1× = ${short(base)}${meta().dir ? ', up = worse' : ''}). Drag to choose the range.`;
   overview = new uPlot({
-    width: el.clientWidth, height: 110, legend: { show: false },
-    scales: { x: { time: false, range: () => full() }, y: { range: yRange } },
+    width: el.clientWidth, height: 110, padding: [null, state.axis === 'date' ? 34 : 24, null, null], legend: { show: false },
+    scales: { x: { time: false, range: () => full() }, y: { range: yRange(D.threshold) } },
     axes: axes('ratio'),
     series: [{}, { stroke: css('--s1'), width: 1.25, spanGaps: true, points: { show: false } }],
     cursor: { drag: { x: true, y: false, setScale: false }, points: { show: false }, sync: { key: 'mew-' + state.machine, setSeries: false },
@@ -355,17 +356,40 @@ function makeOverview() {
 }
 
 // ---- steps list ------------------------------------------------------------------------
+// One row per point, which opens to its benchmarks: steps at a point share its commits.
+const openSteps = new Set();
+function stepRow(s) {
+  const fn = s.name.slice(s.name.lastIndexOf('::') + 2);
+  return `<li data-i="${s.i}" data-prev="${s.prev}" data-name="${esc(s.name)}" title="p = ${s.p}${s.a ? ', allowed by the allowlist' : ''}"><span class="delta ${stepClass(s.d, s.a)}">${pct(s.d)}</span>` +
+    `<span class="name">${esc(fn)}</span>`;
+}
 function renderSteps() {
-  const steps = allSteps().filter(s => inView(s.i));
-  $('#steps-title').textContent = `Steps in view (${steps.length}), newest first`;
-  $('#steps').innerHTML = steps.slice(0, 300).map(s => {
-    const fn = s.name.slice(s.name.lastIndexOf('::') + 2);
-    return `<li data-i="${s.i}" data-prev="${s.prev}" data-name="${esc(s.name)}" title="p = ${s.p}${s.a ? ', allowed by the allowlist' : ''}"><span class="delta ${stepClass(s.d, s.a)}">${pct(s.d)}</span>` +
-      `<span class="name">${esc(fn)}</span>${rangeText(s.prev, s.i)}</li>`;
+  const steps = allSteps().filter(s => inView(s.i)), groups = new Map();
+  for (const s of steps) push(groups, s.i, s);
+  $('#steps-title').textContent = `Steps in view (${steps.length})`;
+  $('#steps-hint').textContent = steps.length ? `at ${groups.size} point${groups.size === 1 ? '' : 's'}, newest first` : '';
+  $('#steps').innerHTML = [...groups].slice(0, 300).map(([i, ss]) => {
+    const range = rangeText(Math.min(...ss.map(s => s.prev)), i);
+    if (ss.length === 1) return stepRow(ss[0]) + range + '</li>';
+    const classes = new Set(ss.map(s => stepClass(s.d, s.a))), open = openSteps.has(i);
+    const counts = ['worse', 'allowed', 'better', 'neutral'].filter(c => classes.has(c))
+      .map(c => `${ss.filter(s => stepClass(s.d, s.a) === c).length} ${c === 'neutral' ? 'changed' : c}`).join(', ');
+    // One figure when every step went the same way.
+    const delta = classes.size === 1 ? `<span class="delta ${[...classes][0]}">${pct(median(ss.map(s => s.d)))}</span>` : '<span class="delta hint">mixed</span>';
+    return `<li class="grp" data-g="${i}"><div class="head" aria-expanded="${open}">${delta}<span class="name">${open ? '▾' : '▸'} ${ss.length} benchmarks <span class="hint">${counts}</span></span>${range}</div>` +
+      (open ? `<ul class="sub">${ss.map(s => stepRow(s) + '</li>').join('')}</ul>` : '') + '</li>';
   }).join('') || '<li class="hint">None in this range.</li>';
 }
 $('#steps').addEventListener('click', e => {
-  const li = e.target.closest('li[data-i]'); if (!li) return;
+  if (e.target.closest('a')) return;
+  const li = e.target.closest('li[data-i]');
+  if (!li) {
+    const g = e.target.closest('li.grp'); if (!g) return;
+    const i = +g.dataset.g;
+    openSteps.has(i) ? openSteps.delete(i) : openSteps.add(i);
+    renderSteps();
+    return;
+  }
   const i = +li.dataset.i, w = Math.max(30, Math.round(nRuns() / 10)), j = items.findIndex(it => it.cases.includes(li.dataset.name));
   setRange([i - w, i + w]);
   if (j < 0) return;
@@ -430,7 +454,7 @@ function drawSpark(cv, it) {
     ctx.strokeStyle = cs[j]; ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.beginPath();
     let pen = false;
     for (let i = i0; i <= i1; i++) {
-      if (l[i] == null || brs.has(i) || !usable(i)) pen = false;
+      if (l[i] == null || brs.has(i)) pen = false;
       if (l[i] == null || !usable(i)) continue;
       pen ? ctx.lineTo(X(i), Y(l[i])) : ctx.moveTo(X(i), Y(l[i]));
       pen = true;
@@ -451,7 +475,7 @@ function updateTable() {
     const [, b] = cur(), end = Math.min(nRuns() - 1, Math.floor(b));
     let p = end; while (p >= 0 && !(usable(p) && it.cases.some(c => S(c).m[p] != null))) p--;
     tr.querySelector('.latest').innerHTML = it.family ? `<span class="hint">${it.cases.length} cases</span>` : fmt(p >= 0 ? S(it.cases[0]).m[p] : null);
-    const big = d != null && Math.abs(d) >= it.threshold;
+    const big = d != null && Math.abs(d) >= Math.max(it.threshold, D.noiseK * (it.noise || 0));
     tr.querySelector('.chg').innerHTML = d == null ? '–' : `<span class="${big ? stepClass(d, it.rule && (it.rule[0] == null || Math.abs(d) * 100 <= it.rule[0])) : 'hint'}">${pct(d)}</span>`;
     tr.querySelector('.badges').innerHTML = steps.slice(0, 3).map(s =>
       `<span class="badge ${stepClass(s.d, s.a)}" title="${esc(short(s.i) + ' ' + run(s.i).s)}">${stepText(s)}</span>`).join('') +
@@ -501,9 +525,11 @@ function applyFilter() {
 }
 function writeHash() {
   const q = new URLSearchParams({ m: state.machine, metric: state.metric });
-  if (state.range) q.set('r', state.range.join('-'));
+  if (state.range && state.range[1] === nRuns() - 1) q.set('last', state.range[1] - state.range[0] + 1);
+  else if (state.range) q.set('r', state.range.join('-'));
   if (state.layout !== 'auto') q.set('layout', state.layout);
   if (state.sort !== 'attention') q.set('sort', state.sort);
+  if (state.axis !== 'commit') q.set('x', state.axis);
   history.replaceState(null, '', '#' + q);
 }
 function markPreset() {
@@ -513,12 +539,15 @@ function markPreset() {
 }
 function rebuild() {
   for (const u of plots.values()) u.destroy();
-  plots.clear(); io.disconnect();
+  plots.clear(); io.disconnect(); cssCache.clear(); openSteps.clear();
   if (overview) overview.destroy();
+  // The comparison shows another machine's or metric's numbers.
+  $('#cmp').hidden = true; pin = null;
+  if (lastN) { state.range = lastN < nRuns() ? [nRuns() - lastN, nRuns() - 1] : null; lastN = null; }
   if (state.range && state.range[1] >= nRuns()) state.range = null;
   items = buildItems();
   const m = M(), benchmarks = items.reduce((n, it) => n + it.cases.length, 0);
-  $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}, ${run(0).d.slice(0, 10)} – ${run(nRuns() - 1).d.slice(0, 10)} · ` +
+  $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}, runs from ${run(0).d.slice(0, 10)} to ${run(nRuns() - 1).d.slice(0, 10)} · ` +
     `${benchmarks} benchmarks in ${items.length} charts · median of repetitions, band min–max · ` +
     `steps: ≥${+(D.threshold * 100).toPrecision(4)}% and ≥${D.noiseK}× the noise between the medians of ${D.window} points each side, every point past every other (p < 0.01)`;
   for (const o of $('#metric').options) o.disabled = !Object.values(m.bench).some(b => b[o.value]);
@@ -532,10 +561,11 @@ function rebuild() {
 
 $('#machine').innerHTML = D.machines.map((m, i) => `<option value="${i}">${esc(m.label)} (${m.points.reduce((n, p) => n + p.k, 0)} runs)</option>`).join('');
 $('#metric').innerHTML = D.metrics.map(m => `<option value="${esc(m.key)}">${esc(m.label)}</option>`).join('');
-$('#machine').value = state.machine; $('#metric').value = state.metric; $('#layout').value = state.layout; $('#sort').value = state.sort;
+$('#machine').value = state.machine; $('#metric').value = state.metric; $('#layout').value = state.layout; $('#sort').value = state.sort; $('#axis').value = state.axis;
 $('#machine').addEventListener('change', e => { state.machine = +e.target.value; state.range = null; rebuild(); });
 $('#metric').addEventListener('change', e => { state.metric = e.target.value; rebuild(); });
 $('#layout').addEventListener('change', e => { state.layout = e.target.value; rebuild(); });
+$('#axis').addEventListener('change', e => { state.axis = e.target.value; rebuild(); });
 $('#sort').addEventListener('change', e => { state.sort = e.target.value; updateTable(); writeHash(); });
 $('#q').addEventListener('input', applyFilter); $('#only').addEventListener('change', applyFilter);
 for (const b of $$('.presets button'))

@@ -103,6 +103,29 @@ def test_a_step_is_found_at_its_point_and_names_the_point_before(tmp_path):
     assert p < 0.01
 
 
+def test_a_step_near_the_newest_points_is_placed_at_its_own_point(tmp_path):
+    """-20% from point 9 of 13: only the windows split at 8 are full, and pass,
+    as point 8 happens to lie under every point before it. The step is still at 9."""
+    values = [
+        296,
+        300.5,
+        309.7,
+        303.1,
+        303.2,
+        298.9,
+        304.5,
+        298.4,
+        295.2,
+        243.5,
+        243.3,
+        237.3,
+        243.7,
+    ]
+    [[i, prev, delta, *_]] = _steps(_build(tmp_path, _history(values)))
+    assert (i, prev) == (9, 8)
+    assert delta == pytest.approx(-0.2, abs=0.01)
+
+
 @pytest.mark.parametrize(
     ("values", "why"),
     [
@@ -170,6 +193,14 @@ def test_machines_are_separate_views_largest_first(tmp_path):
     assert labels == ["big · CPU · 4 CPUs · Python 3.14", "small · CPU · 4 CPUs · Python 3.14"]
 
 
+def test_without_a_repository_a_point_has_its_recorded_commit_date(tmp_path):
+    rows = _run_rows(0, 100, commit="a" * 40)
+    for r in rows:
+        r["context"]["vcs"]["commit_date"] = "2026-05-18T16:42:07Z"
+    points = _build(tmp_path, [*rows, *_run_rows(1, 100, commit="b" * 40)])["machines"][0]["points"]
+    assert [p["t"] for p in points] == ["2026-05-18 16:42", None]
+
+
 def test_reruns_of_a_commit_pool_and_dirty_runs_stay_apart(tmp_path):
     rows = [
         *_run_rows(0, 100, commit="a" * 40),
@@ -219,6 +250,9 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
     assert [p["off"] for p in points] == [False, True, False, False, False]
     assert [s for _, s in data["chain"]] == ["main 0", "main 1", "main 2", "merge feature"]
     assert points[0]["s"] == "main 0"
+    # Commit dates are the repository's: 1_700_000_000 and 500 s later, in UTC.
+    assert [p["t"] for p in points[:2]] == ["2023-11-14 22:13", "2023-11-14 22:21"]
+    assert points[4]["t"] is None
 
 
 @pytest.mark.parametrize(
@@ -271,6 +305,48 @@ def test_report_where_selects_rows(tmp_path, monkeypatch):
     assert main(["report", "h.jsonl", "--where", "context.host=b"]) == 0
     machines = _page_data((tmp_path / "report.html").read_text(encoding="utf-8"))["machines"]
     assert [len(m["points"]) for m in machines] == [4]
+
+
+def test_the_suite_index_is_relative_to_the_first_point(tmp_path):
+    """Two benchmarks, one 21% slower from point 2 on: the suite is 10% up, from 1 at point 0.
+    A benchmark that joins at point 3, at another magnitude, doesn't move it."""
+    rows = [
+        *(r for n in range(4) for r in _run_rows(n, 100, names=("flat",))),
+        *(r for n, v in enumerate([100, 100, 121, 121]) for r in _run_rows(n, v, names=("slow",))),
+        *_run_rows(3, 5000, names=("new",)),
+    ]
+    machine = _build(tmp_path, rows)["machines"][0]
+    assert machine["index"]["real_time"] == pytest.approx([1, 1, 1.1, 1.1], rel=1e-3)
+    assert machine["base"]["real_time"] == 0
+
+
+@pytest.mark.usefixtures("_isolated_git")
+def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkeypatch, capsys):
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    commits = []
+    for i in range(4):
+        git("commit", "-q", "--allow-empty", "-m", f"c{i}")
+        commits.append(git("rev-parse", "HEAD"))
+    # No run at commit 2: the baseline is the first point at or after it, commit 3's.
+    rows = [
+        r for n, v in ((0, 100), (1, 110), (3, 121)) for r in _run_rows(n, v, commit=commits[n])
+    ]
+    write_jsonl(tmp_path / "h.jsonl", rows)
+    monkeypatch.chdir(tmp_path)
+    assert main(["report", "h.jsonl", "--baseline", commits[2][:12]]) == 0
+    machine = _page_data((tmp_path / "report.html").read_text(encoding="utf-8"))["machines"][0]
+    assert machine["index"]["real_time"] == pytest.approx([1 / 1.21, 1 / 1.1, 1], rel=1e-3)
+    assert machine["base"]["real_time"] == 2
+
+    with pytest.raises(SystemExit) as e:
+        main(["report", "h.jsonl", "--baseline", "nope"])
+    assert e.value.code == 2
+    assert "--baseline: no commit 'nope'" in capsys.readouterr().err
 
 
 @pytest.mark.usefixtures("_isolated_git")
