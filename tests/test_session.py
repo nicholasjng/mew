@@ -57,6 +57,14 @@ def test_new_run_id_is_a_uuid7_led_by_the_unix_ms(monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.usefixtures("_isolated_vcs")
+def _commit_date(repo: Path) -> str:
+    """HEAD's committer date as `vcs_context` writes it: UTC, to the second."""
+    out = subprocess.run(
+        ["git", "log", "-1", "--format=%ct"], cwd=repo, capture_output=True, text=True, check=True
+    )
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(out.stdout)))
+
+
 def test_vcs_context_outside_a_repo(tmp_path: Path):
     """Outside a work tree there is nothing to record, so a setup file can merge it always."""
     assert vcs_context(cwd=tmp_path) == {}
@@ -87,7 +95,13 @@ def test_vcs_context_in_a_git_repo(tmp_path: Path):
     (tmp_path / "results.jsonl").write_text("{}")
     # The full commit id: an abbreviation can collide as history grows.
     head = git("rev-parse", "HEAD")
-    expected = {"backend": "git", "commit": head, "branch": "main", "dirty": False}
+    expected = {
+        "backend": "git",
+        "commit": head,
+        "commit_date": _commit_date(tmp_path),
+        "branch": "main",
+        "dirty": False,
+    }
     assert vcs_context(cwd=tmp_path) == {"vcs": expected}
 
     # A modified tracked file is.
@@ -124,6 +138,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
         "backend": "jj",
         "change_id": parent_change,
         "commit": head,
+        "commit_date": _commit_date(tmp_path),
         "dirty": False,
     }
 
@@ -131,7 +146,13 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
     (tmp_path / "f.txt").write_text("x")
     info = vcs_context(cwd=tmp_path)["vcs"]
     own_change = jj("log", "--no-graph", "-r", "@", "-T", "change_id.short(12)")
-    assert info == {"backend": "jj", "change_id": own_change, "commit": head, "dirty": True}
+    assert info == {
+        "backend": "jj",
+        "change_id": own_change,
+        "commit": head,
+        "commit_date": _commit_date(tmp_path),
+        "dirty": True,
+    }
 
 
 def test_machine_context_names_the_cpu_or_none():

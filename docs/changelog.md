@@ -19,6 +19,7 @@ Until 1.0, minor releases may break the API.
 
 ### Changed
 
+- `vcs_context()` records `commit_date`, when the commit was committed, in UTC.
 - Building from source needs a C++20 compiler.
 - `inspect.signature()` and `help()` show the parameters of `State.pause()` and of `PauseScope.__enter__()` and `__exit__()`.
 - In jj, `vcs_context()` records the commit the working copy builds on, `@-`, as git records `HEAD`, rather than `@`, whose id changes with every snapshot.
