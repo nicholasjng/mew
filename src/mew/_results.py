@@ -10,7 +10,7 @@ import os
 import statistics
 import zlib
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
 from operator import itemgetter
@@ -153,9 +153,8 @@ def _rows_from_json(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _rows_from_jsonl(path: Path) -> list[dict[str, Any]]:
+def _rows_from_jsonl(path: Path) -> Iterator[dict[str, Any]]:
     """Read the JSONL sink (plain or gzip): one self-contained row per line."""
-    rows: list[dict[str, Any]] = []
     # Stream: a growing --append archive can be large.
     with open_text(path) as fh:
         for lineno, line in enumerate(fh, start=1):
@@ -166,11 +165,10 @@ def _rows_from_jsonl(path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError as e:
                 raise ValueError(f"{path}:{lineno}: invalid JSON: {e}") from e
             _check_row(obj, f"{path}:{lineno}")
-            rows.append(obj)
-    return rows
+            yield obj
 
 
-def _run_key(row: dict[str, Any]) -> tuple[str, str]:
+def run_key(row: dict[str, Any]) -> tuple[str, str]:
     """Return ``(date, id)`` for a result row.
 
     Sorts oldest first: the fixed-width ISO-8601 date leads, and the
@@ -218,8 +216,10 @@ def _number(value: Any, row: dict[str, Any], metric: str) -> float:
         raise ValueError(f"{row.get('name')!r}: {metric} is {value!r}, not a number") from None
 
 
-def read_rows(path: Path, where: Where | None = None) -> list[dict[str, Any]]:
-    """Read a result file's rows, only those every ``where`` condition matches.
+def iter_rows(path: Path, where: Where | None = None) -> Iterator[dict[str, Any]]:
+    """Yield a result file's rows, only those every ``where`` condition matches.
+
+    A JSONL file is read a row at a time.
 
     Errors carry a one-line message naming the file: :class:`ValueError` for an
     unsupported extension or malformed contents, :class:`OSError` (of the
@@ -230,8 +230,18 @@ def read_rows(path: Path, where: Where | None = None) -> list[dict[str, Any]]:
     if fmt is None:
         raise ValueError(f"{path}: not a .json, .jsonl or .jsonl.gz file")
     reader = _rows_from_json if fmt == "json" else _rows_from_jsonl
+    total = selected = 0
+    top: set[str] = set()
     try:
-        rows = reader(path)
+        for row in reader(path):
+            total += 1
+            if where:
+                if not row_matches(row, where):
+                    if not selected:
+                        top.update(row)
+                    continue
+                selected += 1
+            yield row
     except FileNotFoundError as e:
         raise FileNotFoundError(f"no such file or directory: {path}") from e
     except OSError as e:
@@ -240,19 +250,19 @@ def read_rows(path: Path, where: Where | None = None) -> list[dict[str, Any]]:
     # A truncated or corrupt archive, or a file that isn't UTF-8 text.
     except (EOFError, zlib.error, UnicodeDecodeError) as e:
         raise ValueError(f"cannot read {path}: {e}") from e
-    if not where:
-        return rows
-    selected = [r for r in rows if row_matches(r, where)]
-    if rows and not selected:
+    if where and total and not selected:
         conditions = " ".join(f"{format_path(p)}={g}" for p, g in where)
         msg = f"{path}: no rows match {conditions}"
         # Paths start at the row, so a context path without its `context.` misses.
-        top = {k for r in rows for k in r}
         if missing := [p for p, _ in where if p[0] not in top]:
             example = format_path(("context", *missing[0]))
             msg += f"\nhint: paths start at the row, such as {example}"
         raise NoMatchError(msg)
-    return selected
+
+
+def read_rows(path: Path, where: Where | None = None) -> list[dict[str, Any]]:
+    """A result file's rows as a list. See :func:`iter_rows`."""
+    return list(iter_rows(path, where))
 
 
 def _samples_from_groups(
@@ -290,7 +300,7 @@ def _group_by_run(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[dict
     the same runs.
     """
     # sorted() is stable, so each run's rows keep their file order. Keyed once per row.
-    keyed = sorted(((_run_key(r), r) for r in rows), key=itemgetter(0))
+    keyed = sorted(((run_key(r), r) for r in rows), key=itemgetter(0))
     return {k: [r for _, r in g] for k, g in groupby(keyed, key=itemgetter(0))}
 
 
@@ -359,7 +369,7 @@ def load_column(
     }
     provenance = _provenance(measured)
     # The newest run speaks for a file's runs, so say how many there were.
-    if (runs := len({_run_key(r) for r in measured})) > 1:
+    if (runs := len({run_key(r) for r in measured})) > 1:
         provenance["runs"] = runs
     return samples, provenance, skipped
 
@@ -390,7 +400,7 @@ def load_runs(
 
 def _provenance(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """The ``run`` and ``context`` of the newest row, which speaks for all of them."""
-    newest = max(rows, key=_run_key)
+    newest = max(rows, key=run_key)
     return {k: newest[k] for k in ROW_STAMP_FIELDS if k in newest}
 
 
