@@ -72,12 +72,12 @@ PyMethodDef pause_scope_methods[] = {
     {.ml_name = "__enter__",
      .ml_meth = pause_scope_enter,
      .ml_flags = METH_NOARGS,
-     .ml_doc = nullptr},
+     .ml_doc = "__enter__($self, /)\n--\n\n"},
     // CPython calls a METH_FASTCALL method through the PyCFunction type.
     {.ml_name = "__exit__",
      .ml_meth = std::bit_cast<PyCFunction>(&pause_scope_exit),
      .ml_flags = METH_FASTCALL,
-     .ml_doc = nullptr},
+     .ml_doc = "__exit__($self, exc_type, exc_value, traceback, /)\n--\n\n"},
     {}};
 
 PyType_Slot pause_scope_slots[] = {
@@ -108,7 +108,10 @@ PyMethodDef state_methods[] = {
     {.ml_name = "pause",
      .ml_meth = state_pause,
      .ml_flags = METH_NOARGS,
-     .ml_doc = "Return a context manager that pauses timing for its ``with`` block.\n"
+     .ml_doc = "pause($self, /)\n"
+               "--\n"
+               "\n"
+               "Return a context manager that pauses timing for its ``with`` block.\n"
                "\n"
                "Inside another pause it does nothing. Entering it outside the benchmark\n"
                "loop, or again while it is active, raises :class:`RuntimeError`.\n"
