@@ -24,6 +24,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import time
 import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -32,8 +33,14 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, cast
 
-from mew._paths import parse_where
-from mew._results import MEMORY_METRICS, load_runs, mannwhitney_p
+from mew._paths import Where, parse_where
+from mew._results import (
+    MEMORY_METRICS,
+    ROW_STAMP_FIELDS,
+    iter_rows,
+    mannwhitney_p,
+    run_key,
+)
 from mew.config import Config
 from mew.regressions import CounterConfig, RegressionConfig, Verdict
 
@@ -142,7 +149,12 @@ class Repo:
         return proc.stdout if proc.returncode == 0 else None
 
     def has_revision(self, rev: str) -> bool:
-        return self._run("git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}") is not None
+        return self.resolve(rev) is not None
+
+    def resolve(self, rev: str) -> str | None:
+        """The full hash of the commit ``rev`` names, or ``None``."""
+        out = self._run("git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
+        return out.strip() if out else None
 
     def remote_url(self) -> str | None:
         return (self._run("git", "remote", "get-url", "origin") or "").strip() or None
@@ -252,6 +264,7 @@ class _Run:
     ci: int | None = None  # index in the history, None when off it or unknown
     off: bool = False  # a commit the repository has, but not in the history
     key: tuple = ()
+    committed: int | None = None  # the commit's time: the repository's, else as recorded
 
 
 @dataclass
@@ -263,6 +276,7 @@ class _Point:
     off: bool
     ci: int | None
     key: tuple
+    committed: int | None
     names: list[str] = field(default_factory=list)
 
 
@@ -274,15 +288,19 @@ def _timestamp(date: str) -> int:
 
 
 def _place(
-    runs: list[tuple[list[dict[str, Any]], dict[str, Any]]], repo: Repo | None, rev: str
-) -> tuple[list[_Run], list[list[str]], int]:
+    runs: list[dict[str, Any]],
+    repo: Repo | None,
+    rev: str,
+    baseline: str | None = None,
+) -> tuple[list[_Run], list[list[str]], int, int | None]:
     """Each run's commit, subject and order key.
 
     Returns the runs, the slice of ``rev``'s history they span ([hash, subject],
-    oldest first) and the history index of that slice's first commit.
+    oldest first), the history index of that slice's first commit, and that of
+    the commit ``baseline``, which must be in the history.
     """
     infos = []
-    for _, prov in runs:
+    for prov in runs:
         vcs = (prov.get("context") or {}).get("vcs") or {}
         run = prov.get("run") or {}
         date = run.get("date") or ""
@@ -295,12 +313,13 @@ def _place(
                 ts=_timestamp(date),
                 name=run.get("name") or "",
                 id=run.get("id") or "",
+                committed=_timestamp(vcs.get("commit_date") or "") or None,
             )
         )
     if repo is None:
         for n, info in enumerate(infos):
             info.commit, info.key = info.recorded, (info.ts, n)
-        return infos, [], 0
+        return infos, [], 0, None
 
     recorded = {i.recorded for i in infos if i.recorded}
     have = repo.existing(recorded)
@@ -318,6 +337,10 @@ def _place(
     times = [t for _, t, _ in chain]
     for n, info in enumerate(infos):
         info.subject = desc.get(info.commit, (0, ""))[1]
+        if info.commit in desc:
+            info.committed = desc[info.commit][0]
+        elif info.rewritten:
+            info.committed = None  # recorded for the commit as it was
         info.ci = index.get(info.commit)
         # Unknown to the repository, as in a shallow clone, isn't off the history.
         info.off = info.ci is None and info.commit in desc
@@ -330,7 +353,15 @@ def _place(
             info.key = (bisect.bisect_right(times, t) - 1, 1, info.ts, n)
     cis = [i.ci for i in infos if i.ci is not None]
     lo, hi = (min(cis), max(cis)) if cis else (0, -1)
-    return infos, [[h, s] for h, _, s in chain[lo : hi + 1]], lo
+    base = None
+    if baseline is not None:
+        if baseline not in index:
+            raise ValueError(
+                f"--baseline: {baseline[:10]} is not in the first-parent history of {rev} "
+                "since the oldest run"
+            )
+        base = index[baseline]
+    return infos, [[h, s] for h, _, s in chain[lo : hi + 1]], lo, base
 
 
 def _points(members: list[int], infos: list[_Run]) -> list[_Point]:
@@ -345,7 +376,16 @@ def _points(members: list[int], infos: list[_Run]) -> list[_Point]:
         info = infos[g]
         k = ("c", info.commit) if info.commit and not info.dirty else ("r", g)
         if k not in pts:
-            pts[k] = _Point([], info.commit, info.subject, info.dirty, info.off, info.ci, info.key)
+            pts[k] = _Point(
+                [],
+                info.commit,
+                info.subject,
+                info.dirty,
+                info.off,
+                info.ci,
+                info.key,
+                info.committed,
+            )
         pts[k].runs.append(g)
         if info.name and info.name not in pts[k].names:
             pts[k].names.append(info.name)
@@ -385,6 +425,9 @@ def find_steps(
     confirmation. Dirty points and points off the history don't take part. A step
     must clear ``threshold`` and ``NOISE_K`` times the noise ``sd``.
 
+    A window can pass one point off the step, so each step is then placed by
+    least squares within its two windows.
+
     Returns ``[point, previous usable point, delta, p]`` per step: the step lies
     in the commits after the previous point, up to the point.
     """
@@ -405,10 +448,23 @@ def find_steps(
             # Rank by p, then by the gap between the windows' means: unlike the
             # medians, a mean moves when a window holds a point from the other side.
             score = (p, -abs(statistics.fmean(b) - statistics.fmean(a)) / ml, k)
-            cands.append((pts[k], pts[k - 1], k, delta, p, score))
+            cands.append((k, p, score))
     # A step shows in every window straddling it; keep the split that separates best.
-    keep = [c for c in cands if all(c[5] <= o[5] for o in cands if abs(o[2] - c[2]) < WINDOW)]
-    return [[i, prev, round(d, 4), float(f"{p:.2g}")] for i, prev, _, d, p, _ in keep]
+    keep = [c for c in cands if all(c[2] <= o[2] for o in cands if abs(o[0] - c[0]) < WINDOW)]
+    steps: dict[int, list[Any]] = {}
+    for k, p, _ in keep:
+        seg = pts[k - WINDOW : k + WINDOW]
+        vals = [m for j in seg if (m := meds[j]) is not None]
+        s = min(range(1, len(vals)), key=lambda s: _sse(vals[:s]) + _sse(vals[s:]))
+        delta = statistics.median(vals[s:]) / statistics.median(vals[:s]) - 1
+        # Two windows can place the same step; keep the first.
+        steps.setdefault(seg[s], [seg[s], seg[s - 1], round(delta, 4), float(f"{p:.2g}")])
+    return [steps[i] for i in sorted(steps)]
+
+
+def _sse(vals: list[float]) -> float:
+    """The sum of squared distances from the mean."""
+    return statistics.pvariance(vals) * len(vals)
 
 
 def _gate(
@@ -430,27 +486,83 @@ def suite_index(
     n: int,
     direction: str | None,
     usable: list[bool],
-) -> list[float | None]:
-    """Per point, the geometric mean over benchmarks of median / that benchmark's typical median.
+    base: int | None = None,
+) -> tuple[list[float | None], int | None]:
+    """Per point, the suite's level over its level at ``base``, and the base used.
 
-    The typical median is taken per version, so changed code doesn't move the index.
-    Inverted for higher-is-better metrics, so up is always worse.
+    Chained: each usable point adds the geometric mean of every benchmark's
+    change since its last measurement of the same version, so a new or changed
+    benchmark joins at the suite's level. Without a measurement at ``base``, the
+    base is the first point with one. Inverted for higher-is-better metrics, so
+    up is always worse.
     """
-    ratios: list[list[float]] = [[] for _ in range(n)]
-    for meds, vers in series:
-        by_ver: dict[Any, list[float]] = {}
-        for m, v, ok in zip(meds, vers, usable, strict=True):
-            if m and ok:
-                by_ver.setdefault(v, []).append(m)
-        ref = {v: statistics.median(ms) for v, ms in by_ver.items()}
-        for i, (m, v) in enumerate(zip(meds, vers, strict=True)):
-            if m and m > 0 and usable[i] and ref.get(v, 0) > 0:
-                r = m / ref[v]
-                ratios[i].append(1 / r if direction == "higher" else r)
-    return [_sig(statistics.geometric_mean(r)) if r else None for r in ratios]
+    levels: list[float | None] = [None] * n
+    last: dict[int, tuple[float, Any]] = {}
+    level = 0.0
+    for i in range(n):
+        if not usable[i]:
+            continue
+        logs, measured = [], False
+        for k, (meds, vers) in enumerate(series):
+            m = meds[i]
+            if not m or m <= 0:
+                continue
+            measured = True
+            if k in last and last[k][1] == vers[i]:
+                logs.append(math.log(m / last[k][0]))
+            last[k] = (m, vers[i])
+        if logs:
+            level += statistics.fmean(logs)
+        if measured:
+            levels[i] = level
+    if base is None or levels[base] is None:
+        base = next((i for i, x in enumerate(levels) if x is not None), None)
+    if base is None:
+        return levels, None
+    ref, sign = cast("float", levels[base]), -1 if direction == "higher" else 1
+    return [None if x is None else _sig(math.exp(sign * (x - ref))) for x in levels], base
 
 
 # ---- the page's data -----------------------------------------------------------------------
+
+
+@dataclass
+class _RunData:
+    """What the page needs of one run's rows."""
+
+    provenance: dict[str, Any]  # its `run` and `context`
+    versions: dict[str, Any] = field(default_factory=dict)  # per benchmark it measured
+    values: dict[str, dict[str, list[float]]] = field(default_factory=dict)  # then per metric
+
+
+def _read(path: Path, where: Where) -> tuple[list[_RunData], dict[str, Any], set[str]]:
+    """Reduce the archive a row at a time, so its rows are never all in memory.
+
+    Returns the runs, oldest first, each counter's format and the memory fields measured.
+    """
+    runs: dict[tuple[str, str], _RunData] = {}
+    formats: dict[str, Any] = {}
+    memory: set[str] = set()
+    for r in iter_rows(path, where):
+        key = run_key(r)
+        if (run := runs.get(key)) is None:
+            # A run's rows share its key, so any of them speaks for it.
+            run = runs[key] = _RunData({k: r[k] for k in ROW_STAMP_FIELDS if k in r})
+        if r.get("skip"):
+            continue
+        name = r["name"]
+        run.versions[name] = r.get("version")
+        for c in r.get("counters") or []:
+            formats.setdefault(c["name"], c.get("format"))
+        if isinstance(mem := r.get("memory"), dict):
+            memory |= {f for f in MEMORY_FIELDS if isinstance(mem.get(f), int | float)}
+        by_metric = run.values.setdefault(name, {})
+        for metric, x in _values(r):
+            if _finite(x):
+                by_metric.setdefault(metric, []).append(float(x))
+    if not runs:  # a file with rows that `where` all misses raised already
+        raise ValueError(f"{path}: no measurements in file")
+    return [runs[k] for k in sorted(runs)], formats, memory
 
 
 def build(
@@ -459,23 +571,15 @@ def build(
     *,
     repo: Repo | None = None,
     rev: str = "HEAD",
+    baseline: str | None = None,
     where: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Reduce an archive to the page's data."""
-    # load_runs types rows as BenchmarkResult; the helpers here read plain dicts.
-    runs = cast(
-        "list[tuple[list[dict[str, Any]], dict[str, Any]]]", load_runs(path, parse_where(where))
-    )
-    formats: dict[str, Any] = {}
-    memory: set[str] = set()
-    for rows, _ in runs:
-        for r in rows:
-            if r.get("skip"):
-                continue
-            for c in r.get("counters") or []:
-                formats.setdefault(c["name"], c.get("format"))
-            if isinstance(mem := r.get("memory"), dict):
-                memory |= {f for f in MEMORY_FIELDS if isinstance(mem.get(f), int | float)}
+    """Reduce an archive to the page's data.
+
+    The suite index is relative to each machine's first point at or after the
+    commit ``baseline``, a full hash, else to its first point.
+    """
+    runs, formats, memory = _read(path, parse_where(where))
     keys = [
         "real_time",
         "cpu_time",
@@ -486,10 +590,10 @@ def build(
     gate = cfg.regressions
     threshold = gate.default_threshold / 100
 
-    infos, chain, chain_start = _place(runs, repo, rev)
+    infos, chain, chain_start, base_ci = _place([r.provenance for r in runs], repo, rev, baseline)
     by_machine: dict[str, list[int]] = {}
-    for g, (_, prov) in enumerate(runs):
-        by_machine.setdefault(machine_label(prov.get("context") or {}), []).append(g)
+    for g, r in enumerate(runs):
+        by_machine.setdefault(machine_label(r.provenance.get("context") or {}), []).append(g)
 
     versions: dict[str, int] = {}
     machines = []
@@ -498,24 +602,25 @@ def build(
         n = len(points)
         # Dirty or off the history (a branch): drawn, but not part of the history's steps.
         usable = [not p.dirty and not p.off for p in points]
+        base = None
+        if base_ci is not None:
+            on = [(i, ci) for i, p in enumerate(points) if usable[i] and (ci := p.ci) is not None]
+            # Past the machine's newest point, that point.
+            base = next((i for i, ci in on if ci >= base_ci), on[-1][0] if on else None)
         raw: dict[str, dict[str, list[list[float]]]] = {}
         vers: dict[str, list[int | None]] = {}
         for pos, p in enumerate(points):
             for g in p.runs:
-                for r in runs[g][0]:
-                    if r.get("skip"):
-                        continue
-                    name = r["name"]
+                for name, v in runs[g].versions.items():
                     if name not in vers:
                         vers[name] = [None] * n
                         raw[name] = {m["key"]: [[] for _ in range(n)] for m in metrics}
-                    v = r.get("version")
                     vers[name][pos] = None if v is None else versions.setdefault(v, len(versions))
-                    for key, x in _values(r):
-                        if key in raw[name] and _finite(x):
-                            raw[name][key][pos].append(float(x))
+                    for key, xs in runs[g].values.get(name, {}).items():
+                        raw[name][key][pos].extend(xs)
         bench: dict[str, dict[str, Any]] = {}
         index: dict[str, list[float | None]] = {}
+        bases: dict[str, int | None] = {}
         for m in metrics:
             for_index = []
             for name in sorted(raw):
@@ -541,7 +646,7 @@ def build(
                     limit = rule.threshold if math.isfinite(rule.threshold) else None
                     entry["rule"] = [limit, rule.reason]
                 bench.setdefault(name, {})[m["key"]] = entry
-            index[m["key"]] = suite_index(for_index, n, m["dir"], usable)
+            index[m["key"]], bases[m["key"]] = suite_index(for_index, n, m["dir"], usable, base)
         machines.append(
             {
                 "label": label,
@@ -550,6 +655,9 @@ def build(
                         "c": p.commit,
                         "s": p.subject,
                         "d": infos[p.runs[-1]].date[:16].replace("T", " "),
+                        "t": None
+                        if p.committed is None
+                        else time.strftime("%Y-%m-%d %H:%M", time.gmtime(p.committed)),
                         "n": ", ".join(p.names),
                         "k": len(p.runs),
                         "dirty": p.dirty,
@@ -562,6 +670,7 @@ def build(
                 ],
                 "bench": bench,
                 "index": index,
+                "base": bases,
             }
         )
     commit_url, compare_url = forge_links(cfg.project_root, repo)
@@ -621,6 +730,7 @@ def write(
     cfg: Config,
     *,
     revision: str | None = None,
+    baseline: str | None = None,
     where: Mapping[str, str] | None = None,
 ) -> Summary:
     """Write ``archive``'s report to ``output``.
@@ -628,7 +738,7 @@ def write(
     The repository is the one ``cfg.project_root`` is in; outside one, or before
     its first commit, points follow run dates. ``revision`` defaults to ``HEAD``;
     one given explicitly raises ``ValueError`` outside a repository or for a
-    commit the repository lacks.
+    commit the repository lacks, as does ``baseline``.
     """
     repo = Repo.find(cfg.project_root)
     if revision is not None and repo is None:
@@ -638,7 +748,14 @@ def write(
         if revision is not None:
             raise ValueError(f"--revision: no commit {revision!r} in {repo.path}")
         repo = None  # a repository without commits yet
-    data = build(archive, cfg, repo=repo, rev=rev, where=where)
+    base = None
+    if baseline is not None:
+        if repo is None:
+            raise ValueError("--baseline: not in a git repository")
+        base = repo.resolve(baseline)
+        if base is None:
+            raise ValueError(f"--baseline: no commit {baseline!r} in {repo.path}")
+    data = build(archive, cfg, repo=repo, rev=rev, baseline=base, where=where)
     page = render(data)
     try:
         output.write_text(page, encoding="utf-8")

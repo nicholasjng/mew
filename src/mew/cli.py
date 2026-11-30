@@ -486,14 +486,21 @@ def show(
 
 
 def report(
-    archive: Path, *, output: Path, revision: str | None, where_args: list[tuple[str, str]]
+    archive: Path,
+    *,
+    output: Path,
+    revision: str | None,
+    baseline: str | None,
+    where_args: list[tuple[str, str]],
 ) -> None:
     """Write an HTML page of a result archive's history."""
     from mew._report import write
 
     cfg = _load_config_or_exit()
     with _usage_error(ValueError, OSError):
-        s = write(archive, output, cfg, revision=revision, where=_where(where_args))
+        s = write(
+            archive, output, cfg, revision=revision, baseline=baseline, where=_where(where_args)
+        )
     machines = f"{s.machines} machine{'s' if s.machines != 1 else ''}"
     steps = f"{s.steps} step{'s' if s.steps != 1 else ''}"
     size = f"{s.size / 1024:.0f} KiB"
@@ -970,6 +977,13 @@ def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
         metavar="<rev>",
         help="Order runs along the first-parent history of <rev> in the project's repository "
         "(default HEAD).",
+    )
+    p.add_argument(
+        "-b",
+        "--baseline",
+        metavar="<rev>",
+        help="Show the suite's index relative to <rev>: on each machine, its first run at or "
+        "after that commit (default: the machine's first run).",
     )
     _add_where_arg(p, verb="Report")
     p.set_defaults(_func=report)
