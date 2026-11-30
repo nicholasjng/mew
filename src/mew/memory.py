@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import dataclasses
 import html
+import io
 import shutil
 import sys
 import tempfile
 import weakref
 from importlib.util import find_spec
 from pathlib import Path
+from string import Template
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mew._console import warn
+from mew._console import fmt_bytes, warn
 from mew._typing import MemoryManager, MemoryMetrics
 
 if TYPE_CHECKING:
@@ -21,9 +23,49 @@ if TYPE_CHECKING:
 # A memray stack frame: ``(function, filename, lineno)``.
 Frame = tuple[str, str, int]
 
+_INDEX_CSS = (
+    ":root{color-scheme:light dark}body{font:14px/1.45 system-ui,sans-serif;margin:24px}"
+    "h1{font-size:20px}table{border-collapse:collapse}th,td{padding:4px 16px 4px 0;text-align:left}"
+    "th{font-size:12.5px;color:GrayText;border-bottom:1px solid GrayText}"
+    "td+td,th+th{text-align:right;font-variant-numeric:tabular-nums}"
+)
+
+
+# A picker for the other benchmarks' reports, added to memray's rendered page.
+# Its script moves it into memray's top bar. Without one it stays in the corner.
+_PICKER = Template("""<select id="mew-benchmarks" aria-label="Benchmark"
+ onchange="window.location.href = this.value"
+ style="position:fixed;top:8px;right:8px;z-index:2000;max-width:50vw">
+$options</select>
+<script>
+(() => {
+  const picker = document.getElementById("mew-benchmarks");
+  const bar = document.querySelector("nav.navbar .form-inline");
+  if (!bar) return;
+  picker.removeAttribute("style");
+  picker.className = "custom-select custom-select-sm mr-3 w-auto";
+  picker.style.maxWidth = "40vw";
+  bar.prepend(picker);
+})();
+</script>
+""")
+
+
+def _with_picker(page: str, benchmarks: list[tuple[str, str]], current: str) -> str:
+    """``page`` with the picker before its ``</body>``, or unchanged without one."""
+    head, body, tail = page.rpartition("</body>")
+    if not body:
+        return page
+    options = "".join(
+        f'<option value="{html.escape(file)}"{" selected" if file == current else ""}>'
+        f"{html.escape(benchmark)}</option>\n"
+        for file, benchmark in benchmarks
+    )
+    return head + _PICKER.substitute(options=options) + body + tail
+
 
 class _Capture(NamedTuple):
-    """One memray capture: a benchmark's loop in one repetition of the memory pass.
+    """One memray capture: a benchmark's loop in its first repetition of the memory pass.
 
     Attributes
     ----------
@@ -33,11 +75,15 @@ class _Capture(NamedTuple):
         The benchmark body's frame, ``(function, file, line)``.
     benchmark : str
         The benchmark's registered name, ``file.py::func[label]``.
+    peak_bytes, allocations : int
+        The capture's peak memory and its number of allocations.
     """
 
     path: Path
     root: Frame
     benchmark: str
+    peak_bytes: int
+    allocations: int
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -88,9 +134,8 @@ class MemrayManager(MemoryManager):
         self._i = 0
         self._dest: Path | None = None
         self._tracker: Tracker | None = None
-        # Accepted captures, one per (benchmark, repetition), in run order;
-        # write_outputs() renders them.
-        self._captures: list[_Capture] = []
+        # Each benchmark's first capture, in run order; write_outputs() renders them.
+        self._captures: dict[str, _Capture] = {}
 
     def start(self) -> None:
         import memray
@@ -126,7 +171,13 @@ class MemrayManager(MemoryManager):
         # so the optional `total_bytes` metric stays unset.
         with memray.FileReader(dest) as reader:
             meta = reader.metadata
-        self._captures.append(_Capture(dest, self._root, self._benchmark))
+        if self._benchmark in self._captures:
+            # A further repetition repeats the first.
+            dest.unlink(missing_ok=True)
+        else:
+            self._captures[self._benchmark] = _Capture(
+                dest, self._root, self._benchmark, meta.peak_memory, meta.total_allocations
+            )
         return {
             "peak_bytes": meta.peak_memory,
             "total_allocations": meta.total_allocations,
@@ -139,9 +190,11 @@ class MemrayManager(MemoryManager):
         function, e.g. ``0-bench_sort.html``, since a case label may hold
         characters a file name can't. Each is memray's own report, rooted at the
         benchmark body, with the benchmark's full name as the command line in its
-        Stats dialog. ``index.html`` links them all by that name. A benchmark's
-        further repetitions, which repeat its first, are left out. When nothing
-        was captured, nothing is written and a warning goes to stderr.
+        Stats dialog and a picker for the other reports in its top bar.
+        ``index.html`` lists them by that name, with peak memory and
+        allocations. A benchmark's further repetitions, which repeat its first,
+        are left out. When nothing was captured, nothing is written and a
+        warning goes to stderr.
 
         Parameters
         ----------
@@ -159,12 +212,9 @@ class MemrayManager(MemoryManager):
         from memray.reporters.flamegraph import FlameGraphReporter
 
         directory.mkdir(parents=True, exist_ok=True)
-        firsts: dict[str, _Capture] = {}
-        for capture in self._captures:
-            firsts.setdefault(capture.benchmark, capture)
-        captures = list(firsts.values())
+        captures = list(self._captures.values())
         benchmarks = [(f"{i}-{c.root[0]}.html", c.benchmark) for i, c in enumerate(captures)]
-        for (name, benchmark), (path, root, _) in zip(benchmarks, captures, strict=True):
+        for (name, benchmark), (path, root, *_) in zip(benchmarks, captures, strict=True):
             with memray.FileReader(path) as reader:
                 records = [
                     _RootedRecord(
@@ -184,16 +234,20 @@ class MemrayManager(MemoryManager):
                 )
                 # The header's command line names the benchmark instead.
                 metadata = dataclasses.replace(reader.metadata, command_line=benchmark)
-            with (directory / name).open("w", encoding="utf-8") as fh:
-                reporter.render(
-                    fh, metadata, show_memory_leaks=False, merge_threads=True, inverted=False
-                )
-        links = "".join(
-            f'<li><a href="{html.escape(name)}">{html.escape(benchmark)}</a></li>\n'
-            for name, benchmark in benchmarks
+            page = io.StringIO()
+            reporter.render(
+                page, metadata, show_memory_leaks=False, merge_threads=True, inverted=False
+            )
+            (directory / name).write_text(_with_picker(page.getvalue(), benchmarks, name), "utf-8")
+        rows = "".join(
+            f'<tr><td><a href="{html.escape(name)}">{html.escape(benchmark)}</a></td>'
+            f"<td>{fmt_bytes(c.peak_bytes)}</td><td>{c.allocations:,}</td></tr>\n"
+            for (name, benchmark), c in zip(benchmarks, captures, strict=True)
         )
         (directory / "index.html").write_text(
             '<!doctype html>\n<meta charset="utf-8">\n<title>Memory flame graphs</title>\n'
-            f"<h1>Memory flame graphs</h1>\n<ul>\n{links}</ul>\n",
+            f"<style>{_INDEX_CSS}</style>\n<h1>Memory flame graphs</h1>\n"
+            "<table>\n<tr><th>Benchmark</th><th>Peak memory</th><th>Allocations</th></tr>\n"
+            f"{rows}</table>\n",
             encoding="utf-8",
         )

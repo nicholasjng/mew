@@ -85,7 +85,7 @@ To find where the allocations come from, narrow the selection and write flame gr
 $ mew run -k bench_decode --memory-profiler memray --profile-dir profiles
 ```
 
-`profiles/memory/` holds one flame graph per benchmark, and `index.html` links them.
+`profiles/memory/` holds one flame graph per benchmark, and `index.html` links them, with each benchmark's peak memory and allocations.
 Pass both `--cpu-profiler` and `--memory-profiler` to profile CPU and memory in one run.
 After changing the code, repeat both the timing and the allocation comparison, since fewer allocations do not guarantee a faster workload.
 

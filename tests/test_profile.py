@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import inspect
+import re
 import subprocess
 import sys
 import textwrap
@@ -493,16 +494,25 @@ def test_flamegraphs_are_one_file_per_benchmark(tmp_path):
 
     manager = _memory.MemrayManager()
     mew.run(min_time="2x", repetitions=2, reporter=Capture(), memory_manager=manager)
+    # Only each case's first repetition keeps its capture file.
+    assert len(list(manager._dir.glob("*.bin"))) == 2
     manager.write_outputs(tmp_path)
     files = ["0-bench_buf.html", "1-bench_buf.html", "index.html"]
     assert sorted(p.name for p in tmp_path.iterdir()) == files
-    assert "bench_buf[n=1000]" in (tmp_path / "0-bench_buf.html").read_text()
+    first = (tmp_path / "0-bench_buf.html").read_text()
+    assert "bench_buf[n=1000]" in first
+    # Each report has a picker for the others, with its own entry selected.
+    assert '<option value="0-bench_buf.html" selected>' in first
+    assert '<option value="1-bench_buf.html">' in first
+    assert first.index('id="mew-benchmarks"') < first.rindex("</body>")
     assert "bench_buf[n=100000]" in (tmp_path / "1-bench_buf.html").read_text()
     # The index links every report by the case's full name, in run order.
     index = (tmp_path / "index.html").read_text()
     assert index.index('href="0-bench_buf.html"') < index.index('href="1-bench_buf.html"')
     # Names are escaped: a nested function's qualname holds `<locals>`.
     assert "&lt;locals&gt;.bench_buf[n=100000]</a>" in index
+    # With each case's peak memory, which holds its buffer, and its allocations.
+    assert len(re.findall(r"</a></td><td>[\d.]+ [KM]?B</td><td>[\d,]+</td>", index)) == 2
 
 
 def test_memray_write_outputs_warns_when_nothing_was_captured(tmp_path, capsys):
