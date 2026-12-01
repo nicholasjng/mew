@@ -718,13 +718,10 @@ def test_compare_gates_on_a_counter_in_its_configured_direction(
     [
         ("", (), "+0.00%", "+900.00%"),  # the median of 1, 1, 10 is 1
         ("", ("-k", "bench_a"), "bench_a", "bench_b"),
-        ("", ("--layout", "long"), "Benchmark │ File", None),
-        ("", ("--layout", "compact", "--speedup"), "×0.833", "+20"),
     ],
 )  # fmt: skip
 def test_compare_options_reach_the_comparison(mew_cli, tmp_path, pyproject, args, shown, hidden):
-    """`-k`, `--layout` and `--speedup` change what
-    `mew compare` prints, not only what it accepts."""
+    """`-k` changes what `mew compare` prints, not only what it accepts."""
     other, base = _write_pair(
         tmp_path,
         # bench_b moves +20%, so +0.00% can only be bench_a's median.

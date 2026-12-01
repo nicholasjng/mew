@@ -809,13 +809,6 @@ def test_compact_cells_leave_insignificant_changes_unmarked(tmp_path: Path) -> N
     assert console.export_text().splitlines()[-2].endswith("│ +20.0%")
 
 
-def test_compact_cells_show_the_speedup_on_request(tmp_path: Path) -> None:
-    """With ``speedup``, a compact cell is the ratio, arrowed the way the ratio moved."""
-    console = Console(width=200)
-    compare(_write_files(tmp_path, 2), layout="compact", speedup=True, console=console)
-    assert console.export_text().splitlines()[-2].endswith("│ ×0.909▼")
-
-
 def test_long_layout_gives_each_file_a_line(tmp_path: Path) -> None:
     """The long layout names the benchmark once, then a line per file, dashes where missing."""
     paths = _write_files(tmp_path, 3)

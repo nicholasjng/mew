@@ -345,18 +345,15 @@ def _full_table(
     return table
 
 
-def _compact_cell(c: _Cmp, *, higher_is_better: bool | None, speedup: bool) -> list[Span]:
-    """A file's delta, or its ratio, in one short cell.
+def _compact_cell(c: _Cmp, *, higher_is_better: bool | None) -> list[Span]:
+    """A file's delta in one short cell.
 
     A significant change is colored and marked ``▲`` or ``▼``, the way the shown
     number moved. One that isn't is dim. Without a test the cell is colored as
     in the full table. A spread too wide to trust adds a red ``(!)``.
     """
-    pct, style = _fmt_delta(c.result.delta, higher_is_better=higher_is_better, precision=1)
-    if speedup:
-        text, up = _ratio_text(c.result), (c.result.speedup or 1.0) > 1.0
-    else:
-        text, up = pct, c.result.delta > 0
+    text, style = _fmt_delta(c.result.delta, higher_is_better=higher_is_better, precision=1)
+    up = c.result.delta > 0
     if c.significant is False:
         style = "dim"
     cell: list[Span] = [(text, style or None)]
@@ -376,7 +373,6 @@ def _compact_table(
     *,
     metric: str,
     higher_is_better: bool | None,
-    speedup: bool,
 ) -> Table:
     """The baseline's values, then one cell a file: about 9 columns a file.
 
@@ -390,9 +386,7 @@ def _compact_table(
     for r in rows:
         cells: list[Any] = [r.name, _value_cell(r.base, metric)]
         cells += [
-            "-"
-            if c is None
-            else _compact_cell(c, higher_is_better=higher_is_better, speedup=speedup)
+            "-" if c is None else _compact_cell(c, higher_is_better=higher_is_better)
             for c in r.others
         ]
         table.add_row(*cells)
@@ -440,7 +434,6 @@ def _render(
     console: Terminal | None,
     higher_is_better: bool | None,
     layout: str = "auto",
-    speedup: bool = False,
     show_context: Sequence[str] = (),
 ) -> int:
     """Compare the first column against the rest and render the table.
@@ -541,9 +534,7 @@ def _render(
         "full": _full_table(
             title, labels, rows, metric=metric, higher_is_better=hib, ratio_label=ratio_label
         ),
-        "compact": _compact_table(
-            title, labels, rows, metric=metric, higher_is_better=hib, speedup=speedup
-        ),
+        "compact": _compact_table(title, labels, rows, metric=metric, higher_is_better=hib),
         "long": _long_table(
             title, labels, rows, metric=metric, higher_is_better=hib, ratio_label=ratio_label
         ),
@@ -579,7 +570,6 @@ def compare(
     regressions: RegressionConfig | None = None,
     counters: CounterConfig | None = None,
     layout: str = "auto",
-    speedup: bool = False,
     show_context: Sequence[str] = (),
     where: Mapping[str, str] | None = None,
     console: Terminal | None = None,
@@ -623,8 +613,6 @@ def compare(
         one cell per file, its delta marked ``▲`` or ``▼`` where significant
         and dim where not. ``"long"`` gives each file its own line under each
         benchmark. ``"auto"`` picks the first of these that fits the width.
-    speedup : bool, default False
-        In the compact layout, show each file's ratio instead of its delta.
     show_context : Sequence[str], default ()
         Context fields to show above the table, by path or glob, such as
         ``"vcs.commit"`` or ``"jax.*"``. A path selects every field below it.
@@ -697,6 +685,5 @@ def compare(
         console=console,
         higher_is_better=higher_is_better,
         layout=layout,
-        speedup=speedup,
         show_context=show_context,
     )
