@@ -61,7 +61,7 @@ class _Model:
 
 def test_context_values_json_cannot_hold_are_named_by_type(tmp_path: Path):
     """A value JSON can't represent is stored as its type's qualified name, never its `str()`;
-    a path as its string; tuples as lists, scalar keys as JSON writes them, and NaN as `NaN`."""
+    a path as its string; tuples as lists, scalar keys as JSON writes them, and NaN as `null`."""
     _bench()
     out = tmp_path / "results.json"
     context = {
@@ -80,7 +80,7 @@ def test_context_values_json_cannot_hold_are_named_by_type(tmp_path: Path):
     assert recorded["shape"] == [2, 3]
     assert recorded["by_size"] == {"1": "small", "2.5": "medium"}
     assert recorded["by_flag"] == {"true": "on", "null": "unset", "Infinity": "unbounded"}
-    assert math.isnan(recorded["loss"])
+    assert recorded["loss"] is None
 
 
 @pytest.mark.parametrize("context", [["not", "a", "mapping"], {1: "a non-string key"}])

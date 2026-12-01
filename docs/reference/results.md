@@ -46,7 +46,7 @@ Gzipped archives grow by one gzip member per `--append`.
 | `params` | A parametrized case's arguments. |
 | `real_time`, `cpu_time` | Nanoseconds per iteration. |
 | `skip` | `null` for a measured row, otherwise `{"reason": "error" or "skipped", "message": ...}`. |
-| `counters` | `{name, value, format}` records, with float values. |
+| `counters` | `{name, value, format}` records, with float values, and `null` for a NaN or infinity, which JSON has no number for. |
 | `memory` | With a memory profiler: `peak_bytes`, `total_allocations`, `iterations`, `allocations_per_iteration`, and optionally `total_bytes` and `net_heap_growth`. `null` without one, or when it measured nothing. |
 | `cpu_profile` | With a CPU profiler: its summary, such as `sample_count` and `top_function`. `null` without one, or when it returned none. |
 

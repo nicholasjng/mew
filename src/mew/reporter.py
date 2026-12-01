@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import statistics
 import sys
 import textwrap
@@ -86,6 +87,29 @@ def _stamp(context: dict[str, Any]) -> dict[str, Any]:
     return {"schema": SCHEMA} | {k: context[k] for k in ROW_STAMP_FIELDS if k in context}
 
 
+def _dumps(obj: Any, **kwargs: Any) -> str:
+    """``obj`` as JSON, with a NaN or infinity as ``null``, which JSON has no number for.
+
+    Python writes them as ``NaN`` and ``Infinity``, which strict parsers, such as
+    JavaScript's ``JSON.parse``, reject. A counter can hold one.
+    """
+    try:
+        return json.dumps(obj, allow_nan=False, **kwargs)
+    except ValueError:
+        return json.dumps(_finite(obj), allow_nan=False, **kwargs)
+
+
+def _finite(value: Any) -> Any:
+    """``value`` with every non-finite float, at any depth, as ``None``."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_finite(v) for v in value]
+    return value
+
+
 def _open_sink(
     output: Path | TextIO | None, mode: str = "w"
 ) -> contextlib.AbstractContextManager[TextIO]:
@@ -132,7 +156,7 @@ class JSONReporter(Reporter):
             prefix = "" if self._first_row else ","
             self._first_row = False
             # mew encoded every value when it built the row, so plain json.dumps holds it.
-            rendered = textwrap.indent(json.dumps({**self._stamp, **row}, indent=2), "    ")
+            rendered = textwrap.indent(_dumps({**self._stamp, **row}, indent=2), "    ")
             self._fh.write(f"{prefix}\n{rendered}")
         self._fh.flush()
 
@@ -183,7 +207,7 @@ class JSONLReporter(Reporter):
         assert self._fh is not None  # report_context runs first, always
         for row in results:
             # Preserve row-carried context when merging data from another process.
-            self._fh.write(json.dumps({**self._stamp, **row}) + "\n")
+            self._fh.write(_dumps({**self._stamp, **row}) + "\n")
         self._fh.flush()
 
     def finalize(self) -> None:
