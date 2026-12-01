@@ -12,6 +12,7 @@ Until 1.0, minor releases may break the API.
 - `mew run -` reads selectors from standard input, in place of `--stdin`. `mew list` takes `-` too.
 - `mew run --no-capture` replaces `--capture=no`.
 - `mew list` lists a family's cases, as `mew run` runs them. `--show-cases`, `--show-tags` and the `mew ls` alias are gone.
+- `mew compare --layout` and `--speedup`, and `compare(speedup=)`, are gone. The table takes the widest layout that fits, and `COLUMNS` fixes the width, as for a CI log. `compare(layout=)` stays.
 
 ### Added
 

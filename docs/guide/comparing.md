@@ -20,7 +20,7 @@ Below it, a line sums up the candidate against the baseline: how many benchmarks
 
 ### Layouts
 
-`mew compare` picks the widest layout that fits the terminal, and `--layout` chooses one:
+`mew compare` picks the widest of three layouts that fits the terminal:
 
 | Layout | Shows |
 | --- | --- |
@@ -29,8 +29,7 @@ Below it, a line sums up the candidate against the baseline: how many benchmarks
 | `long` | A line per file under each benchmark, with the full layout's figures |
 
 The full layout costs about 37 columns a file, the compact one about 9.
-`--speedup` shows the speedup instead of the delta in the compact layout.
-Pass `--layout` in CI logs, whose width differs between runners.
+In CI logs, whose width differs between runners, set `COLUMNS` to keep one layout, or pass `layout=` to {func}`mew.compare.compare`.
 
 ## Save results
 
