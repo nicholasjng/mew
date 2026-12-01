@@ -433,7 +433,7 @@ def show(
     summary_only: bool,
     where_args: list[tuple[str, str]],
 ) -> None:
-    """Print the results stored in files as ``mew run`` printed them."""
+    """Print each file's newest run as ``mew run`` printed it, or every run ``--where`` selects."""
     where = _paths.parse_where(_where(where_args))
     with _usage_error(ValueError):
         name_filter = compile_name_filter(pattern, literal=literal) if pattern else None
@@ -441,12 +441,14 @@ def show(
     for file in files:
         with _usage_error(ValueError, OSError):
             runs = load_runs(Path(file), where)
+        if name_filter is not None:
+            runs = [([r for r in rows if name_filter.search(r["name"])], ctx) for rows, ctx in runs]
+        runs = [(rows, ctx) for rows, ctx in runs if rows]
+        if not where_args:
+            # An archive holds hundreds of runs; `mew log` lists them, --where picks.
+            runs = runs[-1:]
         named = False
         for rows, context in runs:  # oldest first, so the newest ends next to the prompt
-            if name_filter is not None:
-                rows = [r for r in rows if name_filter.search(r["name"])]
-            if not rows:
-                continue
             # Runs and files a blank line apart; with several files, each run
             # follows its file's name.
             if shown:
@@ -904,7 +906,7 @@ def _add_show_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "files",
         nargs="+",
-        help="Print every run stored in result files, oldest first.",
+        help="Print each file's newest run, or with --where, every run it selects, oldest first.",
     )
     _add_filter_args(p, verb="Show")
     _add_where_arg(p, verb="Show")
