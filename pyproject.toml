@@ -75,6 +75,14 @@ minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/mew"]
 wheel.py-api = "cp312"
+sdist.exclude = [
+    ".github/",
+    ".clang-format",
+    ".clangd",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yaml",
+    "scripts/",
+]
 
 [[tool.dynamic-metadata]]
 provider = "scikit_build_core.metadata.regex"
