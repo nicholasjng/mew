@@ -45,7 +45,8 @@ from mew._options import (
     parse_seconds,
 )
 from mew._registry import compile_name_filter, longest_row_name, selected_cases
-from mew._results import load_runs, result_format, run_summaries
+from mew._results import load_runs, result_format
+from mew.results import run_summaries
 
 _VERSION = f"mew {_mew_version} (Google Benchmark {BENCHMARK_VERSION})"
 

@@ -13,8 +13,8 @@ from _helpers import Capture
 import mew
 from mew import BenchmarkResult
 from mew._console import Terminal, human_readable
-from mew.compare import read_results
 from mew.reporter import JSONLReporter, JSONReporter, RichReporter, _Fanout
+from mew.results import read_results
 
 
 def _run_one(reporter, context=None):

@@ -132,7 +132,7 @@ for row in collector.rows:
 Times are nanoseconds.
 Group repetitions by `name`, which includes case labels and thread counts.
 A skipped row has `skip`, `{"reason": ..., "message": ...}`, instead of `None`.
-For saved results, use {func}`mew.compare.read_results`.
+For saved results, use {func}`mew.results.read_results`.
 The [archive recipe](../recipes/analyzing-results.md) shows run selection and statistics.
 The [reporter reference](../reference/api/reporters.md) documents the callbacks.
 

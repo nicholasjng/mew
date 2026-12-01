@@ -17,7 +17,7 @@ The [result format](../reference/results.md) documents every field a row carries
 ```python
 from statistics import median
 
-from mew.compare import read_results, run_summaries
+from mew.results import read_results, run_summaries
 
 newest = run_summaries("history.jsonl.gz")[0]
 rows = [
@@ -79,7 +79,7 @@ To compare two runs of one archive, write each to its own file with `read_result
 ```python
 import json
 
-from mew.compare import read_results
+from mew.results import read_results
 
 for name in ("before", "after"):
     with open(f"{name}.jsonl", "w") as f:

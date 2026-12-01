@@ -16,9 +16,9 @@ import pytest
 
 import mew
 from mew import runner
-from mew.compare import read_results, run_summaries
 from mew.machine import _cpuinfo_model, vcs_context
 from mew.reporter import JSONLReporter, JSONReporter
+from mew.results import read_results, run_summaries
 from mew.runner import _new_run_id
 
 

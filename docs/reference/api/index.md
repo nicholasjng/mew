@@ -11,7 +11,7 @@ The [result format](../results.md) documents the rows every reporter receives.
 | Select registered benchmarks | {data}`mew.REGISTRY`, {meth}`mew.Registry.filter` |
 | Run benchmarks from a script | {func}`mew.run` |
 | Save results or receive them in Python | {class}`mew.JSONReporter`, {class}`mew.JSONLReporter`, {class}`mew.Reporter` |
-| Read result files or compare them | {func}`mew.compare.read_results`, {func}`mew.compare.compare` |
+| Read result files or compare them | {func}`mew.results.read_results`, {func}`mew.compare.compare` |
 | Record a revision or workload metadata | {func}`mew.vcs_context`, the `context` argument of {func}`mew.run` |
 | Apply a regression threshold | {class}`mew.regressions.RegressionConfig` |
 
@@ -23,6 +23,7 @@ state
 runner
 reporters
 compare
+results
 profiling
 context
 registry
@@ -33,7 +34,7 @@ regressions
 ## Top-level re-exports
 
 The names below are importable directly from `mew`.
-Comparison helpers live in `mew.compare`, regression rules in `mew.regressions`, and profiler implementations in `mew.cpu` and `mew.memory`.
+Result files are read with `mew.results`, compared with `mew.compare`, regression rules in `mew.regressions`, and profiler implementations in `mew.cpu` and `mew.memory`.
 
 ```{eval-rst}
 .. currentmodule:: mew
