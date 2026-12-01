@@ -855,20 +855,27 @@ def _two_runs(path: Path) -> None:
     )
 
 
-def test_show_prints_each_run_as_mew_run_printed_it(mew_cli, tmp_path):
-    """`mew show` prints every run, oldest first, each with its banner, and its rows,
-    counters and skips like `mew run`; `-k` narrows the rows, as in `mew compare`."""
+def test_show_prints_the_newest_run_as_mew_run_printed_it(mew_cli, tmp_path):
+    """`mew show` prints the newest run with its banner, and its rows, counters and skips like
+    `mew run`; `-k` narrows the rows, as in `mew compare`, and `--where` prints every run it
+    selects, oldest first."""
     _two_runs(tmp_path / "r.json")
     res = mew_cli("show", "r.json", cwd=tmp_path)
     assert res.returncode == 0, res.stderr
     assert res.stdout.startswith("mew · ")
-    assert res.stdout.count("mew · ") == 2
-    assert res.stdout.index("old") < res.stdout.index("new")
+    assert res.stdout.count("mew · ") == 1
+    assert "old" not in res.stdout
     assert "hits=42" in res.stdout
     assert "no GPU" in res.stdout
     res = mew_cli("show", "r.json", "-k", "new", cwd=tmp_path)
-    assert res.stdout.count("mew · ") == 1  # the run the filter empties is left out
+    assert res.stdout.count("mew · ") == 1
     assert "old" not in res.stdout and "broken" not in res.stdout
+    # The newest run with a match, not the newest run.
+    res = mew_cli("show", "r.json", "-k", "old", cwd=tmp_path)
+    assert "old" in res.stdout and "new" not in res.stdout
+    res = mew_cli("show", "r.json", "--where", "run.id=*", cwd=tmp_path)
+    assert res.stdout.count("mew · ") == 2
+    assert res.stdout.index("old") < res.stdout.index("new")
 
 
 @pytest.mark.parametrize(

@@ -49,7 +49,7 @@ $ mew run --run-name nightly --context runner=ci-3 --append -o history.jsonl.gz
 `--run-name` labels the run in `mew log`, `mew show`, and `mew compare`.
 `--context path=value` records a string in the run's context, over the [setup file's `context()` hook](../reference/configuration.md#setup-file).
 A dot nests, so `--context ci.job=42` sets `job` inside `ci` and keeps the hook's other `ci` keys.
-`mew show FILE` prints every run in a file as `mew run` printed it, and `mew log FILE` lists the runs, newest first.
+`mew show FILE` prints the file's newest run as `mew run` printed it, or with `--where`, every run that matches, and `mew log FILE` lists the runs, newest first.
 
 A file is one sample: the runs `--append` added to it pool as repetitions.
 `mew compare` warns when pooled runs differ in machine, interpreter, mew version, or commit.
