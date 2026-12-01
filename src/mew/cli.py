@@ -868,7 +868,8 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "files",
         nargs="+",
-        help="Compare result files against the first, the baseline; a file's runs pool.",
+        help="Compare result files against the first, the baseline; a file's runs pool, "
+        "and <file>@<id> is the run whose id starts with <id>.",
     )
     p.add_argument(
         "-m",

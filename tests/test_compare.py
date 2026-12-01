@@ -977,3 +977,46 @@ def test_pooled_runs_with_different_versions_warn(
     samples, _, _ = load_column(p, "real_time")
     assert samples["a"].versions == {"1", "2"}
     assert "pooled runs differ in version for a" in capsys.readouterr().err
+
+
+def _archive(path: Path) -> Path:
+    """Three runs in one JSONL file: 10 ns, then 20 ns, then 30 ns."""
+    _write_jsonl(
+        path,
+        [
+            _row("b", t, date=f"2026-01-0{i}T00:00:00", run_id=run_id)
+            for i, (t, run_id) in enumerate(
+                ((10.0, "0197-aaaa"), (20.0, "0197-abbb"), (30.0, "0198-cccc")), start=1
+            )
+        ],
+    )
+    return path
+
+
+def test_file_at_id_compares_one_run_of_an_archive(tmp_path: Path) -> None:
+    """``file@id`` is the run of the file whose id starts with ``id``, labelled with it."""
+    archive = _archive(tmp_path / "history.jsonl")
+    console = Console(width=200)
+    compare([f"{archive}@0197-ab", f"{archive}@0198"], console=console)
+    out = console.export_text()
+    assert "baseline history@0197-ab" in out
+    assert "+50.00%" in out  # 20 ns to 30 ns, not the pooled median
+
+
+def test_file_at_id_rejects_a_prefix_of_several_runs(tmp_path: Path) -> None:
+    """A prefix that several runs share would pool them, so it is an error naming them."""
+    archive = _archive(tmp_path / "history.jsonl")
+    with pytest.raises(ValueError, match=r"2 runs have an id starting with '0197'"):
+        compare([f"{archive}@0197", f"{archive}@0198"], console=Console())
+    with pytest.raises(ValueError, match=r"no rows match run\.id=ffff"):
+        compare([f"{archive}@ffff", f"{archive}@0198"], console=Console())
+
+
+def test_a_file_with_at_in_its_name_is_a_file(tmp_path: Path) -> None:
+    """A path that exists is a file, even with ``@`` in its name."""
+    base, other = tmp_path / "base@v1.json", tmp_path / "head@v2.json"
+    _write_json(base, [_row("b", 10.0)])
+    _write_json(other, [_row("b", 20.0)])
+    console = Console(width=200)
+    compare([base, other], console=console)
+    assert "baseline base@v1" in console.export_text()

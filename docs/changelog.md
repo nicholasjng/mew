@@ -26,6 +26,7 @@ Until 1.0, minor releases may break the API.
   A step needs the regression threshold and twice the benchmark's noise, and a slowdown an allowlist rule covers shows as allowed.
   Picking two points shows the change between them, the commits between, and their run ids.
   The page inlines uPlot, MIT-licensed, whose license ships in `licenses/uplot.txt`.
+- `mew compare FILE@ID` and `compare(["FILE@ID", ...])` compare the run of a file whose id starts with `ID`, as `mew log` shows it, so two runs of one archive compare without extracting them.
 
 ### Changed
 
