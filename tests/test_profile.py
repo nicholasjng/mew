@@ -611,8 +611,20 @@ def test_missing_profiler_package_raises_import_error(monkeypatch, module, creat
     as the CLI picks the exit code."""
     mod = importlib.import_module(f"mew.{module}")
     monkeypatch.setattr(mod, "find_spec", lambda name: None)
+    monkeypatch.setattr(sys, "platform", "linux")
     with pytest.raises(ImportError, match=r"needs .*\nhint: uv add 'mew-bench\["):
         create(mod)
+
+
+def test_missing_memray_on_windows_names_the_platform(monkeypatch):
+    """memray doesn't run on Windows, where the `memory` extra installs nothing, so the hint
+    doesn't suggest it."""
+    from mew import memory as _memory
+
+    monkeypatch.setattr(_memory, "find_spec", lambda name: None)
+    monkeypatch.setattr(sys, "platform", "win32")
+    with pytest.raises(ImportError, match=r"doesn't run on Windows\nhint: profile memory on"):
+        _memory.MemrayManager()
 
 
 class _PyinstrumentFrame:
