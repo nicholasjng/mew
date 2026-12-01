@@ -158,7 +158,9 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
 def test_machine_context_names_the_cpu_or_none():
     """`machine_context` gives `cpu_model` as a stripped, non-empty name, which macOS, Windows
     and Linux on x86 always provide; only Linux on Arm may leave it `None`."""
-    model = mew.machine_context()["cpu_model"]
+    context = mew.machine_context()
+    assert (context["os"], context["arch"]) == (sys.platform, platform.machine() or None)
+    model = context["cpu_model"]
     arm_linux = sys.platform == "linux" and platform.machine() in ("aarch64", "arm64")
     if model is None:
         assert arm_linux, "the OS names this CPU, but mew found no name"
