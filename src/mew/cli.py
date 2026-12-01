@@ -395,8 +395,7 @@ def compare(
     metric: str,
     pattern: str | None,
     literal: bool,
-    regression_threshold: float | None,
-    exit_non_zero_on_regression: bool,
+    gate: float | bool | None,
     show_context: list[str],
     where_args: list[tuple[str, str]],
 ) -> None:
@@ -404,13 +403,12 @@ def compare(
     from mew.compare import compare as _compare
 
     cfg = _load_config_or_exit()
-    # Any regression flag opts into gating, so the gate flag alone is not a
-    # silent no-op; it gates at the default threshold.
-    gate = None
-    if regression_threshold is not None or exit_non_zero_on_regression:
-        gate = cfg.regressions
-        if regression_threshold is not None:  # wins over default-threshold
-            gate = dataclasses.replace(gate, default_threshold=regression_threshold)
+    # `--gate` alone is True, and gates at the configured threshold; a percent wins over it.
+    regressions = None
+    if gate is not None:
+        regressions = cfg.regressions
+        if gate is not True:
+            regressions = dataclasses.replace(regressions, default_threshold=gate)
 
     with _usage_error(ValueError, OSError):
         code = _compare(
@@ -418,15 +416,11 @@ def compare(
             metric=metric,
             pattern=pattern,
             literal=literal,
-            regressions=gate,
+            regressions=regressions,
             counters=cfg.counters,
             show_context=show_context,
             where=_where(where_args),
         )
-    # The regression panel is informational unless the caller opted into gating;
-    # a `no overlap` (1) exit still propagates as-is.
-    if code == 3 and not exit_non_zero_on_regression:
-        code = 0
     if code:
         raise SystemExit(code)
 
@@ -692,9 +686,10 @@ def _positive_int(value: str) -> int:
 
 
 def _percent(value: str) -> float:
-    """Parse a ``--regression-threshold`` percent such as ``5%`` into 5.0.
+    """Parse a ``--gate`` percent such as ``5%`` into 5.0.
 
-    The ``%`` suffix is required, so the flag reads unambiguously on the command line.
+    The ``%`` suffix is required, so the flag reads unambiguously on the command line,
+    and a result file after a bare ``--gate`` isn't taken for its value.
     """
     try:
         if not value.endswith("%"):
@@ -704,7 +699,8 @@ def _percent(value: str) -> float:
             raise ValueError
         return parsed
     except ValueError:
-        raise argparse.ArgumentTypeError(f"expected <n>%, got {value!r}") from None
+        hint = "" if "%" in value else "\nhint: write --gate=<n>%, or put --gate after the files"
+        raise argparse.ArgumentTypeError(f"expected <n>%, got {value!r}{hint}") from None
 
 
 def _add_filter_args(p: argparse.ArgumentParser, *, verb: str) -> None:
@@ -882,15 +878,13 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
     )
     _add_filter_args(p, verb="Compare")
     p.add_argument(
-        "--regression-threshold",
+        "--gate",
+        nargs="?",
+        const=True,
         type=_percent,
         metavar="<n%>",
-        help="Report regressions over <n%%>.",
-    )
-    p.add_argument(
-        "--exit-non-zero-on-regression",
-        action="store_true",
-        help="Exit with status 3 when a regression is found.",
+        help="Print a verdict on each benchmark, and exit 3 if one regressed by more than "
+        "<n%%>, or [tool.mew.regressions]' threshold, 5%% by default.",
     )
     p.add_argument(
         "--show-context",

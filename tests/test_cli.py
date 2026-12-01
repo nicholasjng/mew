@@ -261,9 +261,11 @@ def test_strict_run_of_threaded_benchmarks_on_a_gil_build_exits_2(mew_cli, tmp_p
         (("run", "--repetitions", "0"), "--repetitions: expected a positive integer"),
         # Checked before reading the result files, which don't exist here. The
         # `=` keeps argparse from taking `-1%` for an option.
-        (("compare", "a.json", "b.json", "--regression-threshold=5"), "expected <n>%, got '5'"),
-        (("compare", "a.json", "b.json", "--regression-threshold=-1%"), "got '-1%'"),
-        (("compare", "a.json", "b.json", "--regression-threshold=nan%"), "got 'nan%'"),
+        (("compare", "a.json", "b.json", "--gate=5"), "expected <n>%, got '5'"),
+        (("compare", "a.json", "b.json", "--gate=-1%"), "got '-1%'"),
+        (("compare", "a.json", "b.json", "--gate=nan%"), "got 'nan%'"),
+        # A bare --gate before the files would take the first for its value.
+        (("compare", "--gate", "a.json", "b.json"), "hint: write --gate=<n>%"),
         # What the library raises, as one line rather than a traceback.
         (("compare", "a.json"), "mew: error: expected at least two result files"),
         (("compare", "a.json", "b.json"), "mew: error: no such file or directory: a.json"),
@@ -296,7 +298,7 @@ def test_usage_errors_exit_2(mew_cli, benchdir, args, message):
         # Read before the result files, which don't exist here.
         (
             '[[tool.mew.regressions.allow]]\npattern = "b"\nthreshold = inf\n',
-            ("compare", "a.json", "b.json", "--regression-threshold", "5%"),
+            ("compare", "a.json", "b.json", "--gate=5%"),
             "missing 'reason'",
         ),
     ],
@@ -654,38 +656,38 @@ def test_run_samples_with_pyinstrument_on_python_3_15(mew_cli, tmp_path):
     assert row["cpu_profile"]["profiler"] == "pyinstrument"
 
 
-# --- mew compare: --regression-threshold / --exit-non-zero-on-regression ---
+# --- mew compare: --gate ---
 
 
 @pytest.mark.parametrize(
     ("flags", "code"),
     [
-        # Without --exit-non-zero-on-regression the panel is informational, not a gate.
-        (("--regression-threshold", "5%"), 0),
+        # Without --gate there is no verdict, and no gate.
+        ((), 0),
         # 3, apart from 1 (nothing to compare) and 2 (usage errors).
-        (("--regression-threshold", "5%", "--exit-non-zero-on-regression"), 3),
-        # The gate flag alone gates at the default threshold rather than no-opping.
-        (("--exit-non-zero-on-regression",), 3),
+        (("--gate=5%",), 3),
+        # A bare --gate gates at the default threshold.
+        (("--gate",), 3),
     ],
 )
-def test_compare_exit_non_zero_on_regression_gates(mew_cli, tmp_path, flags, code):
-    """A regression exits 3 only with `--exit-non-zero-on-regression`, which gates at the default
-    threshold when `--regression-threshold` is absent."""
+def test_compare_gate_exits_3_on_a_regression(mew_cli, tmp_path, flags, code):
+    """A regression exits 3 with `--gate`, which gates at the default threshold without a
+    percent, and prints its verdicts to stderr."""
     # +20%, well over both the 5% threshold and the 5% default:
     other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
     res = mew_cli("compare", str(base), str(other), *flags, cwd=tmp_path)
     assert res.returncode == code, res.stderr
-    assert "❌" in res.stderr
+    assert ("❌" in res.stderr) is bool(flags)
 
 
-def test_compare_regression_threshold_wins_over_the_configured_default(mew_cli, tmp_path):
-    """`--regression-threshold` overrides `default-threshold` from `[tool.mew.regressions]`."""
+def test_compare_gate_threshold_wins_over_the_configured_default(mew_cli, tmp_path):
+    """`--gate=<n>%` overrides `default-threshold` from `[tool.mew.regressions]`."""
     # +20%: within the file's 50% default, over the flag's 5%.
     other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
     (tmp_path / "pyproject.toml").write_text("[tool.mew.regressions]\ndefault-threshold = 50.0\n")
-    args = ("compare", str(base), str(other), "--exit-non-zero-on-regression")
-    assert mew_cli(*args, cwd=tmp_path).returncode == 0
-    res = mew_cli(*args, "--regression-threshold", "5%", cwd=tmp_path)
+    args = ("compare", str(base), str(other))
+    assert mew_cli(*args, "--gate", cwd=tmp_path).returncode == 0
+    res = mew_cli(*args, "--gate=5%", cwd=tmp_path)
     assert res.returncode == 3, res.stderr
 
 
@@ -707,7 +709,7 @@ def test_compare_gates_on_a_counter_in_its_configured_direction(
         base=[counter_row("b", "tlb_misses", 100.0)],
     )
     (tmp_path / "pyproject.toml").write_text(pyproject)
-    args = ("-m", "counters.tlb_misses", "--exit-non-zero-on-regression")
+    args = ("-m", "counters.tlb_misses", "--gate")
     res = mew_cli("compare", str(base), str(other), *args, cwd=tmp_path)
     assert res.returncode == code, res.stderr
     assert message in res.stderr
