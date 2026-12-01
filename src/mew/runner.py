@@ -124,8 +124,8 @@ def run(
         Benchmarks to run, e.g. from :meth:`Registry.filter`. ``None`` runs every
         registered benchmark.
     reporter : Reporter, Iterable[Reporter], or None, optional
-        One reporter or several. ``None`` prints mew's console table
-        (:class:`~mew.reporter.RichReporter`).
+        One reporter or several, and none for an empty list. ``None`` prints
+        mew's console table (:class:`~mew.reporter.RichReporter`).
     min_time : str or float, optional
         Minimum time per benchmark (``0.5``, ``"0.5s"``, ``"500ms"``, ``"1m"``),
         or a fixed iteration count (``"100x"``). A benchmark's own
@@ -205,21 +205,19 @@ def run(
             return 0
     threaded = any(is_threaded(e.options) for e in selected)
 
-    # Anything with the reporter callbacks is a single reporter, even if iterable.
-    if isinstance(reporter, Reporter):
-        reps = [reporter]
-    else:
-        reps = list(reporter) if reporter is not None else []
-    if len(reps) > 1:
-        rep = _Fanout(reps)
-    elif reps:
-        rep = reps[0]
-    else:
+    rep: Reporter
+    if reporter is None:
         rep = RichReporter(
             show_memory=memory_manager is not None,
             show_cpu=profiler_manager is not None,
             name_width=longest_row_name(selected),
         )
+    elif isinstance(reporter, Reporter):
+        # Anything with the reporter callbacks is a single reporter, even if iterable.
+        rep = reporter
+    else:
+        reps = list(reporter)
+        rep = reps[0] if len(reps) == 1 else _Fanout(reps)  # an empty one reports nothing
 
     from mew import __version__  # deferred: mew imports this module
 

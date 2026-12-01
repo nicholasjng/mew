@@ -633,9 +633,8 @@ def test_run_sizes_the_console_name_column_to_the_longest_row(capsys, monkeypatc
     assert any(name.rstrip().endswith("[n=1000]") for name in names[1:])
 
 
-@pytest.mark.parametrize("reporter", [None, []])
-def test_run_without_reporter_prints_mews_console_table(capsys, monkeypatch, reporter):
-    """With no reporters, `mew.run` prints mew's console table, not Google Benchmark's."""
+def test_run_without_reporter_prints_mews_console_table(capsys, monkeypatch):
+    """Without a reporter, `mew.run` prints mew's console table, not Google Benchmark's."""
     monkeypatch.delenv("FORCE_COLOR", raising=False)
     monkeypatch.setenv("NO_COLOR", "1")
 
@@ -644,7 +643,7 @@ def test_run_without_reporter_prints_mews_console_table(capsys, monkeypatch, rep
         for _ in state:
             pass
 
-    assert mew.run(reporter=reporter) == 1
+    assert mew.run() == 1
     out = capsys.readouterr().out
     assert out.startswith("mew · cpu=")
     # The header reads the machine context mew.run() assembled.
@@ -703,3 +702,15 @@ def test_rows_carry_each_benchmarks_version():
         "test_rows_carry_each_benchmarks_version.<locals>.bench_family[n=2]": family,
         "test_rows_carry_each_benchmarks_version.<locals>.bench_pinned": "v2",
     }
+
+
+def test_run_with_an_empty_reporter_list_reports_nothing(capsys):
+    """`reporter=[]` asks for no reporters, unlike `None`, which prints the table."""
+
+    @mew.benchmark(min_time="1x")
+    def bench_quiet(state):
+        for _ in state:
+            pass
+
+    assert mew.run(reporter=[]) == 1
+    assert capsys.readouterr().out == ""
