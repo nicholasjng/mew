@@ -74,20 +74,12 @@ Function names never contain `[`, so `split_part(name, '[', 1)` recovers the fam
 ## Select runs
 
 `mew log --where` and `mew show --where` narrow an archive to the runs you name, and `mew compare --where` pools only those runs in every file.
-To compare two runs of one archive, write each to its own file with `read_results()`:
+To compare two runs of one archive, name each by the start of its id, as `mew log` prints it:
 
-```python
-import json
-
-from mew.results import read_results
-
-for name in ("before", "after"):
-    with open(f"{name}.jsonl", "w") as f:
-        for row in read_results("history.jsonl.gz", where={"run.name": name}):
-            f.write(json.dumps(row) + "\n")
+```console
+$ mew log history.jsonl.gz
+$ mew compare history.jsonl.gz@01a23295 history.jsonl.gz@01a233f0
 ```
-
-Then run `mew compare before.jsonl after.jsonl`.
 A glob selects a run by its id's prefix, as `mew log` shows it: `where={"run.id": "01a0c787*"}`.
 
 (extract-a-run-or-convert-to-parquet)=
