@@ -119,7 +119,7 @@ Path selectors combine with OR, the global `-k` narrows them with AND, and sever
 A `-` path reads one selector per line from stdin, as `mew list` prints them, relative to the directory you listed from.
 
 Output from benchmarked code, native writes included, is held back and printed to stderr after the run, so it cannot break up the table or JSON on stdout.
-`--capture=no` shows it live when debugging a crash.
+`--no-capture` shows it live when debugging a crash.
 `--summary-only` hides individual repetitions from the terminal while result files keep them.
 
 ## Run length

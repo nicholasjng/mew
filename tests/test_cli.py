@@ -253,7 +253,6 @@ def test_strict_run_of_threaded_benchmarks_on_a_gil_build_exits_2(mew_cli, tmp_p
         # A value outside a fixed set, as git words it, with the closest one if any.
         (("rnu",), "mew: error: invalid command: 'rnu'\nhint: did you mean 'run'?\n"),
         (("run", "--format", "jsn"), "--format: invalid value 'jsn'\nhint: did you mean 'json'?"),
-        (("run", "--capture", "yes"), "mew: error: --capture: invalid value 'yes'\n"),
         # `--flag:` names the flag in argparse's error line; the usage line above
         # it lists every flag.
         (
@@ -387,9 +386,9 @@ def test_run_prints_the_table_beside_an_output_file(mew_cli, benchdir, tmp_path)
     assert len(json.loads(out.read_text())["benchmarks"]) == 4
 
 
-@pytest.mark.parametrize(("flag", "captured"), [(None, True), ("no", False)])
+@pytest.mark.parametrize(("flag", "captured"), [(None, True), ("--no-capture", False)])
 def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, flag, captured):
-    """Benchmark output is captured and printed after the run by default; `--capture no` shows
+    """Benchmark output is captured and printed after the run by default; `--no-capture` shows
     it live."""
     # `main()` directly, not `mew_cli`: uncaptured, the body writes to the real
     # fd 2, which only capfd sees (and capfd cannot share a test with capsys).
@@ -411,7 +410,7 @@ def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, 
         )
     )
     monkeypatch.chdir(tmp_path)
-    assert main(["run", "bench_noisy.py", *(["--capture", flag] if flag else [])]) == 0
+    assert main(["run", "bench_noisy.py", *([flag] if flag else [])]) == 0
     err = capfd.readouterr().err
     assert ("output from benchmarks:" in err) == captured
     assert "from the benchmark" in err
