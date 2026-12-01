@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
-from contextlib import AbstractContextManager
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import (
     Any,
@@ -15,7 +14,7 @@ from typing import (
     runtime_checkable,
 )
 
-from mew._core import CounterFlags, CounterOneK
+from mew._core import State
 
 
 class RunInfo(TypedDict):
@@ -293,174 +292,6 @@ class ProfilerManager(Protocol):
             Where to write. It may not exist yet.
         """
         return
-
-
-@runtime_checkable
-class State(Protocol):
-    """The state of a running benchmark. Iterating it runs the timed loop.
-
-    Only the body of ``for _ in state:`` is timed. Code before and after the
-    loop is setup and teardown.
-    """
-
-    # Keep the docstrings in sync with src/_mew/state.cpp.
-    @property
-    def threads(self) -> int:
-        """Threads used in this run, 1 without threaded mode or in a profiling pass."""
-        ...
-
-    @property
-    def thread_index(self) -> int:
-        """Index of the thread owning this State, in ``[0, threads)``."""
-        ...
-
-    @property
-    def name(self) -> str:
-        """The registered benchmark name."""
-        ...
-
-    @property
-    def skipped(self) -> bool:
-        """Whether this benchmark was skipped, by either ``skip_with_*`` call."""
-        ...
-
-    @property
-    def error_occurred(self) -> bool:
-        """Whether :meth:`skip_with_error`, not :meth:`skip_with_message`, skipped it."""
-        ...
-
-    @property
-    def iterations(self) -> int:
-        """Iterations completed so far, equal to the total iteration count once the
-        loop finishes.
-        """
-        ...
-
-    @property
-    def max_iterations(self) -> int:
-        """Iteration count Google Benchmark budgeted for this run."""
-        ...
-
-    def __iter__(self) -> State: ...
-    def __next__(self) -> None: ...
-
-    def batches(self, n: int) -> Iterator[int]:
-        """Iterate in batches of ``n``, reducing dispatch overhead for fast bodies.
-
-        Parameters
-        ----------
-        n : int
-            Iterations per batch.
-
-        Yields
-        ------
-        int
-            ``n`` at each step. The final batch may exceed the iteration budget.
-
-        Raises
-        ------
-        ValueError
-            If ``n`` is less than 1.
-        """
-        ...
-
-    def pause(self) -> AbstractContextManager[object]:
-        """Return a context manager that pauses timing for its ``with`` block.
-
-        Inside another pause it does nothing. Entering it outside the benchmark
-        loop, or again while it is active, raises :class:`RuntimeError`.
-
-        Returns
-        -------
-        AbstractContextManager
-            The pause scope.
-        """
-        ...
-
-    def set_counter(
-        self,
-        name: str,
-        value: float,
-        flags: CounterFlags = CounterFlags.kDefaults,
-        one_k: CounterOneK = CounterOneK.kIs1000,
-    ) -> None:
-        """Attach a user-defined counter, surfaced in the row's ``counters``.
-
-        Parameters
-        ----------
-        name : str
-            The counter's name.
-        value : float
-            Its value, before ``flags`` apply.
-        flags : CounterFlags, default CounterFlags.kDefaults
-            How Google Benchmark normalizes the value, e.g. as a rate, and
-            whether the console shows it in exponent notation.
-        one_k : CounterOneK, default CounterOneK.kIs1000
-            Whether the console scales the value with decimal or binary prefixes.
-        """
-        ...
-
-    def set_label(self, label: str) -> None:
-        """Attach a free-form label to this benchmark's reported row.
-
-        Parameters
-        ----------
-        label : str
-            The label. It replaces one set before.
-        """
-        ...
-
-    def set_items_processed(self, items: int) -> None:
-        """Record how many items the body handled, reported as items/second.
-
-        Parameters
-        ----------
-        items : int
-            Items handled over all iterations.
-        """
-        ...
-
-    def set_bytes_processed(self, n_bytes: int) -> None:
-        """Record how many bytes the body handled, reported as bytes/second.
-
-        Parameters
-        ----------
-        n_bytes : int
-            Bytes handled over all iterations.
-        """
-        ...
-
-    def set_iteration_time(self, seconds: float) -> None:
-        """Report the elapsed time of one iteration yourself.
-
-        Only honored when the benchmark sets ``use_manual_time``.
-
-        Parameters
-        ----------
-        seconds : float
-            The iteration's elapsed time in seconds.
-        """
-        ...
-
-    def skip_with_error(self, msg: str) -> None:
-        """Abort this benchmark and mark it failed. The row reports as skipped.
-
-        Parameters
-        ----------
-        msg : str
-            The reason, reported as the row's ``skip.message``.
-        """
-        ...
-
-    def skip_with_message(self, msg: str) -> None:
-        """Abort this benchmark without marking it an error (e.g. an unmet precondition).
-
-        Parameters
-        ----------
-        msg : str
-            The reason, reported as the row's ``skip.message``.
-        """
-        ...
 
 
 @runtime_checkable

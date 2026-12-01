@@ -95,6 +95,13 @@ class State:
 
     Only the body of ``for _ in state:`` is timed. Code before and after the
     loop is setup and teardown.
+
+    Warnings
+    --------
+    A State, and the pause scopes and batch iterators it returns, are valid
+    only while the benchmark function runs. Using one kept past its return,
+    such as in a global or a closure, is undefined behavior: it reads freed
+    memory, and may return garbage or crash the interpreter.
     """
 
     def __iter__(self) -> State: ...
@@ -159,7 +166,7 @@ class State:
         Parameters
         ----------
         label : str
-            The label string.
+            The label. It replaces one set before.
         """
 
     def set_iteration_time(self, seconds: float) -> None:

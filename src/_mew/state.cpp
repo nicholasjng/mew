@@ -191,7 +191,14 @@ void register_state(nb::module_& m) {
         "The state of a running benchmark. Iterating it runs the timed loop.\n"
         "\n"
         "Only the body of ``for _ in state:`` is timed. Code before and after the\n"
-        "loop is setup and teardown.")
+        "loop is setup and teardown.\n"
+        "\n"
+        "Warnings\n"
+        "--------\n"
+        "A State, and the pause scopes and batch iterators it returns, are valid\n"
+        "only while the benchmark function runs. Using one kept past its return,\n"
+        "such as in a global or a closure, is undefined behavior: it reads freed\n"
+        "memory, and may return garbage or crash the interpreter.")
         .def(
             "batches",
             [](benchmark::State& self, int64_t n) {
@@ -235,7 +242,7 @@ void register_state(nb::module_& m) {
              "Parameters\n"
              "----------\n"
              "label : str\n"
-             "    The label string.")
+             "    The label. It replaces one set before.")
         .def("set_iteration_time", &benchmark::State::SetIterationTime, "seconds"_a,
              "Report the elapsed time of one iteration yourself.\n"
              "\n"
