@@ -251,6 +251,18 @@ class _Column:
     skipped: dict[str, str] = field(default_factory=dict)
 
 
+def _file_and_run(spec: str | Path) -> tuple[Path, str | None]:
+    """Split ``file@run`` into the file and a prefix of a run's id.
+
+    A path that exists, ``@`` and all, is a file, and so is one without ``@``.
+    """
+    path = Path(spec)
+    file, at, run = str(spec).rpartition("@")
+    if not at or not run or path.exists():
+        return path, None
+    return Path(file), run
+
+
 def _shared_file_prefix(names: Collection[str]) -> str:
     """The ``path.py::`` every name starts with, or ``""`` if they don't share one."""
     prefixes = {n.split("::", 1)[0] + "::" if "::" in n else "" for n in names}
@@ -589,7 +601,9 @@ def compare(
         ``compare(["base.json", "head.json"])`` compares head against base. A
         file is one sample: the runs appended to it pool as repetitions,
         with a warning when they differ in machine, interpreter, mew version
-        or commit. To compare one run of an archive, select it with ``where``.
+        or commit. ``file@id`` is the one run of ``file`` whose id starts with
+        ``id``, as ``mew log`` shows it, so two runs of an archive compare as
+        ``["history.jsonl@01a2329", "history.jsonl@01a2331"]``.
     metric : str, default "real_time"
         ``"real_time"``, ``"cpu_time"``, or, for results with
         memory figures, ``"memory.peak_bytes"`` or
@@ -633,7 +647,8 @@ def compare(
     ------
     ValueError
         If an argument, such as ``pattern`` or a ``where`` path, is invalid,
-        if no row of a file matches ``where``, if a file is not a
+        if no row of a file matches ``where``, if a ``file@id`` names no run
+        or several, if a file is not a
         mew result file or holds no measurements, or if ``regressions`` gates
         on a counter without a direction.
     OSError
@@ -661,17 +676,25 @@ def compare(
 
     if len(files) < 2:
         raise ValueError(f"expected at least two result files, got {len(files)}")
-    paths = [Path(p) for p in files]
-    stems = Counter(p.stem for p in paths)
+    specs = [_file_and_run(f) for f in files]
+    shorts = [path.stem + (f"@{run}" if run else "") for path, run in specs]
+    counts = Counter(shorts)
 
     columns = []
-    for path in paths:  # the baseline first, as git diff and pyperf take it
-        samples, ctx, skipped = load_column(path, metric, conditions)
+    for (path, run), short in zip(specs, shorts, strict=True):  # the baseline first
+        source = f"{path}@{run}" if run else str(path)
+        selected = conditions if run is None else [*conditions, (("run", "id"), f"{run}*")]
+        samples, ctx, skipped = load_column(path, metric, selected)
+        if run is not None and (runs := ctx.get("runs", 1)) > 1:
+            raise ValueError(
+                f"{source}: {runs} runs have an id starting with {run!r}\n"
+                f"hint: mew log {path} lists their ids"
+            )
         columns.append(
             _Column(
-                source=str(path),
+                source=source,
                 # Files that share a stem are told apart by their full path.
-                label=str(path) if stems[path.stem] > 1 else path.stem,
+                label=source if counts[short] > 1 else short,
                 samples=samples,
                 context=ctx,
                 skipped=skipped,

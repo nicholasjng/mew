@@ -53,7 +53,12 @@ A dot nests, so `--context ci.job=42` sets `job` inside `ci` and keeps the hook'
 
 A file is one sample: the runs `--append` added to it pool as repetitions.
 `mew compare` warns when pooled runs differ in machine, interpreter, mew version, or commit.
-To compare runs against each other, write each to its own file, or extract runs from an archive as in the [archive recipe](../recipes/analyzing-results.md#select-runs).
+To compare runs of one file against each other, name each as `FILE@ID`, with the start of its id as `mew log` shows it:
+
+```console
+$ mew log history.jsonl
+$ mew compare history.jsonl@01a23295 history.jsonl@01a233f0
+```
 
 (select-rows)=
 ### Select rows
