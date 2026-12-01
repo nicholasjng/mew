@@ -143,8 +143,6 @@ def test_run_summary_only_leaves_the_repetitions_to_files(mew_cli, benchdir, tmp
         "--summary-only",
         "-o",
         str(out),
-        "-o",
-        "-",
         cwd=tmp_path,
     )
     assert res.returncode == 0, res.stderr
@@ -244,13 +242,14 @@ def test_strict_run_of_threaded_benchmarks_on_a_gil_build_exits_2(mew_cli, tmp_p
     ("args", "message"),
     [
         (("list", "nonexistent_dir"), "no such file or directory: "),
-        (("run", "-o", "results.txt"), "results.txt: not -, a .json, .jsonl or .jsonl.gz file"),
+        (("run", "-o", "results.txt"), "results.txt: not a .json, .jsonl or .jsonl.gz file"),
         (("run", "-o", "missing/results.json"), "no such file or directory: "),
         # Neither stdout nor a single-document JSON file can be appended to,
-        # even next to a JSONL sink.
+        # even next to a JSONL file.
         (("run", "--append"), "--append needs a .jsonl"),
         (("run", "--append", "-o", "out.jsonl", "-o", "out.json"), "--append needs a .jsonl"),
-        (("run", "-o", "a.json", "-o", "./a.json"), "duplicate output sink: ./a.json"),
+        (("run", "-o", "a.json", "-o", "./a.json"), "duplicate output file: ./a.json"),
+        (("run", "-o", "-"), "-o -: results always go to standard output\nhint: --format json"),
         # A value outside a fixed set, as git words it, with the closest one if any.
         (("rnu",), "mew: error: invalid command: 'rnu'\nhint: did you mean 'run'?\n"),
         (("run", "--format", "jsn"), "--format: invalid value 'jsn'\nhint: did you mean 'json'?"),
@@ -370,8 +369,6 @@ def test_run_format_jsonl_streams_every_row_to_stdout_and_files(mew_cli, benchdi
         "--format",
         "jsonl",
         "-o",
-        "-",
-        "-o",
         str(out),
         cwd=tmp_path,
     )
@@ -382,16 +379,13 @@ def test_run_format_jsonl_streams_every_row_to_stdout_and_files(mew_cli, benchdi
     assert len(names) == 4
 
 
-def test_run_format_without_stdout_sink_warns(mew_cli, benchdir, tmp_path):
-    """`--format` with only file sinks warns that it has no effect and prints nothing to stdout."""
-    # --format only configures stdout; with file-only sinks it has nothing to do.
+def test_run_prints_the_table_beside_an_output_file(mew_cli, benchdir, tmp_path):
+    """A `-o` file adds to standard output, which still gets the table, as in Google Benchmark."""
     out = tmp_path / "r.json"
-    res = mew_cli(
-        "run", str(benchdir), "--min-time", "1x", "--format", "jsonl", "-o", str(out), cwd=tmp_path
-    )
+    res = mew_cli("run", str(benchdir), "--min-time", "1x", "-o", str(out), cwd=tmp_path)
     assert res.returncode == 0, res.stderr
-    assert "mew: warning: --format jsonl ignored: no stdout output" in res.stderr
-    assert res.stdout.strip() == ""
+    assert "bench_fixture.py::bench_one" in res.stdout
+    assert len(json.loads(out.read_text())["benchmarks"]) == 4
 
 
 @pytest.mark.parametrize(("flag", "captured"), [(None, True), ("no", False)])
@@ -475,8 +469,6 @@ def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path
         "--profile-dir",
         str(reports),
         "-o",
-        "-",
-        "-o",
         str(out),
         cwd=tmp_path,
     )
@@ -515,8 +507,6 @@ def test_run_sample_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
         "fine",
         "--profile-dir",
         str(reports),
-        "-o",
-        "-",
         "-o",
         str(out),
         cwd=tmp_path,
@@ -1131,7 +1121,7 @@ def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
         )
     )
     res = subprocess.run(
-        [sys.executable, "-m", "mew.cli", "run", "bench_noisy.py", "-o", "-", "--format", "json"],
+        [sys.executable, "-m", "mew.cli", "run", "bench_noisy.py", "--format", "json"],
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",

@@ -14,7 +14,7 @@ mkdir -p results
 "$harness/.venv/bin/mew" run "$harness/bench_jax.py" \
     --min-time 1s --min-warmup-time 200ms --repetitions 10 \
     --run-name "$name" --append \
-    --format json -o - -o history.jsonl > "results/$commit.json"
+    --format json -o history.jsonl > "results/$commit.json"
 
 # A successful CLI invocation can still contain skipped measurements.
 "$python" - "results/$commit.json" <<'PY'

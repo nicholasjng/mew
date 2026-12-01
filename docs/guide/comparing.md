@@ -34,16 +34,16 @@ Pass `--layout` in CI logs, whose width differs between runners.
 
 ## Save results
 
-`mew run -o` writes a result file and repeats for several destinations:
+`mew run` prints the table to stdout, or with `--format json` or `jsonl`, the results as JSON.
+`-o` also writes them to a result file and repeats for several files:
 
-| Destination | Format |
+| File | Format |
 | --- | --- |
-| `-` | The terminal table, or `--format json` or `jsonl` |
 | `*.json` | One run as a `{"benchmarks": [...]}` document |
 | `*.jsonl`, `*.jsonl.gz` | One self-contained row per line, appendable with `--append` |
 
 ```console
-$ mew run --repetitions 10 -o - -o results.json
+$ mew run --repetitions 10 -o results.json
 $ mew run --run-name nightly --context runner=ci-3 --append -o history.jsonl.gz
 ```
 
