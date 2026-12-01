@@ -32,13 +32,10 @@ from mew._results import (
     METRICS,
     SKEW_FIELDS,
     TIME_METRICS,
-    RunSummary,
     Sample,
     counter_name,
     load_column,
     mannwhitney_p,
-    read_results,
-    run_summaries,
 )
 from mew.regressions import (
     BenchmarkVerdict,
@@ -48,7 +45,7 @@ from mew.regressions import (
     render_panel,
 )
 
-__all__ = ["RunSummary", "compare", "read_results", "run_summaries"]
+__all__ = ["compare"]
 
 # How `compare` lays out its table, widest first. "auto" picks the first that fits.
 LAYOUTS = ("auto", "full", "compact", "long")
@@ -633,7 +630,7 @@ def compare(
         Without one, only each file's run name, date and run count show.
     where : Mapping[str, str], optional
         Compare only the rows these conditions match in every file, as
-        :func:`read_results` takes them.
+        :func:`mew.results.read_results` takes them.
     console : mew.Terminal, optional
         Where to print, stdout by default.
 

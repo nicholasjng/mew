@@ -20,14 +20,9 @@ from _helpers import (
 )
 
 from mew._results import Sample, load_column
-from mew.compare import (
-    _compare_samples,
-    _fmt_delta,
-    compare,
-    read_results,
-    run_summaries,
-)
+from mew.compare import _compare_samples, _fmt_delta, compare
 from mew.regressions import CounterConfig, CounterRule, RegressionConfig
+from mew.results import read_results, run_summaries
 
 
 def _context(out: str) -> dict[str, dict[str, str]]:

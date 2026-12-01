@@ -21,7 +21,7 @@ mkdir -p results
 import math
 import sys
 
-from mew.compare import read_results
+from mew.results import read_results
 
 rows = read_results(sys.argv[1])
 if len(rows) != 10 or any(
