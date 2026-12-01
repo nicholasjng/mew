@@ -724,6 +724,7 @@ class Summary:
 
     machines: int
     runs: int
+    committed: int  # runs that recorded a commit
     steps: int  # in real time
     size: int  # bytes
 
@@ -772,5 +773,7 @@ def write(
         for b in m["bench"].values()
         if "real_time" in b
     )
-    runs = sum(p["k"] for m in data["machines"] for p in m["points"])
-    return Summary(len(data["machines"]), runs, steps, len(page.encode()))
+    points = [p for m in data["machines"] for p in m["points"]]
+    runs = sum(p["k"] for p in points)
+    committed = sum(p["k"] for p in points if p["c"])
+    return Summary(len(data["machines"]), runs, committed, steps, len(page.encode()))

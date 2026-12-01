@@ -285,8 +285,9 @@ def test_report_writes_a_reproducible_self_contained_page(tmp_path, monkeypatch,
     monkeypatch.chdir(tmp_path)
     assert main(["report", "history.jsonl.gz", "-o", "a.html"]) == 0
     assert main(["report", "history.jsonl.gz", "-o", "b.html"]) == 0
-    out = capsys.readouterr().out
+    out, err = capsys.readouterr()
     assert "30 runs on 1 machine, 1 step in real time" in out
+    assert "mew: warning: no run recorded a commit, so the page orders runs by date" in err
     page = (tmp_path / "a.html").read_text(encoding="utf-8")
     assert page == (tmp_path / "b.html").read_text(encoding="utf-8")
     assert "<title>history.jsonl.gz · mew report</title>" in page

@@ -21,7 +21,7 @@ def context() -> dict:
     return {"vcs": mew.vcs_context(checkout).get("vcs")}
 ```
 
-Without a commit, the page orders runs by date and names no commits.
+Without a commit, the page orders runs by date, names no commits, and `mew report` warns.
 
 ## Write the page
 
@@ -39,7 +39,7 @@ Wrote report.html (639 KiB): 600 runs on 2 machines, 19 steps in real time
   A run at a commit the repository has but that history doesn't, such as one on a branch merged later, is drawn hollow and left out of the steps.
 - **Thresholds.** `[tool.mew.regressions]` sets the step threshold, as it does the `mew compare` gate, and `[[tool.mew.counters]]` sets which direction is better.
 - **Links.** Commits link to the forge named by `[project.urls]` `Source` or `Repository`, else by the `origin` remote, for GitHub, GitLab, Codeberg, Gitea and Forgejo.
-- **Baseline.** The suite chart reads 1× at each machine's first run, or at its first run at or after the commit `-b/--baseline` names.
+- **Baseline.** The suite chart reads 1× at each machine's first run, or at its first run at or after the commit `--baseline` names.
 
 `--where` selects rows as in `mew compare`, for example one machine's runs with `--where context.host=bench-1`.
 If the benchmarks live outside the repository they measure, run `mew report` from that repository's checkout, as the [Git history recipe](git-history.md#build-a-history-archive) does.
