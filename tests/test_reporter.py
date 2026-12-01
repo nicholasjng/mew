@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 from unittest import mock
 
 import pytest
@@ -466,3 +467,28 @@ def test_rich_reporter_shows_counters_like_google_benchmark():
     ]
     rep.report_results([row])
     assert buf.getvalue().splitlines()[-1] == "  bytes_per_second=1.2Gi/s · hits=42 · latency=200ns"
+
+
+@pytest.mark.parametrize("reporter", [JSONReporter, JSONLReporter])
+def test_file_reporters_write_a_non_finite_value_as_null(tmp_path, reporter):
+    """NaN and infinities, which a counter can hold, are `null`: JSON has no number for them."""
+    out = tmp_path / ("r.json" if reporter is JSONReporter else "r.jsonl")
+    row = _fake_row("a::one")
+    row["counters"] = [
+        {"name": "nan", "value": math.nan, "format": None},
+        {"name": "inf", "value": -math.inf, "format": None},
+        {"name": "ok", "value": 1.5, "format": None},
+    ]
+    _feed(reporter(output=out), row)
+
+    def reject(constant: str) -> None:
+        raise AssertionError(f"{constant} is not JSON")
+
+    text = out.read_text()
+    doc = json.loads(text, parse_constant=reject) if reporter is JSONReporter else None
+    rows = (
+        doc["benchmarks"]
+        if doc
+        else [json.loads(line, parse_constant=reject) for line in text.splitlines()]
+    )
+    assert [c["value"] for c in rows[0]["counters"]] == [None, None, 1.5]
