@@ -141,8 +141,8 @@ def _check_addressable(text: str, what: str) -> None:
     if not text.strip():
         raise ValueError(f"{what} must not be empty")
     for bad, why in (
-        ("\n", "mew list and --stdin are line-oriented"),
-        ("\r", "mew list and --stdin are line-oriented"),
+        ("\n", "mew list and mew run - are line-oriented"),
+        ("\r", "mew list and mew run - are line-oriented"),
         ("::", "'::' separates a file from its benchmarks"),
         ("[", "'[...]' addresses family cases"),
         ("]", "'[...]' addresses family cases"),

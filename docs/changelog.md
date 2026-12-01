@@ -9,6 +9,7 @@ Until 1.0, minor releases may break the API.
 
 - `mew run -o FILE` adds a result file to standard output, which always gets the table, or JSON with `--format`, as in Google Benchmark.
   `-o -` is gone.
+- `mew run -` reads selectors from standard input, in place of `--stdin`. `mew list` takes `-` too.
 
 ### Added
 

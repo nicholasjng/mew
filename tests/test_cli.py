@@ -336,13 +336,12 @@ def test_run_promoted_gb_flags_accepted(mew_cli, benchdir, tmp_path):
     assert [b["iterations"] for b in json.loads(out.read_text())["benchmarks"]] == [1] * 8
 
 
-def test_run_stdin_show_cases_selects_one_case_literally(mew_cli, benchdir):
-    """A `name[label]` line from `list --show-cases` on `run --stdin` runs exactly that case."""
-    # A `name[label]` line from --show-cases is matched literally — no -F, no
-    # bracket escaping — so exactly that one case runs.
-    listing = mew_cli("list", ".", "--show-cases", "-k", "n=2", cwd=benchdir)
+def test_run_stdin_selects_one_case_literally(mew_cli, benchdir):
+    """A `name[label]` line from `mew list` on `mew run -` runs exactly that case."""
+    # Matched literally — no -F, no bracket escaping — so exactly that one case runs.
+    listing = mew_cli("list", ".", "-k", "n=2", cwd=benchdir)
     res = mew_cli(
-        "run", "--stdin", "--min-time", "1x", "--format", "json", stdin=listing.stdout, cwd=benchdir
+        "run", "-", "--min-time", "1x", "--format", "json", stdin=listing.stdout, cwd=benchdir
     )
     assert res.returncode == 0, res.stderr
     (row,) = json.loads(res.stdout)["benchmarks"]
@@ -350,9 +349,9 @@ def test_run_stdin_show_cases_selects_one_case_literally(mew_cli, benchdir):
 
 
 def test_run_stdin_empty_runs_nothing(mew_cli, benchdir):
-    """`run --stdin` with empty input selects nothing and exits 1 instead of using benchpaths."""
+    """`mew run -` with empty input selects nothing and exits 1 instead of using benchpaths."""
     # Empty stdin selects nothing — it does not fall back to benchpaths.
-    res = mew_cli("run", "--stdin", "--min-time", "1x", stdin="", cwd=benchdir)
+    res = mew_cli("run", "-", "--min-time", "1x", stdin="", cwd=benchdir)
     assert res.returncode == 1
     assert "no benchmarks found" in res.stderr
 
@@ -1066,12 +1065,12 @@ def test_path_filters_are_scoped_to_their_files(mew_cli, tmp_path, second, expec
 
 
 def test_stdin_path_selectors_do_not_cross_select_family_cases(mew_cli, tmp_path):
-    """Path-qualified case lines on `run --stdin` select only that file's case of a family."""
+    """Path-qualified case lines on `mew run -` select only that file's case of a family."""
     for name in ("a", "b"):
         (tmp_path / f"bench_{name}.py").write_text(textwrap.dedent(FIXTURE))
     res = mew_cli(
         "run",
-        "--stdin",
+        "-",
         "--min-time",
         "1x",
         "--format",
@@ -1247,7 +1246,7 @@ def _write_bench(path: Path) -> None:
 @pytest.mark.parametrize("marker", ["pyproject.toml", ".git", ".jj"])
 def test_names_from_list_select_from_a_subdirectory(mew_cli, tmp_path, marker):
     """Names relative to the project, else the repository, root select from below it,
-    as `--stdin` lines and as positional selectors."""
+    as `mew run -` lines and as positional selectors."""
     if marker == "pyproject.toml":
         (tmp_path / marker).write_text("")
     else:
@@ -1258,7 +1257,7 @@ def test_names_from_list_select_from_a_subdirectory(mew_cli, tmp_path, marker):
         listing = mew_cli("list", str(tmp_path / "x"), cwd=cwd)
         assert listing.stdout.split() == expected
     sub = tmp_path / "x" / "sub"
-    for args, stdin in ((("--stdin",), listing.stdout), (tuple(expected), None)):
+    for args, stdin in ((("-",), listing.stdout), (tuple(expected), None)):
         res = mew_cli("run", *args, "--min-time", "1x", "--format", "json", stdin=stdin, cwd=sub)
         assert res.returncode == 0, res.stderr
         assert [r["name"] for r in json.loads(res.stdout)["benchmarks"]] == expected
