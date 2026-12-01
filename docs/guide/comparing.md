@@ -118,12 +118,12 @@ The summary counts these apart, and mew warns when the runs one file pools measu
 ## Gate on regressions
 
 ```console
-$ mew compare --regression-threshold 5% --exit-non-zero-on-regression baseline.json candidate.json
+$ mew compare --gate=5% baseline.json candidate.json
 ```
 
+`--gate` prints a verdict panel to stderr and returns code 3 when a benchmark regresses past the threshold.
+The threshold defaults to 5%, configuration overrides that, and a percent after `--gate=` overrides both.
 The `%` suffix is required.
-A threshold prints a verdict panel to stderr, and the exit flag returns code 3 when a benchmark regresses.
-The threshold defaults to 5%, configuration overrides that, and the flag overrides both.
 The gate uses only the median delta and the threshold, not significance markers or noise warnings.
 A benchmark whose code changed isn't gated: the panel lists it as changed, and it doesn't set the exit code.
 The [CI recipe](../recipes/ci-gate.md) sets up a gate end to end.

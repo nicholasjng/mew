@@ -20,7 +20,7 @@ commit=$(git -C "$repo" rev-parse HEAD) || exit 128
 cd "$harness" || exit 128
 "$harness/.venv/bin/mew" compare \
     --metric real_time \
-    --regression-threshold 5% --exit-non-zero-on-regression \
+    --gate=5% \
     baseline.json "results/$commit.json"
 status=$?
 case "$status" in

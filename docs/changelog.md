@@ -13,6 +13,7 @@ Until 1.0, minor releases may break the API.
 - `mew run --no-capture` replaces `--capture=no`.
 - `mew list` lists a family's cases, as `mew run` runs them. `--show-cases`, `--show-tags` and the `mew ls` alias are gone.
 - `mew compare --layout` and `--speedup`, and `compare(speedup=)`, are gone. The table takes the widest layout that fits, and `COLUMNS` fixes the width, as for a CI log. `compare(layout=)` stays.
+- `mew compare --gate[=<n>%]` replaces `--regression-threshold` and `--exit-non-zero-on-regression`: it prints the verdicts and exits 3 on a regression, at the configured threshold or `<n>%`. A threshold no longer prints the verdicts without gating.
 
 ### Added
 

@@ -32,7 +32,7 @@ Benchmarks that only one side has are left out of the comparison, so a renamed b
 ## Gate
 
 ```console
-$ uv run mew compare --regression-threshold 5% --exit-non-zero-on-regression base.jsonl head.jsonl
+$ uv run mew compare --gate=5% base.jsonl head.jsonl
 ```
 
 | Exit code | Meaning | What the job should do |
@@ -77,7 +77,7 @@ jobs:
             uv run mew run --repetitions 5 --random-interleaving --run-name head --append -o head.jsonl
           done
       - name: Gate
-        run: uv run mew compare --regression-threshold 5% --exit-non-zero-on-regression base.jsonl head.jsonl 2>&1 | tee compare.txt; exit "${PIPESTATUS[0]}"
+        run: uv run mew compare --gate=5% base.jsonl head.jsonl 2>&1 | tee compare.txt; exit "${PIPESTATUS[0]}"
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()

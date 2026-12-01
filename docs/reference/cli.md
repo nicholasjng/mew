@@ -11,7 +11,7 @@ For examples, see [writing and measuring benchmarks](../guide/writing-benchmarks
 | `0` | Success. |
 | `1` | Nothing matched: no benchmark selected, a `mew show` filter matched none, or the files in a comparison share no benchmark. |
 | `2` | Usage, configuration, import, environment, or result-file error, explained on stderr. |
-| `3` | `mew compare --exit-non-zero-on-regression` found a regression. |
+| `3` | `mew compare --gate` found a regression. |
 
 ## Shell completions
 
