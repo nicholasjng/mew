@@ -104,7 +104,7 @@ To compare or gate on a counter, see [counters](comparing.md#counters).
 ## Run and select
 
 ```console
-$ mew list --show-cases
+$ mew list
 $ mew run benchmarks/bench_sort.py
 $ mew run -k 'sort|search' -t hot-path
 $ mew run -F -k 'bench_sorted[n=1000]'

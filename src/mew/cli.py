@@ -210,10 +210,8 @@ def list_(
     pattern: str | None,
     literal: bool,
     tag: list[str],
-    show_tags: bool,
-    show_cases: bool,
 ) -> None:
-    """List discovered benchmarks without running them."""
+    """List discovered benchmarks without running them, a family's cases one by one."""
     with _registry.discovered():
         entries = _collect(
             paths,
@@ -223,15 +221,10 @@ def list_(
             literal=literal,
         )
         for e in entries:
-            tags_suffix = f"\t[{','.join(sorted(e.tags)) if e.tags else '-'}]" if show_tags else ""
-            # Expand family cases by label: those a -k narrowed to, or all with
-            # --show-cases. Matches what `mew run` executes.
-            if e.case_labels is not None and (e.cases is not None or show_cases):
-                names = [name for _, name in selected_cases(e)]
-            else:
-                names = [e.name]
+            # What `mew run` executes: the cases a -k narrowed to, else all of them.
+            names = [e.name] if e.case_labels is None else [n for _, n in selected_cases(e)]
             for name in names:
-                print(f"{name}{tags_suffix}")
+                print(name)
 
 
 def _build_reporters(
@@ -781,16 +774,10 @@ def _add_command(
 
 
 def _add_list_cmd(sub: argparse._SubParsersAction) -> None:
-    p = _add_command(sub, "list", aliases=("ls",), help="List discovered benchmarks.")
+    p = _add_command(sub, "list", help="List discovered benchmarks.")
     p.add_argument("paths", nargs="*", default=[], help=_PATHS_HELP)
     _add_filter_args(p, verb="List")
     _add_tag_arg(p)
-    p.add_argument("--show-tags", action="store_true", help="Show tags alongside benchmark names.")
-    p.add_argument(
-        "--show-cases",
-        action="store_true",
-        help="Show every case in a parametrized family.",
-    )
     p.set_defaults(_func=list_)
 
 

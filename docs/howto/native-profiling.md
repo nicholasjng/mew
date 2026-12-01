@@ -8,7 +8,7 @@ Use a system profiler to sample native stacks when that is the question you need
 List the cases and choose one:
 
 ```console
-$ mew list --show-cases
+$ mew list
 $ mew run benchmarks/bench_sort.py -F -k bench_sorted --min-time 5s --repetitions 1
 ```
 

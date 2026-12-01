@@ -94,6 +94,6 @@ def bench_sorted(state: mew.State, n: int) -> None:
 ```
 
 Each case becomes a separate result, such as `bench_sorted[n=1000]`.
-`mew list --show-cases` lists them.
+`mew list` lists them.
 
 Continue with [writing and measuring benchmarks](guide/writing-benchmarks.md), [comparing and gating](guide/comparing.md), or [the recipes](recipes/index.md).

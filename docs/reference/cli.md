@@ -31,10 +31,10 @@ They never import benchmarks, so they do not complete benchmark names.
 :language: console
 ```
 
-(cli-ls)=
-## `mew ls`
+(cli-list)=
+## `mew list`
 
-```{literalinclude} ../_generated/cli-help-ls.txt
+```{literalinclude} ../_generated/cli-help-list.txt
 :language: console
 ```
 
