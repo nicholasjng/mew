@@ -310,7 +310,7 @@ def run(
     context_args: list[tuple[tuple[str, ...], str]],
     append: bool,
     strict: bool,
-    capture: str,
+    no_capture: bool,
     cpu_profiler: str | None,
     memory_profiler: str | None,
     profile_dir: Path | None,
@@ -381,7 +381,7 @@ def run(
             run_name=run_name,
             context=context,
             strict=strict,
-            capture_output=capture == "fd",
+            capture_output=not no_capture,
             memory_manager=memory_manager,
             profiler_manager=profiler_manager,
         )
@@ -860,10 +860,9 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         help="Fail instead of skipping unsupported threaded benchmarks.",
     )
     p.add_argument(
-        "--capture",
-        choices=("fd", "no"),
-        default="fd",
-        help="Print benchmark stdout/stderr after the run (fd, default), or live (no).",
+        "--no-capture",
+        action="store_true",
+        help="Let benchmarks print live, instead of holding their output back until the run ends.",
     )
     p.add_argument(
         "--cpu-profiler",

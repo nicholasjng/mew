@@ -29,7 +29,7 @@ Its native mode is unavailable on macOS.
 ```console
 $ py-spy record --native --format speedscope -o profile.json -- \
     python -m mew.cli run benchmarks/bench_sort.py -F -k bench_sorted \
-    --min-time 5s --repetitions 1 --capture=no
+    --min-time 5s --repetitions 1 --no-capture
 ```
 
 Open `profile.json` in [speedscope](https://www.speedscope.app/).
@@ -43,7 +43,7 @@ Install the system's `perf` package and ensure performance-event permissions all
 ```console
 $ perf record -F 1000 -g -- \
     python -m mew.cli run benchmarks/bench_sort.py -F -k bench_sorted \
-    --min-time 5s --repetitions 1 --capture=no
+    --min-time 5s --repetitions 1 --no-capture
 $ perf report
 ```
 
@@ -58,7 +58,7 @@ You can also record from the command line:
 $ xctrace record --template "Time Profiler" --output bench.trace \
     --launch -- "$PWD/.venv/bin/python" -m mew.cli run \
     benchmarks/bench_sort.py -F -k bench_sorted \
-    --min-time 5s --repetitions 1 --capture=no
+    --min-time 5s --repetitions 1 --no-capture
 $ open bench.trace
 ```
 
