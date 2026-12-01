@@ -492,6 +492,11 @@ def report(
     size = f"{s.size / 1024:.0f} KiB"
     runs = f"{s.runs} run{'s' if s.runs != 1 else ''}"
     print(f"Wrote {output} ({size}): {runs} on {machines}, {steps} in real time")
+    if not s.committed:
+        warn(
+            "no run recorded a commit, so the page orders runs by date\n"
+            "hint: mew run records context.vcs in a git or jj working copy"
+        )
 
 
 def _unique_prefix_width(ids: list[str]) -> int:
@@ -942,7 +947,6 @@ def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
         "(default HEAD).",
     )
     p.add_argument(
-        "-b",
         "--baseline",
         metavar="<rev>",
         help="Show the suite's index relative to <rev>: on each machine, its first run at or "

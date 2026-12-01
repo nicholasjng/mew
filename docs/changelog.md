@@ -26,6 +26,8 @@ Until 1.0, minor releases may break the API.
   In the project's repository, it orders runs along the first-parent history of `-r/--revision` (`HEAD`), pools reruns of a commit, and names the commits a step could come from.
   A step needs the regression threshold and twice the benchmark's noise, and a slowdown an allowlist rule covers shows as allowed.
   Picking two points shows the change between them, the commits between, and their run ids.
+  `--baseline` names the commit the suite chart reads 1× at, by default each machine's first run, and `--where` selects rows, as for `mew compare`.
+  It warns when no run recorded a commit, as the page then orders runs by date.
   The page inlines uPlot, MIT-licensed, whose license ships in `licenses/uplot.txt`.
 - `mew compare FILE@ID` and `compare(["FILE@ID", ...])` compare the run of a file whose id starts with `ID`, as `mew log` shows it, so two runs of one archive compare without extracting them.
 
