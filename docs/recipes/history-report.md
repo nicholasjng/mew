@@ -12,25 +12,16 @@ It shows each machine and metric as its own view:
 
 ## Record the commit
 
-`mew report` orders runs by the commit they measured, so every run must record one.
-Return {func}`mew.vcs_context` from the setup file's `context()`:
+`mew report` orders runs by the commit they measured.
+`mew run` records the commit of the git or jj working copy it runs in, with {func}`mew.vcs_context`, and the commit's date, for a page written outside the repository.
+When the code under test lives in another checkout, record that one's commit from the [setup file's `context()`](../reference/configuration.md#setup-file):
 
 ```python
-# benchmarks/conf.py
-import mew
-
-
 def context() -> dict:
-    return mew.vcs_context()
-```
-
-```toml
-[tool.mew]
-setup = "benchmarks/conf.py"
+    return {"vcs": mew.vcs_context(checkout).get("vcs")}
 ```
 
 Without a commit, the page orders runs by date and names no commits.
-`vcs_context()` also records the commit's date, for a page written outside the repository.
 
 ## Write the page
 

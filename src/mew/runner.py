@@ -33,7 +33,7 @@ from mew._options import (
 from mew._registry import REGISTRY, Entry, longest_row_name, selected_cases
 from mew._results import encode_context
 from mew._typing import MemoryManager, ProfilerManager
-from mew.machine import machine_context
+from mew.machine import machine_context, vcs_context
 from mew.reporter import Reporter, RichReporter, _Fanout
 
 __all__ = ["run"]
@@ -141,10 +141,12 @@ def run(
         A name for the run, e.g. ``"before"``, stored with its ID in every
         row's ``run`` block.
     context : Mapping[str, Any], optional
-        What to record about the run beside the machine, e.g. a dataset or a
-        commit, in every row's ``context``. Its keys win over mew's own. Nested
-        mappings and lists are kept. A value JSON can't hold is stored as its
-        type's qualified name, a path as its string.
+        What to record about the run beside the machine and the working copy's
+        commit, e.g. a dataset, in every row's ``context``. Its keys win over
+        mew's own, so ``{"vcs": mew.vcs_context(path)}`` records another
+        checkout's commit, and ``{"vcs": None}`` none. Nested mappings and lists
+        are kept. A value JSON can't hold is stored as its type's qualified
+        name, a path as its string.
     strict : bool, default False
         Raise when threaded benchmarks are selected on a GIL build, where they
         can't run, instead of warning and leaving them out of the results: in
@@ -228,10 +230,15 @@ def run(
     }
     if run_name is not None:
         run["name"] = run_name
-    # The mew that ran it and the machine first, so a suite's own values can
-    # override them. machine_context() also loads GB's CPU info, whose probes
-    # print to fd 2, silenced, before the run.
-    provenance = {"mew": __version__, **machine_context(), **encode_context(context or {})}
+    # The mew that ran it, the machine and the commit first, so a suite's own
+    # values can override them. machine_context() also loads GB's CPU info,
+    # whose probes print to fd 2, silenced, before the run.
+    provenance = {
+        "mew": __version__,
+        **machine_context(),
+        **vcs_context(),
+        **encode_context(context or {}),
+    }
     run_context = {"run": run, "context": provenance}
 
     # Clear before registering so a second mew.run() in the same process
