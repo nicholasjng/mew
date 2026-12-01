@@ -239,53 +239,52 @@ def _build_reporters(
     show_repetitions: bool = True,
     append: bool = False,
 ) -> list[Reporter]:
-    """Resolve ``-o`` sinks into reporters: ``-`` is stdout, a file's format its extension.
+    """Reporters for stdout, in ``stdout_format``, and for each ``-o`` file, by its extension.
 
-    Raises :class:`ValueError` for a sink the run can't write to, and for
-    ``append`` without a ``.jsonl`` sink or with a ``.json`` one, which is a
+    Stdout always reports, as in Google Benchmark: a file adds to it.
+
+    Raises :class:`ValueError` for a file the run can't write to, and for
+    ``append`` without a ``.jsonl`` file or with a ``.json`` one, which is a
     single streamed document.
     """
-    formats = [None if raw == "-" else result_format(raw) for raw in outputs]
+    if "-" in outputs:
+        raise ValueError(
+            "-o -: results always go to standard output\n"
+            "hint: --format json or --format jsonl prints them as JSON"
+        )
+    formats = [result_format(raw) for raw in outputs]
     if append and ("jsonl" not in formats or "json" in formats):
         raise ValueError("--append needs a .jsonl or .jsonl.gz output and no .json output")
 
-    reps: list[Reporter] = []
-    seen: set[str | Path] = set()
-    for raw in outputs or ["-"]:
-        sink = raw if raw == "-" else Path(raw).resolve()
+    reps: list[Reporter]
+    if stdout_format == "json":
+        reps = [JSONReporter(output=None)]
+    elif stdout_format == "jsonl":
+        reps = [JSONLReporter(output=None)]
+    else:
+        reps = [
+            RichReporter(
+                show_memory=show_memory,
+                show_cpu=show_cpu,
+                name_width=name_width,
+                show_repetitions=show_repetitions,
+            )
+        ]
+    seen: set[Path] = set()
+    for raw, fmt in zip(outputs, formats, strict=True):
+        sink = Path(raw).resolve()
         if sink in seen:
-            raise ValueError(f"duplicate output sink: {raw}")
+            raise ValueError(f"duplicate output file: {raw}")
         seen.add(sink)
-        if isinstance(sink, str):  # stdout
-            if stdout_format == "json":
-                reps.append(JSONReporter(output=None))
-            elif stdout_format == "jsonl":
-                reps.append(JSONLReporter(output=None))
-            else:
-                reps.append(
-                    RichReporter(
-                        show_memory=show_memory,
-                        show_cpu=show_cpu,
-                        name_width=name_width,
-                        show_repetitions=show_repetitions,
-                    )
-                )
-            continue
         # Opened only once the run starts; fail before it does.
         if not sink.parent.is_dir():
             raise ValueError(f"no such file or directory: {Path(raw).parent}")
-        fmt = result_format(raw)
         if fmt == "json":
             reps.append(JSONReporter(output=Path(raw)))
         elif fmt == "jsonl":
             reps.append(JSONLReporter(output=Path(raw), append=append))
         else:
-            raise ValueError(f"{raw}: not -, a .json, .jsonl or .jsonl.gz file")
-    if stdout_format != "rich" and "-" not in seen:
-        warn(
-            f"--format {stdout_format} ignored: no stdout output\n"
-            "hint: add -o - to also print to stdout"
-        )
+            raise ValueError(f"{raw}: not a .json, .jsonl or .jsonl.gz file")
     return reps
 
 
@@ -808,13 +807,13 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         action="append",
         default=[],
         metavar="<file>",
-        help="Write results to <file> (repeatable; '-' for standard output).",
+        help="Also write results to <file>, a .json, .jsonl or .jsonl.gz file (repeatable).",
     )
     p.add_argument(
         "--format",
         default="rich",
         choices=("rich", "json", "jsonl"),
-        help="Set the standard-output format.",
+        help="Print results to standard output as a table (rich, default), or as JSON.",
     )
     p.add_argument(
         "--min-time",

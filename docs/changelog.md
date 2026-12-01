@@ -5,6 +5,11 @@ Until 1.0, minor releases may break the API.
 
 ## Unreleased
 
+### Breaking changes
+
+- `mew run -o FILE` adds a result file to standard output, which always gets the table, or JSON with `--format`, as in Google Benchmark.
+  `-o -` is gone.
+
 ### Added
 
 - Every row records its benchmark's `version`: `sha256:` and a short hash of the function's code, which formatting, comments, the docstring and decorators don't change, or the decorators' new `version=`, any string, which mew only compares for equality.
