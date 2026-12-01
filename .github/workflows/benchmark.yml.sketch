@@ -58,17 +58,15 @@ jobs:
 
       # --- compare ---
       - name: Compare
-        # `--regression-threshold 5%` always prints the panel; add
-        # `--exit-non-zero-on-regression` once you trust the threshold to start
-        # gating merges. Per-benchmark allowlists live in
-        # `[tool.mew.regressions]` in pyproject.toml.
+        # `--gate=5%` exits 3 on a regression past 5%; drop it to only print the
+        # comparison. Per-benchmark allowlists live in `[tool.mew.regressions]`
+        # in pyproject.toml.
         run: |
-          uv run mew compare master.jsonl pr.jsonl \
-            --regression-threshold 5% \
-            --exit-non-zero-on-regression \
-            2>&1 | tee compare.txt
+          set -o pipefail
+          uv run mew compare master.jsonl pr.jsonl --gate=5% 2>&1 | tee compare.txt
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: benchmarks
           path: |
@@ -77,6 +75,7 @@ jobs:
             compare.txt
 
       - name: Render PR comment body
+        if: ${{ !cancelled() }}
         id: body
         run: |
           {
@@ -92,6 +91,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Comment on PR
+        if: ${{ !cancelled() }}
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: mew-benchmarks
