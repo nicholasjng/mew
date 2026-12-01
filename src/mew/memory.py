@@ -11,7 +11,6 @@ import tempfile
 import weakref
 from importlib.util import find_spec
 from pathlib import Path
-from string import Template
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mew._console import fmt_bytes, warn
@@ -29,39 +28,6 @@ _INDEX_CSS = (
     "th{font-size:12.5px;color:GrayText;border-bottom:1px solid GrayText}"
     "td+td,th+th{text-align:right;font-variant-numeric:tabular-nums}"
 )
-
-
-# A picker for the other benchmarks' reports, added to memray's rendered page.
-# Its script moves it into memray's top bar. Without one it stays in the corner.
-_PICKER = Template("""<select id="mew-benchmarks" aria-label="Benchmark"
- onchange="window.location.href = this.value"
- style="position:fixed;top:8px;right:8px;z-index:2000;max-width:50vw">
-$options</select>
-<script>
-(() => {
-  const picker = document.getElementById("mew-benchmarks");
-  const bar = document.querySelector("nav.navbar .form-inline");
-  if (!bar) return;
-  picker.removeAttribute("style");
-  picker.className = "custom-select custom-select-sm mr-3 w-auto";
-  picker.style.maxWidth = "40vw";
-  bar.prepend(picker);
-})();
-</script>
-""")
-
-
-def _with_picker(page: str, benchmarks: list[tuple[str, str]], current: str) -> str:
-    """``page`` with the picker before its ``</body>``, or unchanged without one."""
-    head, body, tail = page.rpartition("</body>")
-    if not body:
-        return page
-    options = "".join(
-        f'<option value="{html.escape(file)}"{" selected" if file == current else ""}>'
-        f"{html.escape(benchmark)}</option>\n"
-        for file, benchmark in benchmarks
-    )
-    return head + _PICKER.substitute(options=options) + body + tail
 
 
 class _Capture(NamedTuple):
@@ -190,7 +156,7 @@ class MemrayManager(MemoryManager):
         function, e.g. ``0-bench_sort.html``, since a case label may hold
         characters a file name can't. Each is memray's own report, rooted at the
         benchmark body, with the benchmark's full name as the command line in its
-        Stats dialog and a picker for the other reports in its top bar.
+        Stats dialog.
         ``index.html`` lists them by that name, with peak memory and
         allocations. A benchmark's further repetitions, which repeat its first,
         are left out. When nothing was captured, nothing is written and a
@@ -238,7 +204,7 @@ class MemrayManager(MemoryManager):
             reporter.render(
                 page, metadata, show_memory_leaks=False, merge_threads=True, inverted=False
             )
-            (directory / name).write_text(_with_picker(page.getvalue(), benchmarks, name), "utf-8")
+            (directory / name).write_text(page.getvalue(), "utf-8")
         rows = "".join(
             f'<tr><td><a href="{html.escape(name)}">{html.escape(benchmark)}</a></td>'
             f"<td>{fmt_bytes(c.peak_bytes)}</td><td>{c.allocations:,}</td></tr>\n"

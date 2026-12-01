@@ -501,10 +501,6 @@ def test_flamegraphs_are_one_file_per_benchmark(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == files
     first = (tmp_path / "0-bench_buf.html").read_text()
     assert "bench_buf[n=1000]" in first
-    # Each report has a picker for the others, with its own entry selected.
-    assert '<option value="0-bench_buf.html" selected>' in first
-    assert '<option value="1-bench_buf.html">' in first
-    assert first.index('id="mew-benchmarks"') < first.rindex("</body>")
     assert "bench_buf[n=100000]" in (tmp_path / "1-bench_buf.html").read_text()
     # The index links every report by the case's full name, in run order.
     index = (tmp_path / "index.html").read_text()
