@@ -70,6 +70,14 @@ jobs:
       - name: Run tests
         run: uv run --no-sync pytest
 
+      # The flame graphs hand memray's reporter stand-in records, an internal API
+      # that a memray release could change, and the lock file holds memray back.
+      - name: Run the memory profiler's tests against the newest memray
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        run: |
+          uv pip install --upgrade memray
+          uv run --no-sync pytest -k "memray or memory" tests/test_profile.py tests/test_cli.py
+
   free-threaded:
     name: free-threaded · py${{ matrix.python-version }}
     runs-on: ubuntu-latest
