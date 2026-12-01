@@ -15,6 +15,7 @@ Until 1.0, minor releases may break the API.
 - `mew compare --layout` and `--speedup`, and `compare(speedup=)`, are gone. The table takes the widest layout that fits, and `COLUMNS` fixes the width, as for a CI log. `compare(layout=)` stays.
 - `mew compare --gate[=<n>%]` replaces `--regression-threshold` and `--exit-non-zero-on-regression`: it prints the verdicts and exits 3 on a regression, at the configured threshold or `<n>%`. A threshold no longer prints the verdicts without gating.
 - `read_results()`, `run_summaries()` and `RunSummary` moved from `mew.compare` to `mew.results`.
+- `mew.State` is the extension's `State` class, which benchmarks receive, rather than a protocol that mirrored it, so `isinstance(state, mew.State)` checks the real type. Its docs warn that a `State` kept past its benchmark function's return is undefined behavior to use.
 - `mew show FILE` prints the file's newest run, not every run in it, which for an archive could be hundreds of tables. `--where` still prints every run it selects, such as `--where 'run.id=*'`.
 
 ### Added

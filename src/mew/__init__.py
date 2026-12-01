@@ -8,6 +8,7 @@ from mew._core import (
     BENCHMARK_VERSION,
     CounterFlags,
     CounterOneK,
+    State,
     clear_registered_benchmarks as _clear_registered_benchmarks,
     unregister_memory_manager as _unregister_memory_manager,
     unregister_profiler_manager as _unregister_profiler_manager,
@@ -22,7 +23,6 @@ from mew._typing import (
     ProfilerSummary,
     RunInfo,
     SkipInfo,
-    State,
 )
 from mew.api import benchmark, grid, parametrize
 from mew.machine import machine_context, vcs_context
