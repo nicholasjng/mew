@@ -99,23 +99,21 @@ def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str])
 @pytest.mark.parametrize(
     ("args", "expected"),
     [
-        # A parametrized family lists as one row without --show-cases.
-        ((), ["bench_one", "bench_two", "bench_untagged"]),
-        (("--show-cases",), ["bench_one", "bench_two[n=1]", "bench_two[n=2]", "bench_untagged"]),
-        (("--show-tags",), ["bench_one\t[io]", "bench_two\t[cpu]", "bench_untagged\t[-]"]),
+        # A parametrized family lists its cases, as `mew run` runs them.
+        ((), ["bench_one", "bench_two[n=1]", "bench_two[n=2]", "bench_untagged"]),
         (("-k", "bench_(one|untagged)"), ["bench_one", "bench_untagged"]),
         (("-k", "n=2"), ["bench_two[n=2]"]),  # a case-only match narrows the family
         # A displayed name, brackets and all, needs -F: a regex reads them as a class.
         (("-k", "bench_two[n=2]", "-F"), ["bench_two[n=2]"]),
         (("-k", "bench_two[n=2]"), []),
         # Tags are OR, and the untagged benchmark matches none; -k narrows them.
-        (("-t", "io", "-t", "cpu"), ["bench_one", "bench_two"]),
-        (("-k", "bench_(one|two)", "-t", "cpu"), ["bench_two"]),
+        (("-t", "io", "-t", "cpu"), ["bench_one", "bench_two[n=1]", "bench_two[n=2]"]),
+        (("-k", "bench_(one|two)", "-t", "cpu"), ["bench_two[n=1]", "bench_two[n=2]"]),
     ],
 )
 def test_list_selects_and_expands(mew_cli, benchdir, tmp_path, args, expected):
-    """`mew list` selects with `-k`, `-F` and `-t`, shows a family as one row, its cases with
-    `--show-cases`, its tags with `--show-tags`, and exits 1 when nothing matches."""
+    """`mew list` selects with `-k`, `-F` and `-t`, lists a family's cases, and exits 1 when
+    nothing matches."""
     res = mew_cli("list", str(benchdir), *args, cwd=tmp_path)
     assert res.returncode == (0 if expected else 1), res.stderr
     assert [line.rsplit("::", 1)[-1] for line in res.stdout.splitlines()] == expected
@@ -1046,11 +1044,16 @@ def test_list_never_calls_the_context_hook(mew_cli, benchdir, tmp_path):
 @pytest.mark.parametrize(
     ("second", "expected"),
     [
-        ("bench_b.py::bench_two", {"bench_b.py::bench_two"}),
+        ("bench_b.py::bench_two", {"bench_b.py::bench_two[n=1]", "bench_b.py::bench_two[n=2]"}),
         # An unfiltered file selects all of itself, and nothing more of a.py.
         (
             "bench_b.py",
-            {"bench_b.py::bench_one", "bench_b.py::bench_two", "bench_b.py::bench_untagged"},
+            {
+                "bench_b.py::bench_one",
+                "bench_b.py::bench_two[n=1]",
+                "bench_b.py::bench_two[n=2]",
+                "bench_b.py::bench_untagged",
+            },
         ),
     ],
 )
@@ -1094,7 +1097,10 @@ def test_directory_selectors_keep_filters_scoped_with_global_pattern(mew_cli, tm
     res = mew_cli("list", "a::bench_one", "b::bench_two", "-k", "bench_two", cwd=tmp_path)
     assert res.returncode == 0, res.stderr
     # Names use `/` on every OS.
-    assert res.stdout.splitlines() == ["b/nested/bench_fixture.py::bench_two"]
+    assert res.stdout.splitlines() == [
+        "b/nested/bench_fixture.py::bench_two[n=1]",
+        "b/nested/bench_fixture.py::bench_two[n=2]",
+    ]
 
 
 # --- end-to-end: the real entry point in a subprocess -------------------------

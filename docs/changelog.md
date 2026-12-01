@@ -11,6 +11,7 @@ Until 1.0, minor releases may break the API.
   `-o -` is gone.
 - `mew run -` reads selectors from standard input, in place of `--stdin`. `mew list` takes `-` too.
 - `mew run --no-capture` replaces `--capture=no`.
+- `mew list` lists a family's cases, as `mew run` runs them. `--show-cases`, `--show-tags` and the `mew ls` alias are gone.
 
 ### Added
 
