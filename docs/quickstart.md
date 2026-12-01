@@ -10,6 +10,12 @@ $ pip install mew-bench
 $ uv add --dev mew-bench        # in a uv project, then prefix commands with `uv run`
 ```
 
+Since mew is released as `mew-bench` on PyPI, running it with `uvx` needs the package named:
+
+```console
+$ uvx --from mew-bench mew compare base.json head.json
+```
+
 mew needs Python 3.11 or later.
 Supported platforms get a pre-built wheel.
 Other platforms compile the C++ extension from source, which needs CMake 3.21 or later and a C++20 compiler.
