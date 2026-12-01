@@ -109,14 +109,14 @@ $ mew run benchmarks/bench_sort.py
 $ mew run -k 'sort|search' -t hot-path
 $ mew run -F -k 'bench_sorted[n=1000]'
 $ mew run 'benchmarks/bench_sort.py::n=1000'
-$ mew list -k sort | mew run --stdin
+$ mew list -k sort | mew run -
 ```
 
 `-k` searches a regular expression in benchmark names, and a match on some cases of a family runs only those.
 `-F` matches literal text instead, so a listed `name[label]` works as written.
 The same rules apply to the filter after `::`.
 Path selectors combine with OR, the global `-k` narrows them with AND, and several `-t` tags combine with OR.
-`--stdin` reads one selector per line, as `mew list` prints them, relative to the directory you listed from.
+A `-` path reads one selector per line from stdin, as `mew list` prints them, relative to the directory you listed from.
 
 Output from benchmarked code, native writes included, is held back and printed to stderr after the run, so it cannot break up the table or JSON on stdout.
 `--capture=no` shows it live when debugging a crash.

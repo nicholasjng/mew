@@ -138,18 +138,20 @@ def _collect(
     pattern: str | None,
     tags: list[str],
     literal: bool = False,
-    stdin: bool = False,
 ) -> list[Entry]:
     """Resolve CLI path args into a filtered list of registered entries.
 
     Exits ``1`` (the shared "nothing matched" code) if nothing is selected,
     and ``2`` if a file fails to import.
 
-    Stdin lines are selectors, as positional paths are, but always literal. A
-    relative selector not found from the cwd is tried against the project
-    root, since ``mew list`` prints names relative to it.
+    A ``-`` path reads selectors from stdin, one per line, as positional paths
+    are, but always literal. A relative selector not found from the cwd is
+    tried against the project root, since ``mew list`` prints names relative
+    to it.
     """
     root = cfg.project_root
+    stdin = "-" in paths
+    paths = [p for p in paths if p != "-"]
     lines = [line.strip() for line in sys.stdin.read().splitlines()] if stdin else []
     # Keep each filter attached to its discovery path. Otherwise selecting
     # a.py::x and b.py::y also selects a.py::y and b.py::x. Compiled before any
@@ -196,7 +198,10 @@ def _collect(
     return entries
 
 
-_PATHS_HELP = "Discover benchmarks from files, directories, or <path>::<filter> selectors."
+_PATHS_HELP = (
+    "Discover benchmarks from files, directories, or <path>::<filter> selectors; "
+    "'-' reads literal selectors from standard input, one per line."
+)
 
 
 def list_(
@@ -293,7 +298,6 @@ def run(
     *,
     pattern: str | None,
     literal: bool,
-    stdin: bool,
     tag: list[str],
     output: list[str],
     format: str,
@@ -332,7 +336,6 @@ def run(
             pattern=pattern,
             tags=tag,
             literal=literal,
-            stdin=stdin,
         )
         if strict:
             # Here rather than in mew.run, so it exits 2 like a profiler that can't run.
@@ -795,11 +798,6 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
     p = _add_command(sub, "run", help="Discover and run benchmarks.")
     p.add_argument("paths", nargs="*", default=[], help=_PATHS_HELP)
     _add_filter_args(p, verb="Run")
-    p.add_argument(
-        "--stdin",
-        action="store_true",
-        help="Read literal benchmark selectors from standard input, one per line.",
-    )
     _add_tag_arg(p)
     p.add_argument(
         "-o",
