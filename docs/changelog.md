@@ -48,6 +48,7 @@ Until 1.0, minor releases may break the API.
 
 ### Fixed
 
+- A reader that closes standard output early, as `mew run | head` does, stops mew quietly with exit code 141 and leaves its result files complete. It printed a `BrokenPipeError` traceback, exited 120, and left a `.json` file without its end.
 - Without memray on Windows, `MemrayManager` and `--memory-profiler memray` say memray doesn't run there, instead of suggesting the `memory` extra, which installs nothing on Windows.
 - Result files write a NaN or infinite value, such as a counter's or one in the context, as `null`, not as `NaN` or `Infinity`, which strict JSON parsers such as JavaScript's `JSON.parse` reject.
 

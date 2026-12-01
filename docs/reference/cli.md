@@ -12,6 +12,7 @@ For examples, see [writing and measuring benchmarks](../guide/writing-benchmarks
 | `1` | Nothing matched: no benchmark selected, a `mew show` filter matched none, or the files in a comparison share no benchmark. |
 | `2` | Usage, configuration, import, environment, or result-file error, explained on stderr. |
 | `3` | `mew compare --gate` found a regression. |
+| `141` | Standard output closed early, as `mew run \| head` does: mew stops and closes its result files, as a shell reports for a process SIGPIPE ends. |
 
 ## Shell completions
 
