@@ -1143,6 +1143,44 @@ def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
     assert "from print" in res.stderr and "from fd 1" in res.stderr
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGPIPE to mirror")
+@pytest.mark.parametrize("fmt", ["rich", "jsonl"])
+def test_e2e_run_stops_quietly_when_stdout_closes(tmp_path, fmt):
+    """When stdout's reader leaves, as `| head -1` does, the run stops with 141, as a shell
+    reports for SIGPIPE, without a traceback, and closes its result files intact."""
+    (tmp_path / "bench_slow.py").write_text(
+        textwrap.dedent(
+            """
+            import mew
+
+            @mew.parametrize(mew.grid(n=[1, 2, 3, 4]))
+            def bench_slow(state, n):
+                for _ in state:
+                    pass
+            """
+        )
+    )
+    args = ["run", "bench_slow.py", "--min-time", "0.1s", "--format", fmt]
+    args += ["-o", "r.json", "-o", "r.jsonl.gz"]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "mew.cli", *args],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    # Each later write waits for a benchmark of at least 0.1 s, so it meets a closed pipe.
+    assert proc.stdout.readline()
+    proc.stdout.close()
+    assert proc.wait(timeout=60) == 141
+    assert proc.stderr.read() == ""
+    rows = json.loads((tmp_path / "r.json").read_text())["benchmarks"]
+    with gzip.open(tmp_path / "r.jsonl.gz", "rt") as fh:
+        assert [json.loads(line)["name"] for line in fh] == [r["name"] for r in rows]
+    assert 1 <= len(rows) < 4  # the run stopped early
+
+
 def test_run_leaves_the_registry_as_it_found_it(mew_cli, benchdir, tmp_path):
     """A run doesn't drop benchmarks registered before it, as in a notebook, nor leave its
     suite's benchmarks registered."""

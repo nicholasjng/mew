@@ -50,6 +50,9 @@ from mew.results import run_summaries
 
 _VERSION = f"mew {_mew_version} (Google Benchmark {BENCHMARK_VERSION})"
 
+#: 128 + SIGPIPE (13), as a shell reports a process that SIGPIPE ends.
+_SIGPIPE_EXIT = 141
+
 
 def _load_config_or_exit() -> _config.Config:
     """Load the project config, turning a malformed ``[tool.mew]`` into a CLI error."""
@@ -254,20 +257,7 @@ def _build_reporters(
     if append and ("jsonl" not in formats or "json" in formats):
         raise ValueError("--append needs a .jsonl or .jsonl.gz output and no .json output")
 
-    reps: list[Reporter]
-    if stdout_format == "json":
-        reps = [JSONReporter(output=None)]
-    elif stdout_format == "jsonl":
-        reps = [JSONLReporter(output=None)]
-    else:
-        reps = [
-            RichReporter(
-                show_memory=show_memory,
-                show_cpu=show_cpu,
-                name_width=name_width,
-                show_repetitions=show_repetitions,
-            )
-        ]
+    reps: list[Reporter] = []
     seen: set[Path] = set()
     for raw, fmt in zip(outputs, formats, strict=True):
         sink = Path(raw).resolve()
@@ -283,6 +273,21 @@ def _build_reporters(
             reps.append(JSONLReporter(output=Path(raw), append=append))
         else:
             raise ValueError(f"{raw}: not a .json, .jsonl or .jsonl.gz file")
+    # Stdout last: when its reader leaves, as `| head` does, the files already
+    # hold the rows that broke the pipe.
+    if stdout_format == "json":
+        reps.append(JSONReporter(output=None))
+    elif stdout_format == "jsonl":
+        reps.append(JSONLReporter(output=None))
+    else:
+        reps.append(
+            RichReporter(
+                show_memory=show_memory,
+                show_cpu=show_cpu,
+                name_width=name_width,
+                show_repetitions=show_repetitions,
+            )
+        )
     return reps
 
 
@@ -1010,9 +1015,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     kwargs = {k: v for k, v in vars(args).items() if not k.startswith("_")}
-    with warnings.catch_warnings():
-        warnings.showwarning = functools.partial(_show_warning, warnings.showwarning)
-        func(**kwargs)
+    try:
+        with warnings.catch_warnings():
+            warnings.showwarning = functools.partial(_show_warning, warnings.showwarning)
+            func(**kwargs)
+    except BrokenPipeError:
+        # A reader such as `head` closed stdout. Stop quietly, as other tools do, with
+        # the status a shell reports for a process SIGPIPE ends. What stdout still
+        # buffers goes to the null device, or flushing it at exit raises again.
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, sys.stdout.fileno())
+        os.close(null)
+        return _SIGPIPE_EXIT
     return 0
 
 

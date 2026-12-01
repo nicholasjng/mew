@@ -290,16 +290,34 @@ class OutputCapture:
         self.resume()
 
     def resume(self) -> None:
-        sys.stdout.flush()
-        sys.stderr.flush()
+        # After a reporter's callback: a broken pipe ends the run.
+        self._flush(reraise=True)
         os.dup2(self._file.fileno(), 1)
         os.dup2(self._file.fileno(), 2)
 
     def suspend(self) -> None:
-        sys.stdout.flush()
-        sys.stderr.flush()
+        # Before a callback, or the reporters' finalize(), which closes their files:
+        # a broken pipe here comes from a callback that raised it already.
+        self._flush(reraise=False)
         os.dup2(self._saved[0], 1)
         os.dup2(self._saved[1], 2)
+
+    def _flush(self, *, reraise: bool) -> None:
+        """Flush Python's streams. Once stdout's reader leaves, as ``| head`` does,
+        stdout and its saved copy go to the null device, so later writes go nowhere
+        instead of raising :class:`BrokenPipeError` again."""
+        try:
+            sys.stdout.flush()
+        except BrokenPipeError:
+            null = os.open(os.devnull, os.O_WRONLY)
+            for fd in (1, self._saved[0]):
+                os.dup2(null, fd)
+            os.close(null)
+            sys.stdout.flush()  # what it held, to the null device
+            if reraise:
+                raise
+        finally:
+            sys.stderr.flush()
 
     def close(self) -> None:
         """Restore the streams, then print everything captured to stderr."""
