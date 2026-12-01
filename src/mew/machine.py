@@ -126,6 +126,11 @@ def machine_context() -> dict[str, Any]:
     dict[str, Any]
         These keys:
 
+        - ``os``: the platform, as :data:`sys.platform` names it, such as
+          ``"linux"``.
+        - ``arch``: the machine's architecture, as :func:`platform.machine`
+          names it, such as ``"x86_64"`` or ``"arm64"``, or ``None`` where
+          Python can't tell.
         - ``cpu_model``: the name the OS gives the CPU, such as ``"Apple M2"``,
           or ``None`` where it gives none, as on Linux on Arm.
         - ``num_cpus``: the number of CPUs.
@@ -137,6 +142,8 @@ def machine_context() -> dict[str, Any]:
     with _silence_native_stderr():
         info = _core.cpu_info()
     return {
+        "os": sys.platform,
+        "arch": platform.machine() or None,
         "cpu_model": _cpu_model(),
         "num_cpus": info["num_cpus"],
         "cpu_scaling_enabled": info["cpu_scaling_enabled"],

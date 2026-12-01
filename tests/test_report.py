@@ -381,3 +381,17 @@ def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, c
         main(["report", "h.jsonl", "-r", "HEAD"])
     assert e.value.code == 2
     assert capsys.readouterr().err == "mew: error: --revision: not in a git repository\n"
+
+
+@pytest.mark.parametrize(
+    ("context", "label"),
+    [
+        ({"cpu_model": "Apple M2", "arch": "arm64", "num_cpus": 8}, "Apple M2 · 8 CPUs · Python"),
+        # Linux on Arm names no CPU: the architecture keeps it apart from other machines.
+        ({"cpu_model": None, "arch": "aarch64", "num_cpus": 4}, "aarch64 CPU · 4 CPUs · Python"),
+        ({"num_cpus": 4}, "unknown CPU · 4 CPUs · Python"),
+    ],
+)
+def test_machine_label_names_the_architecture_without_a_cpu_model(context, label):
+    """A machine without a CPU model goes by its architecture, where the row has one."""
+    assert _report.machine_label(context) == label

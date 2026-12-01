@@ -89,7 +89,11 @@ def _sig(v: float | None) -> float | None:
 
 
 def machine_label(ctx: Mapping[str, Any]) -> str:
-    """Machine and interpreter: the context results shouldn't be pooled across."""
+    """Machine and interpreter: the context results shouldn't be pooled across.
+
+    Where the OS names no CPU, as Linux on Arm, the architecture stands in, so
+    that an Arm machine isn't pooled with every other machine of its CPU count.
+    """
     py = ctx.get("python") or {}
     impl = py.get("implementation")
     impl = {"cpython": "CPython", "pypy": "PyPy"}.get(impl, impl or "Python")
@@ -97,9 +101,9 @@ def machine_label(ctx: Mapping[str, Any]) -> str:
     ft = " free-threaded" if py.get("free_threaded_build") else ""
     parts = [
         ctx.get("host"),
-        ctx.get("cpu_model") or "unknown CPU",
+        ctx.get("cpu_model") or (f"{ctx['arch']} CPU" if ctx.get("arch") else "unknown CPU"),
         f"{ctx['num_cpus']} CPUs" if ctx.get("num_cpus") else None,
-        f"{impl} {minor}{ft}",
+        " ".join(p for p in (impl, minor) if p) + ft,
     ]
     return " · ".join(str(p) for p in parts if p)
 

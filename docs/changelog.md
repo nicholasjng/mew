@@ -32,6 +32,7 @@ Until 1.0, minor releases may break the API.
 ### Changed
 
 - Every run records the working copy's commit as `context.vcs`, with `vcs_context()`, so `mew report` and `mew compare` know it without a setup file. A setup file's or `run(context=)`'s `vcs` wins, and `None` records none.
+- `machine_context()` records the `os` and `arch`, and `mew compare` warns when files differ in them. `mew report` labels a machine whose OS names no CPU, as Linux on Arm, by its architecture, so it isn't pooled with every other machine of its CPU count.
 - Memory flame graphs have a picker for the other benchmarks' reports, and their `index.html` lists each benchmark's peak memory and allocations.
   `MemrayManager` keeps one capture file per benchmark, not one per repetition.
 - `vcs_context()` records `commit_date`, when the commit was committed, in UTC.
