@@ -96,14 +96,14 @@ Pass `context` to record what you measured:
 ```python
 mew.run(
     run_name="before",
-    context={**mew.vcs_context(), "dataset": {"name": "uniform", "size": 1000}},
+    context={"dataset": {"name": "uniform", "size": 1000}},
 )
 ```
 
-Every row stores the context next to mew's machine and interpreter fields, and your keys win over mew's.
+Every row stores the context next to mew's machine, interpreter and commit fields, and your keys win over mew's.
 Nested mappings and lists are kept.
 A value JSON cannot hold is stored as its type's qualified name.
-Pass a checkout `Path` to `vcs_context()` when the code under test lives elsewhere.
+The commit is {func}`mew.vcs_context` of the working directory. When the code under test lives in another checkout, record its commit as `{"vcs": mew.vcs_context(path).get("vcs")}`.
 See the [result format](../reference/results.md) for the stored fields and the [setup file](../reference/configuration.md#setup-file) for the CLI's `context()` hook.
 
 ## Receive or read results

@@ -41,13 +41,11 @@ If it defines `context()`, `mew run` calls it once before the first benchmark an
 # benchmarks/conf.py
 import os
 
-import mew
-
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 
 def context() -> dict:
-    return {**mew.vcs_context(), "ci": {"job": os.environ.get("CI_JOB_ID")}}
+    return {"ci": {"job": os.environ.get("CI_JOB_ID")}}
 ```
 
 `mew list` does not call the hook, so listing never runs Git.

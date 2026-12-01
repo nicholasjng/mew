@@ -1,13 +1,14 @@
 """Provenance for a run's context: the machine, the interpreter and source control.
 
-:func:`machine_context` describes the CPU and interpreter, and every run
-records it. :func:`vcs_context` describes the working copy's commit, from jj or
-git. A setup file's ``context()`` hook adds it where wanted::
+:func:`machine_context` describes the CPU and interpreter, and
+:func:`vcs_context` the working copy's commit, from jj or git. Every run
+records both. For code under test in another checkout, a setup file's
+``context()`` hook records that one's commit instead::
 
     import mew
 
     def context():
-        return mew.vcs_context()
+        return {"vcs": mew.vcs_context(path).get("vcs")}
 """
 
 from __future__ import annotations
@@ -233,7 +234,7 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any]:
     """Return source-control provenance for a working directory.
 
     Tries jj, then git. Returns ``{}`` outside a work tree or when neither tool
-    is installed.
+    is installed. :func:`mew.run` records it for the current directory.
 
     Parameters
     ----------
