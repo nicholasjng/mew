@@ -92,6 +92,11 @@ class MemrayManager(MemoryManager):
 
     def __init__(self) -> None:
         if find_spec("memray") is None:
+            if sys.platform == "win32":  # the extra installs nothing here
+                raise ImportError(
+                    "memory profiling needs memray, which doesn't run on Windows\n"
+                    "hint: profile memory on Linux or macOS, or in WSL"
+                )
             raise ImportError("memory profiling needs memray\nhint: uv add 'mew-bench[memory]'")
         # Removed with the manager. A TemporaryDirectory would do the same, but warns
         # (ResourceWarning) when the garbage collector, not cleanup(), removes it.

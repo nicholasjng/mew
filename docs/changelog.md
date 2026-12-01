@@ -46,6 +46,7 @@ Until 1.0, minor releases may break the API.
 
 ### Fixed
 
+- Without memray on Windows, `MemrayManager` and `--memory-profiler memray` say memray doesn't run there, instead of suggesting the `memory` extra, which installs nothing on Windows.
 - Result files write a NaN or infinite value, such as a counter's or one in the context, as `null`, not as `NaN` or `Infinity`, which strict JSON parsers such as JavaScript's `JSON.parse` reject.
 
 ## Version 0.4.0 (Nov 23, 2026)
