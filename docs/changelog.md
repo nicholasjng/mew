@@ -8,6 +8,7 @@ Until 1.0, minor releases may break the API.
 ### Breaking changes
 
 - `mew.regressions.render_panel()` is gone. It formatted `mew compare`'s regression panel, which `compare()` prints; `RegressionConfig.evaluate()` still classifies a delta.
+- `compare(console=)` is `compare(terminal=)`, as `RichReporter(terminal=)` names the same `mew.Terminal`.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

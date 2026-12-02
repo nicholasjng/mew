@@ -60,7 +60,7 @@ def test_compare_speedup_signs(tmp_path: Path) -> None:
     )
 
     console = Console(width=200)
-    code = compare([base, other], console=console)
+    code = compare([base, other], terminal=console)
     assert code == 0
     out = console.export_text()
     assert "-20.00%" in out
@@ -84,7 +84,7 @@ def test_compare_warns_on_missing_names(tmp_path: Path, capsys: pytest.CaptureFi
     )
 
     console = Console(width=200)
-    code = compare([base, other], console=console)
+    code = compare([base, other], terminal=console)
     assert code == 0
     err = capsys.readouterr().err
     assert "bench_only_in_base" in err
@@ -96,7 +96,7 @@ def test_compare_warns_on_missing_names(tmp_path: Path, capsys: pytest.CaptureFi
 def test_compare_empty_overlap(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """`compare` exits with code 1 when the files share no benchmarks."""
     other, base = _write_pair(tmp_path, other=[_row("b", 1.0)], base=[_row("a", 1.0)])
-    code = compare([base, other], console=Console())
+    code = compare([base, other], terminal=Console())
     assert code == 1
     assert "no benchmarks in both" in capsys.readouterr().err
 
@@ -114,7 +114,7 @@ def test_compare_pattern_is_a_regex_unless_literal(
         tmp_path, other=[_row(n, 5.0) for n in names], base=[_row(n, 10.0) for n in names]
     )
     console = Console(width=200)
-    assert compare([base, other], pattern=pattern, literal=literal, console=console) == 0
+    assert compare([base, other], pattern=pattern, literal=literal, terminal=console) == 0
     out = console.export_text()
     assert [n for n in names if n in out] == shown
 
@@ -167,7 +167,7 @@ def test_compare_values_carry_their_spread(tmp_path: Path, metric: str) -> None:
         + [_mem_row("once", 1, peak=mib, allocs=1)],
     )
     console = Console(width=200)
-    assert compare([base, other], metric=metric, console=console) == 0
+    assert compare([base, other], metric=metric, terminal=console) == 0
     rows = {
         cells[0]: cells
         for line in console.export_text().splitlines()
@@ -228,7 +228,7 @@ def test_compare_reads_every_result_format(tmp_path: Path, suffix: str) -> None:
         tmp_path, other=[_row("bench_x", 50.0)], base=[_row("bench_x", 100.0)], suffix=suffix
     )
     console = Console(width=200)
-    assert compare([base, other], console=console) == 0
+    assert compare([base, other], terminal=console) == 0
     out = console.export_text()
     assert "-50.00%" in out and "×2.000" in out
 
@@ -267,7 +267,7 @@ def test_a_file_pools_every_run(tmp_path: Path, capsys) -> None:
     base = tmp_path / "base.json"
     _write_json(base, [_row("b", 15.0)])
     console = Console(width=200)
-    compare([base, p], console=console)
+    compare([base, p], terminal=console)
     ctx = _context(console.export_text())
     assert (ctx["r"]["runs"], ctx["r"]["date"]) == ("2", "2026-02-01 00:00:00")
     assert ctx["base"]["runs"] == "1"
@@ -333,7 +333,7 @@ def test_compare_prints_context_and_warns_on_skew(
         },
     )
     console = Console(width=200)
-    assert compare([base, other], show_context=["host", "engine"], console=console) == 0
+    assert compare([base, other], show_context=["host", "engine"], terminal=console) == 0
     ctx = _context(console.export_text())
     assert (ctx["base"]["host"], ctx["other"]["host"]) == ("h1", "h2")
     # The fields asked for annotate the column labels.
@@ -359,7 +359,7 @@ def test_compare_labels_columns_by_interpreter(
         base_context={"context": {**machine, "python": {**python, "version": "3.14.3"}}},
     )
     console = Console(width=200)
-    assert compare([base, other], show_context=["python.version"], console=console) == 0
+    assert compare([base, other], show_context=["python.version"], terminal=console) == 0
     out = console.export_text()
     ctx = _context(out)
     assert (ctx["base"]["python.version"], ctx["other"]["python.version"]) == ("3.14.3", "3.15.0")
@@ -377,7 +377,7 @@ def test_compare_memory_metric(tmp_path: Path) -> None:
     )
 
     console = Console(width=200)
-    code = compare([base, other], metric="memory.peak_bytes", console=console)
+    code = compare([base, other], metric="memory.peak_bytes", terminal=console)
     assert code == 0
     out = console.export_text()
     assert "1.0 MB" in out  # byte-formatted baseline
@@ -387,7 +387,7 @@ def test_compare_memory_metric(tmp_path: Path) -> None:
     assert "speedup" not in out
 
     console = Console(width=200)
-    code = compare([base, other], metric="memory.allocations_per_iteration", console=console)
+    code = compare([base, other], metric="memory.allocations_per_iteration", terminal=console)
     assert code == 0
     assert "-50.00%" in console.export_text()
 
@@ -418,7 +418,7 @@ def test_compare_counter_gates_in_its_configured_direction(
         metric=f"counters.{counter}",
         regressions=RegressionConfig(5),
         counters=CounterConfig(rules=tuple(rules)),
-        console=Console(),
+        terminal=Console(),
     )
     assert result == code
 
@@ -438,7 +438,7 @@ def test_compare_counter_without_a_direction_shows_a_plain_ratio(tmp_path: Path)
         tmp_path, other=[counter_row("b", "work", 200)], base=[counter_row("b", "work", 100)]
     )
     console = Console(width=200)
-    assert compare([base, other], metric="counters.work", console=console) == 0
+    assert compare([base, other], metric="counters.work", terminal=console) == 0
     out = console.export_text()
     assert "+100.00%" in out
     assert "×2.000" in out
@@ -455,7 +455,7 @@ def test_compare_counter_formats_like_the_console(tmp_path: Path) -> None:
         base=[counter_row("b", "work", v * 2**30, format=rate) for v in (1, 1, 1)],
     )
     console = Console(width=200)
-    assert compare([base, other], metric="counters.work", console=console) == 0
+    assert compare([base, other], metric="counters.work", terminal=console) == 0
     out = console.export_text()
     assert "1Gi/s" in out  # baseline value
     assert "3Gi/s" in out  # contender median
@@ -469,7 +469,7 @@ def test_compare_missing_counter_hints_set_counter(
     other, base = _write_pair(
         tmp_path, other=[counter_row("b", "work", 1.0)], base=[counter_row("b", "work", 1.0)]
     )
-    assert compare([base, other], metric="counters.missing", console=Console()) == 1
+    assert compare([base, other], metric="counters.missing", terminal=Console()) == 1
     err = capsys.readouterr().err
     assert "no benchmarks with counters.missing in both" in err
     assert "set_counter" in err
@@ -481,7 +481,7 @@ def test_compare_memory_metric_without_data_hints_profile_flag(
     """A memory metric on results without memory data exits 1 and points to
     `--memory-profiler memray`."""
     other, base = _write_pair(tmp_path, other=[_row("bench_x", 1.0)], base=[_row("bench_x", 1.0)])
-    code = compare([base, other], metric="memory.peak_bytes", console=Console())
+    code = compare([base, other], metric="memory.peak_bytes", terminal=Console())
     assert code == 1
     assert "--memory-profiler memray" in capsys.readouterr().err
 
@@ -506,7 +506,7 @@ def test_compare_marks_only_high_cv_rows(
         tmp_path, other=[_row("b", v) for v in other], base=[_row("b", v) for v in base]
     )
     console = Console(width=200)
-    assert compare([base_path, other_path], console=console) == 0
+    assert compare([base_path, other_path], terminal=console) == 0
     assert re.findall(r"±\d+% \(!\)", console.export_text()) == markers
 
 
@@ -527,7 +527,7 @@ def test_compare_marks_only_significant_deltas(
         tmp_path, other=[_row("b", v) for v in other], base=[_row("b", v) for v in base]
     )
     console = Console(width=200)
-    assert compare([base_path, other_path], console=console) == 0
+    assert compare([base_path, other_path], terminal=console) == 0
     assert ("(signif.)" in console.export_text()) is significant
 
 
@@ -574,7 +574,7 @@ def test_rows_are_the_benchmarks_candidate_and_baseline_share(
     _write_json(baseline, [_row("slow", 100), _row("ok", 100), _row("gone", 100)])
     console = Console(width=200)
     files = [baseline, head, history]  # the baseline first; the second file is gated
-    assert compare(files, regressions=gate, console=console) == code
+    assert compare(files, regressions=gate, terminal=console) == code
     lines = console.export_text().splitlines()
     assert [line.split("│")[0].strip() for line in lines if "│" in line][1:] == ["ok", "slow"]
 
@@ -628,7 +628,7 @@ def test_compare_shows_no_ratio_for_a_negative_counter(tmp_path: Path) -> None:
     console = Console(width=120)
     rule = CounterRule(pattern="balance", higher_is_better=True)
     counters = CounterConfig(rules=(rule,))
-    compare([base, other], metric="counters.balance", counters=counters, console=console)
+    compare([base, other], metric="counters.balance", counters=counters, terminal=console)
     row = next(line for line in console.export_text().splitlines() if line.startswith("b "))
     assert "+50.00%" in row
     assert row.rstrip().endswith("—")
@@ -637,7 +637,7 @@ def test_compare_shows_no_ratio_for_a_negative_counter(tmp_path: Path) -> None:
 def test_compare_filter_matching_nothing_says_so(tmp_path: Path, capsys) -> None:
     """A `-k` pattern that matches nothing says that, not that the files don't overlap."""
     other, base = _write_pair(tmp_path, other=[_row("b", 1.0)], base=[_row("b", 1.0)])
-    assert compare([base, other], pattern="nomatch", console=Console()) == 1
+    assert compare([base, other], pattern="nomatch", terminal=Console()) == 1
     assert capsys.readouterr().err.strip() == "mew: error: no benchmarks match 'nomatch'"
 
 
@@ -676,7 +676,7 @@ def test_compare_tells_skipped_benchmarks_from_missing_ones(tmp_path: Path, caps
     _write_json(head, [_row("a", 1.0), _row("gpu", 0.0, skip=reason), _row("new", 1.0)])
     other = tmp_path / "other.json"
     _write_json(other, [_row("a", 1.0)])
-    assert compare([base, head, other], console=Console(width=200)) == 0
+    assert compare([base, head, other], terminal=Console(width=200)) == 0
     err = capsys.readouterr().err
     assert f"skipped in {head}: gpu (no GPU)" in err
     assert f"skipped in {base}: new (skipped)" in err
@@ -696,7 +696,7 @@ def test_compare_names_a_shared_file_once_in_the_title(tmp_path: Path, names, ti
     for p in (base, other):
         _write_json(p, [_row(n, 1.0) for n in names])
     console = Console(width=200)
-    assert compare([base, other], console=console) == 0
+    assert compare([base, other], terminal=console) == 0
     out = console.export_text()
     assert title in out
     lines = [line for line in out.splitlines() if "│" in line][1:]
@@ -730,7 +730,7 @@ def test_compare_sums_up_the_second_file_against_the_baseline(
     )
     _write_json(other_path, [_row(n, v * j) for n, v in other.items() for j in jitter])
     console = Console(width=200)
-    compare([base_path, other_path], metric=metric, console=console)
+    compare([base_path, other_path], metric=metric, terminal=console)
     assert console.export_text().splitlines()[-1] == f"head against base: {summary}"
 
 
@@ -738,7 +738,7 @@ def test_compare_summary_without_repetitions_says_there_is_no_test(tmp_path: Pat
     """With one repetition a side there is no significance test, and the summary says so."""
     other, base = _write_pair(tmp_path, other=[_row("b", 2.0)], base=[_row("b", 1.0)])
     console = Console(width=200)
-    compare([base, other], console=console)
+    compare([base, other], terminal=console)
     last = console.export_text().splitlines()[-1]
     assert (
         last == "other against base: 1 compared, no significance test (needs 2+ repetitions a side)"
@@ -770,7 +770,7 @@ def _header(out: str) -> list[str]:
 def test_compare_picks_the_widest_layout_that_fits(tmp_path: Path, width, header) -> None:
     """Every figure if it fits, else one cell per file, else a line per file."""
     console = Console(width=width)
-    assert compare(_write_files(tmp_path, 3), console=console) == 0
+    assert compare(_write_files(tmp_path, 3), terminal=console) == 0
     assert _header(console.export_text()) == header
 
 
@@ -780,7 +780,7 @@ def test_compare_picks_the_widest_layout_that_fits(tmp_path: Path, width, header
 def test_compare_layout_overrides_the_width(tmp_path: Path, layout, second) -> None:
     """An explicit layout renders as asked, whatever the width."""
     console = Console(width=200 if layout != "full" else 40)
-    compare(_write_files(tmp_path, 3), layout=layout, console=console)
+    compare(_write_files(tmp_path, 3), layout=layout, terminal=console)
     header = _header(console.export_text())
     assert header[1] == second
     assert ("Δ%" in header) is (layout != "compact")
@@ -789,7 +789,7 @@ def test_compare_layout_overrides_the_width(tmp_path: Path, layout, second) -> N
 def test_compact_cells_mark_significant_changes(tmp_path: Path) -> None:
     """A compact cell is the delta to one decimal, arrowed where significant."""
     console = Console(width=200)
-    compare(_write_files(tmp_path, 3), layout="compact", console=console)
+    compare(_write_files(tmp_path, 3), layout="compact", terminal=console)
     row = console.export_text().splitlines()[-2]
     assert [c.strip() for c in row.split("│")][2:] == ["+10.0%▲", "+20.0%▲"]
 
@@ -800,7 +800,7 @@ def test_compact_cells_leave_insignificant_changes_unmarked(tmp_path: Path) -> N
     _write_json(base, [_row("b", 100.0)])
     _write_json(other, [_row("b", 120.0)])
     console = Console(width=200)
-    compare([base, other], layout="compact", console=console)
+    compare([base, other], layout="compact", terminal=console)
     assert console.export_text().splitlines()[-2].endswith("│ +20.0%")
 
 
@@ -809,7 +809,7 @@ def test_long_layout_gives_each_file_a_line(tmp_path: Path) -> None:
     paths = _write_files(tmp_path, 3)
     _write_json(paths[2], [_row("other", 1.0)])
     console = Console(width=200)
-    compare(paths, layout="long", console=console)
+    compare(paths, layout="long", terminal=console)
     lines = [line for line in console.export_text().splitlines() if "│" in line][1:]
     cells = [[c.strip() for c in line.split("│")] for line in lines]
     assert [c[:2] for c in cells] == [["bench", "f0"], ["", "f1"], ["", "f2"]]
@@ -829,7 +829,7 @@ def test_context_values_read_as_written(tmp_path: Path) -> None:
         _ctx_file(tmp_path, "b", devices=["cuda:0", "cuda:1"], dirty=True),
     ]
     console = Console(width=200)
-    compare(files, show_context=["devices", "dirty"], console=console)
+    compare(files, show_context=["devices", "dirty"], terminal=console)
     ctx = _context(console.export_text())
     assert ctx["a"] == {
         "run": "a",
@@ -848,7 +848,7 @@ def test_context_takes_the_widest_form_that_fits(tmp_path: Path, width, first) -
     """A line per file, else a line per field, else each file's fields wrapped."""
     files = [_ctx_file(tmp_path, n, engine=f"{n}-engine 1.0", commit=f"{n}123456") for n in "ab"]
     console = Console(width=width)
-    compare(files, show_context=["engine", "commit"], console=console)
+    compare(files, show_context=["engine", "commit"], terminal=console)
     out = console.export_text()
     assert first in out.splitlines()[0]
     assert max(len(line) for line in out.split("\n\n", 1)[0].splitlines()) <= width
@@ -859,10 +859,10 @@ def test_context_fields_show_only_when_asked_for(tmp_path: Path) -> None:
     differs. A field asked for shows even where every file has the same value."""
     files = [_ctx_file(tmp_path, n, commit=f"{n}123", python={"version": "3.15"}) for n in "ab"]
     console = Console(width=200)
-    compare(files, console=console)
+    compare(files, terminal=console)
     assert _context(console.export_text())["a"] == {"run": "a", "date": "2026-01-01 00:00:00"}
     console = Console(width=200)
-    compare(files, show_context=["python"], console=console)
+    compare(files, show_context=["python"], terminal=console)
     assert _context(console.export_text())["b"]["python.version"] == "3.15"
 
 
@@ -870,7 +870,7 @@ def test_context_fields_follow_the_order_asked_for(tmp_path: Path) -> None:
     """Fields come in the order of the patterns that select them, a glob's sorted."""
     files = [_ctx_file(tmp_path, n, jax={"version": "1", "backend": "cpu"}, z=n) for n in "ab"]
     console = Console(width=200)
-    compare(files, show_context=["z", "jax.*"], console=console)
+    compare(files, show_context=["z", "jax.*"], terminal=console)
     assert list(_context(console.export_text())["a"]) == [
         "run",
         "date",
@@ -883,7 +883,7 @@ def test_context_fields_follow_the_order_asked_for(tmp_path: Path) -> None:
 def test_context_pattern_matching_nothing_warns(tmp_path: Path, capsys) -> None:
     """A pattern that selects no field, likely a typo, says so."""
     files = [_ctx_file(tmp_path, n, engine=n) for n in "ab"]
-    compare(files, show_context=["engin"], console=Console(width=200))
+    compare(files, show_context=["engin"], terminal=Console(width=200))
     assert "mew: warning: no context field matches 'engin'" in capsys.readouterr().err
 
 
@@ -931,7 +931,7 @@ def test_compare_marks_changed_code_and_leaves_it_ungated(tmp_path: Path) -> Non
         other=[_row("a", 20.0, version="2"), _row("b", 10.0, version="1"), _row("c", 10.0)],
     )
     console = Console(width=120)
-    code = compare([base, other], regressions=RegressionConfig(5), console=console)
+    code = compare([base, other], regressions=RegressionConfig(5), terminal=console)
     assert code == 0  # `a` doubled, but its code changed
     out = console.export_text()
     (a_line,) = [line for line in out.splitlines() if line.startswith("a ")]
@@ -952,7 +952,7 @@ def test_compare_still_gates_unchanged_code_next_to_changed(
         base=[_row("a", 10.0, version="1"), _row("b", 10.0, version="1")],
         other=[_row("a", 20.0, version="2"), _row("b", 20.0, version="1")],
     )
-    assert compare([base, other], regressions=RegressionConfig(5), console=Console()) == 3
+    assert compare([base, other], regressions=RegressionConfig(5), terminal=Console()) == 3
     panel = capsys.readouterr().err
     assert "❌ b" in panel and "≠  a" in panel and "1 changed." in panel
 
@@ -992,7 +992,7 @@ def test_file_at_id_compares_one_run_of_an_archive(tmp_path: Path) -> None:
     """``file@id`` is the run of the file whose id starts with ``id``, labelled with it."""
     archive = _archive(tmp_path / "history.jsonl")
     console = Console(width=200)
-    compare([f"{archive}@0197-ab", f"{archive}@0198"], console=console)
+    compare([f"{archive}@0197-ab", f"{archive}@0198"], terminal=console)
     out = console.export_text()
     assert "baseline history@0197-ab" in out
     assert "+50.00%" in out  # 20 ns to 30 ns, not the pooled median
@@ -1002,9 +1002,9 @@ def test_file_at_id_rejects_a_prefix_of_several_runs(tmp_path: Path) -> None:
     """A prefix that several runs share would pool them, so it is an error naming them."""
     archive = _archive(tmp_path / "history.jsonl")
     with pytest.raises(ValueError, match=r"2 runs have an id starting with '0197'"):
-        compare([f"{archive}@0197", f"{archive}@0198"], console=Console())
+        compare([f"{archive}@0197", f"{archive}@0198"], terminal=Console())
     with pytest.raises(ValueError, match=r"no rows match run\.id=ffff"):
-        compare([f"{archive}@ffff", f"{archive}@0198"], console=Console())
+        compare([f"{archive}@ffff", f"{archive}@0198"], terminal=Console())
 
 
 def test_a_file_with_at_in_its_name_is_a_file(tmp_path: Path) -> None:
@@ -1013,5 +1013,5 @@ def test_a_file_with_at_in_its_name_is_a_file(tmp_path: Path) -> None:
     _write_json(base, [_row("b", 10.0)])
     _write_json(other, [_row("b", 20.0)])
     console = Console(width=200)
-    compare([base, other], console=console)
+    compare([base, other], terminal=console)
     assert "baseline base@v1" in console.export_text()
