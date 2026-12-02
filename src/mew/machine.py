@@ -8,7 +8,7 @@ records both. For code under test in another checkout, a setup file's
     import mew
 
     def context():
-        return {"vcs": mew.vcs_context(path).get("vcs")}
+        return {"vcs": mew.vcs_context(path)}
 """
 
 from __future__ import annotations
@@ -237,11 +237,12 @@ def _git(cwd: Path | None) -> dict[str, Any] | None:
     return info
 
 
-def vcs_context(cwd: Path | None = None) -> dict[str, Any]:
+def vcs_context(cwd: Path | None = None) -> dict[str, Any] | None:
     """Return source-control provenance for a working directory.
 
-    Tries jj, then git. Returns ``{}`` outside a work tree or when neither tool
-    is installed. :func:`mew.run` records it for the current directory.
+    Tries jj, then git. Returns ``None`` outside a work tree or when neither
+    tool is installed. :func:`mew.run` records it for the current directory as
+    ``context.vcs``.
 
     Parameters
     ----------
@@ -250,8 +251,8 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any]:
 
     Returns
     -------
-    dict[str, Any]
-        ``{"vcs": {...}}`` with backend, commit, and dirty state, or ``{}``.
+    dict[str, Any] or None
+        The backend, commit and dirty state, or ``None``.
         ``commit`` is the last commit the working copy builds on, ``HEAD`` in
         git and ``@-`` in jj, and ``dirty`` says whether it has edits on top.
         ``commit_date`` is when that commit was committed, in UTC.
@@ -259,5 +260,4 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any]:
         copy, else the working copy's own, which survives rewrites. ``dirty``
         is left out when ``git status`` fails, e.g. times out.
     """
-    info = _jj(cwd) or _git(cwd)
-    return {"vcs": info} if info else {}
+    return _jj(cwd) or _git(cwd) or None

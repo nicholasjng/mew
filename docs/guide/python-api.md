@@ -103,7 +103,7 @@ mew.run(
 Every row stores the context next to mew's machine, interpreter and commit fields, and your keys win over mew's.
 Nested mappings and lists are kept.
 A value JSON cannot hold is stored as its type's qualified name.
-The commit is {func}`mew.vcs_context` of the working directory. When the code under test lives in another checkout, record its commit as `{"vcs": mew.vcs_context(path).get("vcs")}`.
+The commit is {func}`mew.vcs_context` of the working directory. When the code under test lives in another checkout, record its commit as `{"vcs": mew.vcs_context(path)}`.
 See the [result format](../reference/results.md) for the stored fields and the [setup file](../reference/configuration.md#setup-file) for the CLI's `context()` hook.
 
 ## Receive or read results

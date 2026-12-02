@@ -16,6 +16,8 @@ Until 1.0, minor releases may break the API.
 - `mew compare --gate[=<n>%]` replaces `--regression-threshold` and `--exit-non-zero-on-regression`: it prints the verdicts and exits 3 on a regression, at the configured threshold or `<n>%`. A threshold no longer prints the verdicts without gating.
 - `read_results()`, `run_summaries()` and `RunSummary` moved from `mew.compare` to `mew.results`.
 - `mew.State` is the extension's `State` class, which benchmarks receive, rather than a protocol that mirrored it, so `isinstance(state, mew.State)` checks the real type. Its docs warn that a `State` kept past its benchmark function's return is undefined behavior to use.
+- `vcs_context()` returns the commit's fields, or `None` outside a work tree, rather than wrapping them as `{"vcs": ...}`, so `{"vcs": mew.vcs_context(path)}` records another checkout's commit.
+  Every run records the working copy's commit, so a setup file's `return mew.vcs_context()` is no longer needed: delete it.
 - `mew show FILE` prints the file's newest run, not every run in it, which for an archive could be hundreds of tables. `--where` still prints every run it selects, such as `--where 'run.id=*'`.
 
 ### Added
