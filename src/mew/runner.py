@@ -234,7 +234,7 @@ def run(
     provenance = {
         "mew": __version__,
         **machine_context(),
-        **vcs_context(),
+        "vcs": vcs_context(),
         **encode_context(context or {}),
     }
     run_context = {"run": run, "context": provenance}

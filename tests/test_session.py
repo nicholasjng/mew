@@ -67,7 +67,7 @@ def _commit_date(repo: Path) -> str:
 
 def test_vcs_context_outside_a_repo(tmp_path: Path):
     """Outside a work tree there is nothing to record, so a setup file can merge it always."""
-    assert vcs_context(cwd=tmp_path) == {}
+    assert vcs_context(cwd=tmp_path) is None
 
 
 @pytest.mark.usefixtures("_isolated_vcs")
@@ -87,7 +87,7 @@ def test_vcs_context_in_a_git_repo(tmp_path: Path):
     tracked.write_text("v1")
     git("init", "-q", "-b", "main")
     # Without a commit, HEAD names nothing to record.
-    assert vcs_context(cwd=tmp_path) == {}
+    assert vcs_context(cwd=tmp_path) is None
     git("add", "tracked.txt")
     git("commit", "-q", "-m", "x")
     # Untracked files are not a change to what was benchmarked: a results file or
@@ -102,15 +102,17 @@ def test_vcs_context_in_a_git_repo(tmp_path: Path):
         "branch": "main",
         "dirty": False,
     }
-    assert vcs_context(cwd=tmp_path) == {"vcs": expected}
+    assert vcs_context(cwd=tmp_path) == expected
 
     # A modified tracked file is.
     tracked.write_text("v2")
-    assert vcs_context(cwd=tmp_path)["vcs"]["dirty"] is True
+    info = vcs_context(cwd=tmp_path)
+    assert info is not None and info["dirty"] is True
 
     # A detached HEAD is on no branch.
     git("checkout", "-q", "--detach")
-    assert "branch" not in vcs_context(cwd=tmp_path)["vcs"]
+    info = vcs_context(cwd=tmp_path)
+    assert info is not None and "branch" not in info
 
 
 @pytest.mark.usefixtures("_isolated_vcs")
@@ -134,7 +136,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
         ["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True, check=True
     ).stdout.strip()
     parent_change = jj("log", "--no-graph", "-r", "@-", "-T", "change_id.short(12)")
-    assert vcs_context(cwd=tmp_path)["vcs"] == {
+    assert vcs_context(cwd=tmp_path) == {
         "backend": "jj",
         "change_id": parent_change,
         "commit": head,
@@ -144,7 +146,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
 
     # Not yet snapshotted: only a fresh snapshot shows the edit.
     (tmp_path / "f.txt").write_text("x")
-    info = vcs_context(cwd=tmp_path)["vcs"]
+    info = vcs_context(cwd=tmp_path)
     own_change = jj("log", "--no-graph", "-r", "@", "-T", "change_id.short(12)")
     assert info == {
         "backend": "jj",
@@ -257,4 +259,4 @@ def test_git_dirty_state_is_unknown_when_status_fails(monkeypatch):
         return "abc123\nmain" if args[0] == "rev-parse" else None  # status failed
 
     monkeypatch.setattr(vcs, "_run", fake_run)
-    assert vcs.vcs_context()["vcs"] == {"backend": "git", "commit": "abc123", "branch": "main"}
+    assert vcs.vcs_context() == {"backend": "git", "commit": "abc123", "branch": "main"}

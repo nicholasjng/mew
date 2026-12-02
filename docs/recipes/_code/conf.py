@@ -14,7 +14,7 @@ repo = (harness / "../jax-history").resolve()
 
 def context() -> dict:
     return {
-        "vcs": mew.vcs_context(repo).get("vcs"),
+        "vcs": mew.vcs_context(repo),
         "jax": {
             "version": jax.__version__,
             "jaxlib_version": jaxlib.__version__,

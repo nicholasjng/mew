@@ -40,7 +40,7 @@ Gzipped archives grow by one gzip member per `--append`.
 | --- | --- |
 | `schema` | The result format, `"v1"`. mew rejects rows of any other format, so re-run old benchmarks rather than converting their files. |
 | `run` | The run's time-ordered UUIDv7 `id`, its start `date` in UTC with milliseconds, and the optional `name` from `--run-name`. |
-| `context` | The mew version, machine, interpreter, the working copy's commit (`vcs`, from {func}`mew.vcs_context`, left out outside git and jj), profilers, and your own context. Your keys win over mew's. |
+| `context` | The mew version, machine, interpreter, the working copy's commit (`vcs`, from {func}`mew.vcs_context`, `null` outside git and jj), profilers, and your own context. Your keys win over mew's. |
 | `name` | The benchmark as mew addresses it, `file.py::func[label]`, relative to the project root, with `/threads:N` for threaded runs. Function names never contain `[`. |
 | `version` | The decorator's `version=`, else `sha256:` and the first 12 hex digits of a hash of the function's code, the same on every Python version. `null` when mew can't read the source, as for code from `exec()`. mew only compares versions for equality, so a set one can be any string. |
 | `params` | A parametrized case's arguments. |

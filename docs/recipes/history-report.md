@@ -18,7 +18,7 @@ When the code under test lives in another checkout, record that one's commit fro
 
 ```python
 def context() -> dict:
-    return {"vcs": mew.vcs_context(checkout).get("vcs")}
+    return {"vcs": mew.vcs_context(checkout)}
 ```
 
 Without a commit, the page orders runs by date, names no commits, and `mew report` warns.
