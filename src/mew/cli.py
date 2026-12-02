@@ -762,12 +762,11 @@ def _add_tag_arg(p: argparse.ArgumentParser) -> None:
 
 
 def _add_command(
-    sub: argparse._SubParsersAction, name: str, *, help: str, aliases: tuple[str, ...] = ()
+    sub: argparse._SubParsersAction, name: str, *, help: str
 ) -> argparse.ArgumentParser:
     """Add a subcommand parser with mew's help formatter and ``-h/--help``."""
     p = sub.add_parser(
         name,
-        aliases=aliases,
         help=help,
         formatter_class=_CommandHelpFormatter,
         add_help=False,

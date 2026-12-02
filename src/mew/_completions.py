@@ -24,7 +24,7 @@ class _Opt:
 
 @dataclass
 class _Cmd:
-    names: list[str]  # primary + aliases (e.g. ["list", "ls"])
+    name: str
     help: str
     opts: list[_Opt] = field(default_factory=list)
     positional: str | list[str] | None = None  # value kind of the positional arg
@@ -34,8 +34,7 @@ def _value_kind(action: argparse.Action) -> str | list[str] | None:
     """Completion kind for an action's value: choices, ``"file"``, or None."""
     if action.choices:
         return [str(c) for c in action.choices]
-    # list/run's `file::name` selectors complete their path half; `-o` also
-    # takes `-`.
+    # list/run's `file::name` selectors complete their path half.
     if action.type is Path or action.dest in ("paths", "files", "output"):
         return "file"
     return None
@@ -60,22 +59,19 @@ def _top_opts(parser: argparse.ArgumentParser) -> list[_Opt]:
 def _commands(parser: argparse.ArgumentParser) -> list[_Cmd]:
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
     help_by_name = {ca.dest: (ca.help or "") for ca in sub._choices_actions}
-    # Group by parser identity: argparse stores aliases as extra keys → same parser.
-    grouped: dict[argparse.ArgumentParser, _Cmd] = {}
     # The isinstance narrowing leaves _SubParsersAction unparameterized, so its
     # choices values type as `object`.
     choices = cast(dict[str, argparse.ArgumentParser], sub.choices)
+    cmds = []
     for name, subp in choices.items():
-        if subp not in grouped:
-            cmd = _Cmd(names=[], help=help_by_name.get(name, ""))
-            grouped[subp] = cmd
-            for a in subp._actions:
-                if a.option_strings:
-                    cmd.opts.append(_opt(a))
-                else:
-                    cmd.positional = _value_kind(a)
-        grouped[subp].names.append(name)
-    return list(grouped.values())
+        cmd = _Cmd(name=name, help=help_by_name.get(name, ""))
+        for a in subp._actions:
+            if a.option_strings:
+                cmd.opts.append(_opt(a))
+            else:
+                cmd.positional = _value_kind(a)
+        cmds.append(cmd)
+    return cmds
 
 
 def _first_clause(text: str, width: int) -> str:
@@ -88,7 +84,7 @@ def _first_clause(text: str, width: int) -> str:
 
 def _bash(parser: argparse.ArgumentParser) -> str:
     cmds = _commands(parser)
-    top = [n for c in cmds for n in c.names] + [f for o in _top_opts(parser) for f in o.flags]
+    top = [c.name for c in cmds] + [f for o in _top_opts(parser) for f in o.flags]
     out = [
         # IFS only here: set for all of _mew, it would also split `compgen -W` lists.
         # `-o filenames` (below) quotes spaces and marks directories with `/`.
@@ -113,7 +109,7 @@ def _bash(parser: argparse.ArgumentParser) -> str:
         '    case "$cmd" in',
     ]
     for c in cmds:
-        out.append(f"    {'|'.join(c.names)})")
+        out.append(f"    {c.name})")
         out.append('        case "$prev" in')
         file_flags = [f for o in c.opts if o.value == "file" for f in o.flags]
         if file_flags:
@@ -180,14 +176,14 @@ def _zsh(parser: argparse.ArgumentParser) -> str:
     out.append("    '*:: :->args'")
     out.append("  case $state in")
     out.append("    command)")
-    descr = " ".join(f"'{c.names[0]}:{_zdesc(c.help)}'" for c in cmds)
+    descr = " ".join(f"'{c.name}:{_zdesc(c.help)}'" for c in cmds)
     out.append(f"      local -a cmds=({descr})")
     out.append("      _describe 'mew command' cmds")
     out.append("      ;;")
     out.append("    args)")
     out.append("      case $line[1] in")
     for c in cmds:
-        out.append(f"        {'|'.join(c.names)})")
+        out.append(f"        {c.name})")
         specs = [_zsh_spec(o) for o in c.opts]
         if c.positional == "file":
             specs.append("'*:path:_files'")
@@ -211,13 +207,11 @@ def _fquote(s: str) -> str:
 def _fish(parser: argparse.ArgumentParser) -> str:
     cmds = _commands(parser)
     out = [
-        f"complete -c mew -n __fish_use_subcommand -a {name} -d {_fquote(c.help)}"
-        for c in cmds
-        for name in c.names
+        f"complete -c mew -n __fish_use_subcommand -a {c.name} -d {_fquote(c.help)}" for c in cmds
     ]
     out += [_fish_opt("__fish_use_subcommand", o) for o in _top_opts(parser)]
     for c in cmds:
-        cond = "'__fish_seen_subcommand_from " + " ".join(c.names) + "'"
+        cond = f"'__fish_seen_subcommand_from {c.name}'"
         out += [_fish_opt(cond, o) for o in c.opts]
         if isinstance(c.positional, list):
             out.append(f"complete -c mew -n {cond} -xa {_fquote(' '.join(c.positional))}")
