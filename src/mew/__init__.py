@@ -34,7 +34,7 @@ from mew.reporter import (
 )
 from mew.runner import run
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 # Registrations hold Python callables; release them while the interpreter is alive.
 atexit.register(_clear_registered_benchmarks)

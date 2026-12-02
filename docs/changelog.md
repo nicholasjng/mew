@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org/).
 Until 1.0, minor releases may break the API.
 
-## Unreleased
+## Version 0.5.0 (Dec 2, 2026)
 
 ### Breaking changes
 
