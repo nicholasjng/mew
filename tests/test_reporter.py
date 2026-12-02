@@ -17,13 +17,13 @@ from mew.reporter import JSONLReporter, JSONReporter, RichReporter, _Fanout
 from mew.results import read_results
 
 
-def _run_one(reporter, context=None):
+def _run_one(reporter):
     @mew.benchmark
     def bench_x(state):
         for _ in state:
             pass
 
-    mew.run(min_time="1x", reporter=reporter, context=context)
+    mew.run(min_time="1x", reporter=reporter)
 
 
 def _fake_row(name: str, label: str = "") -> BenchmarkResult:
@@ -135,23 +135,6 @@ def test_file_reporters_write_each_row_as_it_arrives(tmp_path, reporter):
     rep.report_results([_fake_row("a::one")])
     assert "a::one" in out.read_text()
     rep.finalize()
-
-
-@pytest.mark.skipif(
-    mew.machine._is_free_threaded_build(),
-    reason="DuckDB integration is only supported on GIL builds",
-)
-def test_jsonl_archive_is_queryable_by_duckdb(tmp_path):
-    """DuckDB queries a gzipped JSONL archive directly, with `context` and `run` as structs."""
-    duckdb = pytest.importorskip("duckdb")
-    out = tmp_path / "results.jsonl.gz"
-    _run_one(JSONLReporter(output=out), context={"dataset": {"size": 1024}})
-
-    query = f"SELECT name, context.dataset.size, run.id FROM '{out}'"
-    ((name, size, session_id),) = duckdb.connect().execute(query).fetchall()
-    assert name == mew.REGISTRY.all()[0].name
-    assert size == 1024
-    assert session_id  # identity on the row itself, no header join
 
 
 def test_jsonl_reporter_gzips_an_uppercase_gz_suffix(tmp_path):

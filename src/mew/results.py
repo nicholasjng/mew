@@ -1,17 +1,25 @@
-"""Read result files: their rows as stored, and a summary of each run in them."""
+"""Read result files: their rows as stored, a summary of each run in them, and DuckDB macros."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
-from typing import cast
+from typing import Protocol, TypeVar, cast
 
 from mew._paths import parse_where
 from mew._results import _group_by_run, _is_measurement_row, _run_block, read_rows
 from mew._typing import BenchmarkResult
 
-__all__ = ["RunSummary", "read_results", "run_summaries"]
+__all__ = ["RunSummary", "load_macros", "read_results", "run_summaries"]
+
+
+class _Executes(Protocol):
+    def execute(self, query: str, /) -> object: ...
+
+
+_C = TypeVar("_C", bound=_Executes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,3 +126,44 @@ def read_results(
     """
     path = Path(path)
     return cast("list[BenchmarkResult]", read_rows(path, parse_where(where)))
+
+
+def load_macros(con: _C) -> _C:
+    """Define mew's table macros, ``mew_rows`` and ``mew_counters``, on a DuckDB connection.
+
+    DuckDB infers a column's type from the values it reads, so an archive whose
+    counters are all empty reads them as untyped JSON. The macros read result
+    files with ``read_json(..., union_by_name := true)`` and cast ``counters``
+    and ``memory`` to their full types, so a query works on every archive.
+
+    - ``mew_rows(src)`` returns one row per stored row. A field a file never
+      wrote, such as ``memory.total_bytes``, is ``NULL``.
+    - ``mew_counters(src)`` returns one row per counter, with every other
+      column of its row, and the counter's ``counter``, ``value`` and
+      ``format``.
+
+    ``src`` is anything ``read_json`` takes: a path, a glob, or a list of
+    paths. A row of a result schema other than ``v1`` fails the query.
+
+    mew doesn't depend on DuckDB: this only runs SQL on a connection you
+    made. Loading twice is harmless.
+
+    Parameters
+    ----------
+    con : duckdb.DuckDBPyConnection
+        The connection to define the macros on, or anything with an
+        ``execute(str)`` method that runs DuckDB SQL.
+
+    Returns
+    -------
+    duckdb.DuckDBPyConnection
+        ``con``, so connecting and loading is one line.
+
+    Examples
+    --------
+    >>> import duckdb
+    >>> con = load_macros(duckdb.connect())
+    >>> con.sql("SELECT name, memory.peak_bytes FROM mew_rows('history.jsonl.gz')")
+    """
+    con.execute(files("mew").joinpath("results.sql").read_text(encoding="utf-8"))
+    return con
