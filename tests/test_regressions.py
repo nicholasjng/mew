@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from _helpers import Console, row as _row, write_pair as _write_pair
 
-from mew.compare import compare
+from mew.compare import _regression_panel, compare
 from mew.config import load
 from mew.regressions import (
     AllowRule,
@@ -18,7 +18,6 @@ from mew.regressions import (
     CounterRule,
     RegressionConfig,
     Verdict,
-    render_panel,
 )
 
 _NOISY = AllowRule(pattern="b*", reason="noisy", threshold=20.0)
@@ -147,25 +146,27 @@ def test_regression_config_rejects_invalid_default_threshold(threshold) -> None:
         RegressionConfig(default_threshold=threshold)
 
 
-def test_render_panel_exit_codes() -> None:
-    """`render_panel` is empty when all pass, exits 3 on a regression, and lists allowed rows."""
+def test_regression_panel_exit_codes() -> None:
+    """The regression panel is empty when all pass, exits 3 on a regression, lists allowed rows."""
     rule = AllowRule(pattern="x", reason="r", threshold=99.0)
-    text, code = render_panel([BenchmarkVerdict("x", 1.0, Verdict.OK, None)], default_threshold=5.0)
+    text, code = _regression_panel(
+        [BenchmarkVerdict("x", 1.0, Verdict.OK, None)], default_threshold=5.0
+    )
     assert text == ""
     assert code == 0
-    text, code = render_panel(
+    text, code = _regression_panel(
         [BenchmarkVerdict("x", 10.0, Verdict.REGRESSED, None)], default_threshold=5.0
     )
     assert "❌" in text
     assert code == 3
-    text, code = render_panel(
+    text, code = _regression_panel(
         [BenchmarkVerdict("x", 30.0, Verdict.ALLOWED_OVER, rule)], default_threshold=5.0
     )
     assert "⚠️" in text
     assert code == 0
     assert "(allowlisted: 99.0% threshold, r)" in text
     # An exempt benchmark still shows, so the allowlist stays visible.
-    text, code = render_panel(
+    text, code = _regression_panel(
         [BenchmarkVerdict("x", 50.0, Verdict.ALLOWED_OVER, _EXEMPT)], default_threshold=5.0
     )
     assert "(allowlisted: no threshold, flaky)" in text
@@ -208,10 +209,10 @@ def test_counter_rules_apply_in_order(name: str, expected: bool | None) -> None:
     assert _COUNTER_RULES.direction(name) is expected
 
 
-def test_render_panel_names_the_stricter_rule_a_regression_failed() -> None:
+def test_regression_panel_names_the_stricter_rule_a_regression_failed() -> None:
     """A row over a stricter rule's threshold, though under the heading's, shows that rule."""
     verdict = RegressionConfig(rules=(_TIGHT,)).evaluate("bench", 3.0)
     assert verdict.verdict is Verdict.REGRESSED
-    text, code = render_panel([verdict], default_threshold=5.0)
+    text, code = _regression_panel([verdict], default_threshold=5.0)
     assert "❌ bench   +3.00%   (rule: 2.0% threshold, hot path)" in text
     assert code == 3
