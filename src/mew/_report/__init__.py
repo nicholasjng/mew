@@ -58,10 +58,6 @@ MEMORY_FIELDS = sorted(m.partition(".")[2] for m in MEMORY_METRICS)
 WINDOW, ALPHA, NOISE_K = 5, 0.01, 2
 
 
-def _finite(x: object) -> bool:
-    return isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def _values(row: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
     """A row's metrics as ``(key, value)``, only those it has: faster than a lookup per metric."""
     yield "real_time", row.get("real_time")
@@ -546,7 +542,7 @@ def _read(path: Path, where: Where) -> tuple[list[_RunData], dict[str, Any], set
             memory |= {f for f in MEMORY_FIELDS if isinstance(mem.get(f), int | float)}
         by_metric = run.values.setdefault(name, {})
         for metric, x in _values(r):
-            if _finite(x):
+            if isinstance(x, int | float) and math.isfinite(x):
                 by_metric.setdefault(metric, []).append(float(x))
     if not runs:  # a file with rows that `where` all misses raised already
         raise ValueError(f"{path}: no measurements in file")
