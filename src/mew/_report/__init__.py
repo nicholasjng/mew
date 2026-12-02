@@ -23,7 +23,6 @@ import math
 import re
 import shutil
 import statistics
-import subprocess
 import time
 import tomllib
 from collections.abc import Iterator, Mapping
@@ -42,6 +41,7 @@ from mew._results import (
     run_key,
 )
 from mew.config import Config
+from mew.machine import command_output
 from mew.regressions import CounterConfig, RegressionConfig, Verdict
 
 MEMORY_LABELS = {
@@ -144,13 +144,7 @@ class Repo:
         return repo if repo._run("git", "rev-parse", "--git-dir") is not None else None
 
     def _run(self, *args: str, stdin: str | None = None) -> str | None:
-        try:
-            proc = subprocess.run(
-                args, cwd=self.path, input=stdin, capture_output=True, text=True, timeout=60
-            )
-        except (OSError, subprocess.SubprocessError):
-            return None
-        return proc.stdout if proc.returncode == 0 else None
+        return command_output(self.path, *args, stdin=stdin, timeout=60)
 
     def has_revision(self, rev: str) -> bool:
         return self.resolve(rev) is not None
@@ -158,10 +152,10 @@ class Repo:
     def resolve(self, rev: str) -> str | None:
         """The full hash of the commit ``rev`` names, or ``None``."""
         out = self._run("git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
-        return out.strip() if out else None
+        return out or None
 
     def remote_url(self) -> str | None:
-        return (self._run("git", "remote", "get-url", "origin") or "").strip() or None
+        return self._run("git", "remote", "get-url", "origin") or None
 
     def existing(self, commits: set[str]) -> set[str]:
         """The commits the repository has: a shallow clone or a rebase loses some."""
