@@ -39,8 +39,6 @@ jobs:
   test:
     name: ${{ matrix.os }} · py${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
-    # A threading regression hangs rather than fails; jobs take about 2 minutes.
-    timeout-minutes: 15
     strategy:
       fail-fast: false
       # Every version on Linux; macOS and Windows test the oldest and the newest,
@@ -67,13 +65,17 @@ jobs:
       - name: Install project and its dependencies
         run: uv sync --all-extras --group test --group duckdb
 
+      # A threading regression hangs rather than fails. The limit is on the step,
+      # not the job, whose limit counts the wait for a runner.
       - name: Run tests
+        timeout-minutes: 10
         run: uv run --no-sync pytest
 
       # The flame graphs hand memray's reporter stand-in records, an internal API
       # that a memray release could change, and the lock file holds memray back.
       - name: Run the memory profiler's tests against the newest memray
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        timeout-minutes: 10
         run: |
           uv pip install --upgrade memray
           uv run --no-sync pytest -k "memray or memory" tests/test_profile.py tests/test_cli.py
@@ -81,7 +83,6 @@ jobs:
   free-threaded:
     name: free-threaded · py${{ matrix.python-version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +102,7 @@ jobs:
         run: uv sync --all-extras --group test
 
       - name: Run tests
+        timeout-minutes: 10
         run: uv run --no-sync pytest
 
   docs:
