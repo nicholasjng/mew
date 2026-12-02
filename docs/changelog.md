@@ -10,6 +10,11 @@ Until 1.0, minor releases may break the API.
 - `mew.regressions.render_panel()` is gone. It formatted `mew compare`'s regression panel, which `compare()` prints; `RegressionConfig.evaluate()` still classifies a delta.
 - `compare(console=)` is `compare(terminal=)`, as `RichReporter(terminal=)` names the same `mew.Terminal`.
 
+### Added
+
+- `mew.results.load_macros(con)` defines DuckDB table macros on a connection: `mew_rows(src)` reads result files with `counters` and `memory` typed, even in an archive that never recorded them, and `mew_counters(src)` has a row per counter.
+  The SQL ships as `mew/results.sql`, which the DuckDB CLI can `.read`. mew doesn't depend on DuckDB.
+
 ## Version 0.5.0 (Dec 2, 2026)
 
 ### Breaking changes
