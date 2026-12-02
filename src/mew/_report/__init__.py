@@ -146,9 +146,6 @@ class Repo:
     def _run(self, *args: str, stdin: str | None = None) -> str | None:
         return command_output(self.path, *args, stdin=stdin, timeout=60)
 
-    def has_revision(self, rev: str) -> bool:
-        return self.resolve(rev) is not None
-
     def resolve(self, rev: str) -> str | None:
         """The full hash of the commit ``rev`` names, or ``None``."""
         out = self._run("git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
@@ -178,15 +175,8 @@ class Repo:
         """Commit time and subject of each commit, in one process. Each must exist."""
         if not commits:
             return {}
-        fmt = "--format=%H%x00%ct%x00%s"
-        out = self._run(
-            "git", "log", "--no-walk=unsorted", "--stdin", fmt, stdin="\n".join(commits) + "\n"
-        )
-        info = {}
-        for line in (out or "").splitlines():
-            h, t, s = line.split("\0", 2)
-            info[h] = (int(t), s)
-        return info
+        log = self._log("--no-walk=unsorted", "--stdin", stdin="\n".join(commits) + "\n")
+        return {h: (t, s) for h, t, s in log}
 
     def history(self, rev: str, since: int) -> list[tuple[str, int, str]]:
         """The first-parent chain from ``rev``, oldest first, back to a day before ``since``.
@@ -194,13 +184,13 @@ class Repo:
         First-parent keeps a merged branch as one commit, the merge, which is how a
         main branch reads; a run on the branch itself is off this history.
         """
-        fmt = "--format=%H%x00%ct%x00%s"
-        out = self._run("git", "log", "--first-parent", f"--since={since - 86400}", fmt, rev)
-        chain = []
-        for line in (out or "").splitlines():
-            h, t, s = line.split("\0", 2)
-            chain.append((h, int(t), s))
-        return chain[::-1]
+        return self._log("--first-parent", f"--since={since - 86400}", rev)[::-1]
+
+    def _log(self, *args: str, stdin: str | None = None) -> list[tuple[str, int, str]]:
+        """Hash, commit time and subject of each commit ``git log args`` lists."""
+        out = self._run("git", "log", "--format=%H%x00%ct%x00%s", *args, stdin=stdin)
+        lines = (line.split("\0", 2) for line in (out or "").splitlines())
+        return [(h, int(t), s) for h, t, s in lines]
 
 
 # The forges whose commit and compare URLs mew knows, by host.
@@ -743,7 +733,7 @@ def write(
     if revision is not None and repo is None:
         raise ValueError("--revision: not in a git repository")
     rev = revision or "HEAD"
-    if repo is not None and not repo.has_revision(rev):
+    if repo is not None and repo.resolve(rev) is None:
         if revision is not None:
             raise ValueError(f"--revision: no commit {revision!r} in {repo.path}")
         repo = None  # a repository without commits yet
