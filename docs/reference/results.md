@@ -9,7 +9,7 @@ Gzipped archives grow by one gzip member per `--append`.
   "schema": "v1",
   "run": {"id": "01975f2e-9c40-7b31-a1d4-8f0e2c5b7a90", "date": "2026-05-19T10:00:00.000Z", "name": "before"},
   "context": {
-    "mew": "0.4.0",
+    "mew": "0.5.0",
     "os": "darwin",
     "arch": "arm64",
     "cpu_model": "Apple M1 Pro",
