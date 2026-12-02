@@ -488,7 +488,7 @@ def _render(
     metric: str,
     pattern: re.Pattern[str] | None,
     regressions: RegressionConfig | None,
-    console: Terminal | None,
+    terminal: Terminal | None,
     higher_is_better: bool | None,
     layout: str = "auto",
     show_context: Sequence[str] = (),
@@ -534,7 +534,7 @@ def _render(
 
     _warn_context_skew(columns)
     shown = _shown_context(columns, show_context)
-    term = console or Terminal()
+    term = terminal or Terminal()
     if any(c.context for c in columns):
         _context_lines(columns, shown, term)
         term.print("")
@@ -629,7 +629,7 @@ def compare(
     layout: str = "auto",
     show_context: Sequence[str] = (),
     where: Mapping[str, str] | None = None,
-    console: Terminal | None = None,
+    terminal: Terminal | None = None,
 ) -> int:
     """Print a table comparing result files against the first one, the baseline.
 
@@ -679,7 +679,7 @@ def compare(
     where : Mapping[str, str], optional
         Compare only the rows these conditions match in every file, as
         :func:`mew.results.read_results` takes them.
-    console : mew.Terminal, optional
+    terminal : mew.Terminal, optional
         Where to print, stdout by default.
 
     Returns
@@ -750,7 +750,7 @@ def compare(
         metric=metric,
         pattern=name_filter,
         regressions=regressions,
-        console=console,
+        terminal=terminal,
         higher_is_better=higher_is_better,
         layout=layout,
         show_context=show_context,
