@@ -17,10 +17,7 @@ $ uv sync --all-groups --all-extras
 $ uvx prek install
 ```
 
-`uv sync` builds the C++ extension into the project's `.venv` via scikit-build-core.
-Package builds use standard build isolation.
-
-Configure the stable developer tree for C++ language servers:
+Configure the stable developer tree for C++ language servers via script:
 
 ```console
 $ uv run --no-sync python scripts/configure-clangd.py
@@ -48,20 +45,11 @@ After changing the native API, refresh that copy explicitly:
 $ cmake --build build/clangd --target update_mew_core_stub
 ```
 
-CI verifies that the generated and checked-in files match.
+GitHub CI verifies that the generated and checked-in files match.
 Run the same check locally with:
 
 ```console
 $ cmake --build build/clangd --target check_mew_core_stub
-```
-
-## Rebuilding after a dependency bump
-
-After bumping a native dependency (for example, nanobind), clean `build/`: Ninja can retain objects compiled against older headers.
-
-```console
-$ rm -rf build/
-$ uv sync --reinstall-package=nanobind --reinstall-package=mew-bench
 ```
 
 ## Building without network access
