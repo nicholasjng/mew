@@ -156,14 +156,16 @@ def machine_context() -> dict[str, Any]:
     }
 
 
-def _run(cwd: Path | None, program: str, *args: str) -> str | None:
-    """Stripped stdout of ``program args``, ``""`` when it prints nothing, or None on failure."""
+def command_output(
+    cwd: Path | None, *args: str, stdin: str | None = None, timeout: float = 5
+) -> str | None:
+    """Stripped stdout of the command ``args``, ``""`` if it prints nothing, None on failure."""
     import subprocess
 
     # A missing program raises FileNotFoundError, an OSError.
     try:
         proc = subprocess.run(
-            [program, *args], capture_output=True, text=True, timeout=5, cwd=cwd, check=False
+            args, cwd=cwd, input=stdin, capture_output=True, text=True, timeout=timeout, check=False
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -178,7 +180,7 @@ _JJ_DATE = f'timestamp().utc().format("{_DATE_FORMAT}")'
 def _jj(cwd: Path | None) -> dict[str, Any] | None:
     # One process for all fields. jj snapshots the working copy first,
     # so uncommitted edits show up as dirty.
-    out = _run(
+    out = command_output(
         cwd,
         "jj",
         "log",
@@ -217,18 +219,18 @@ def _jj(cwd: Path | None) -> dict[str, Any] | None:
 
 
 def _git(cwd: Path | None) -> dict[str, Any] | None:
-    out = _run(cwd, "git", "rev-parse", "HEAD", "--abbrev-ref", "HEAD")
+    out = command_output(cwd, "git", "rev-parse", "HEAD", "--abbrev-ref", "HEAD")
     if not out:
         return None
     commit, _, branch = out.partition("\n")
     info: dict[str, Any] = {"backend": "git", "commit": commit}
-    date = _run(cwd, "git", "log", "-1", "--format=%ct", commit)
+    date = command_output(cwd, "git", "log", "-1", "--format=%ct", commit)
     if date and date.isdigit():
         info["commit_date"] = time.strftime(_DATE_FORMAT, time.gmtime(int(date)))
     # Tracked changes only: untracked results or build artifacts don't change what
     # was benchmarked. A failed status, e.g. a timeout, leaves the state unknown
     # rather than clean.
-    status = _run(cwd, "git", "status", "--porcelain", "--untracked-files=no")
+    status = command_output(cwd, "git", "status", "--porcelain", "--untracked-files=no")
     if status is not None:
         info["dirty"] = bool(status)
     # Detached HEAD reports the literal "HEAD", which names nothing.
