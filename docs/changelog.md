@@ -17,7 +17,7 @@ Until 1.0, minor releases may break the API.
 
 ### Changed
 
-- Google Benchmark is pinned to revision `7440d55` (v1.10.0-55).
+- Google Benchmark is pinned to revision `7a233d1` (v1.10.0-56).
 
 ## Version 0.5.0 (Dec 2, 2026)
 

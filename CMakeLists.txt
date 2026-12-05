@@ -87,7 +87,7 @@ if(NOT Git_FOUND)
     message(FATAL_ERROR "git is required to apply mew's Google Benchmark patches")
 endif()
 
-set(_mew_benchmark_default_commit "7440d55e581abea0a69bc29967df8b0dd9a66b97")
+set(_mew_benchmark_default_commit "7a233d1c4d1525c91e81ec05b0928694b146585a")
 
 # A plain cache default would keep an existing build tree on the old pin after a
 # bump. Follow the default unless the cached value was overridden, i.e. differs
