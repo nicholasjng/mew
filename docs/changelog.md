@@ -21,6 +21,12 @@ Until 1.0, minor releases may break the API.
 
 - Google Benchmark is pinned to revision `7a233d1` (v1.10.0-56).
 - `mew compare` shortens a long file path in its title to fit the terminal, from the left; the metric and baseline always show.
+- A memory manager's `stop()` may return floats, which are rounded up to integers.
+- A benchmark that raised leads its skip message with the last line in its file that the traceback passed through, as `line 12: ValueError: boom`.
+- A malformed memory or profiler manager result names what is wrong with it, such as a missing key.
+  A profiler result that `json` can't serialize keeps `json`'s error as its cause.
+- A benchmark that leaves its loop early skips with `benchmark loop not completed`, and `state.pause()` errors are shorter, such as `state.pause(): outside the benchmark loop`.
+- mew's bindings register their types in their own nanobind domain, apart from other nanobind extensions that bind Google Benchmark, such as `google_benchmark`.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

@@ -216,7 +216,7 @@ string(APPEND MEW_BENCHMARK_VERSION "+mew")
 # --- _core extension ----------------------------------------------------------
 # nanobind keeps whichever of STABLE_ABI and FREE_THREADED fits the interpreter;
 # the limited API has no free-threaded variant.
-nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC
+nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC NB_DOMAIN mew
     src/_mew/abort.cpp
     src/_mew/managers.cpp
     src/_mew/module.cpp

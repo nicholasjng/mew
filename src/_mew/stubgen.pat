@@ -31,3 +31,34 @@ PauseScope\.__enter__:
 PauseScope\.__exit__:
     \import types
     def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: types.TracebackType | None) -> None: ...
+
+# Signatures more precise than the bound C++ types. Written here rather than with
+# nb::typed or nb::sig, which are verbose, and the latter has stubgen import mew,
+# and with it a second _core, to name mew's Python classes.
+\bcpu_info$:
+    def cpu_info() -> dict[str, int | bool]:
+        \doc
+
+\bregister_benchmark$:
+    \from collections.abc import Callable
+    \from typing import Any
+    def register_benchmark(name: str, fn: Callable[[State], None], options: dict[str, Any] = {}, file: str | None = None) -> None:
+        \doc
+
+\brun_benchmarks$:
+    \from collections.abc import Sequence
+    \from typing import Any
+    \import mew.reporter
+    \import mew.runner
+    def run_benchmarks(argv: Sequence[str], reporter: mew.reporter.Reporter, run_context: dict[str, Any] = {}, params: dict[str, dict[str, Any]] = {}, versions: dict[str, str | None] = {}, capture: mew.runner.OutputCapture | None = None) -> int:
+        \doc
+
+\bregister_memory_manager$:
+    \import mew._typing
+    def register_memory_manager(manager: mew._typing.MemoryManager) -> None:
+        \doc
+
+\bregister_profiler_manager$:
+    \import mew._typing
+    def register_profiler_manager(manager: mew._typing.ProfilerManager) -> None:
+        \doc
