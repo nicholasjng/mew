@@ -1,7 +1,6 @@
 CompileFlags:
   CompilationDatabase: .
   Add:
-    - -std=c++17
     - -Wno-unknown-warning-option
 
 Diagnostics:
