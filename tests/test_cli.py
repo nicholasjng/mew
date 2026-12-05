@@ -716,25 +716,25 @@ def test_compare_gates_on_a_counter_in_its_configured_direction(
 
 
 @pytest.mark.parametrize(
-    ("pyproject", "args", "shown", "hidden"),
+    ("args", "shown", "hidden"),
     [
-        ("", (), "+0.00%", "+900.00%"),  # the median of 1, 1, 10 is 1
-        ("", ("-k", "bench_a"), "bench_a", "bench_b"),
+        ((), "+0.00%", "+900.00%"),  # the median of 1, 1, 10 is 1
+        (("-k", "bench_a"), "bench_a", "bench_b"),
     ],
 )  # fmt: skip
-def test_compare_options_reach_the_comparison(mew_cli, tmp_path, pyproject, args, shown, hidden):
-    """`-k` changes what `mew compare` prints, not only what it accepts."""
+def test_compare_options_reach_the_comparison(mew_cli, tmp_path, args, shown, hidden):
+    """`mew compare` compares medians, and `-k` changes what it prints, not only what it
+    accepts."""
     other, base = _write_pair(
         tmp_path,
         # bench_b moves +20%, so +0.00% can only be bench_a's median.
         other=[*(_row("x.py::bench_a", t) for t in (1.0, 1.0, 10.0)), _row("x.py::bench_b", 6.0)],
         base=[*(_row("x.py::bench_a", 1.0) for _ in range(3)), _row("x.py::bench_b", 5.0)],
     )
-    (tmp_path / "pyproject.toml").write_text(pyproject)
     res = mew_cli("compare", str(base), str(other), *args, cwd=tmp_path)
     output = res.stdout + res.stderr
     assert shown in output
-    assert hidden is None or hidden not in output
+    assert hidden not in output
 
 
 def test_log_lists_runs_newest_first(mew_cli, tmp_path):
@@ -1174,7 +1174,8 @@ def test_e2e_run_stops_quietly_when_stdout_closes(tmp_path, fmt):
     assert proc.stdout.readline()
     proc.stdout.close()
     assert proc.wait(timeout=60) == 141
-    assert proc.stderr.read() == ""
+    with proc.stderr:
+        assert proc.stderr.read() == ""
     rows = json.loads((tmp_path / "r.json").read_text())["benchmarks"]
     with gzip.open(tmp_path / "r.jsonl.gz", "rt") as fh:
         assert [json.loads(line)["name"] for line in fh] == [r["name"] for r in rows]

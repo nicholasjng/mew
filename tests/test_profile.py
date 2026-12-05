@@ -251,6 +251,22 @@ def test_nested_pauses_toggle_the_profiler_only_at_the_outer_scope(reuse_scope):
     assert mgr.calls == [*timed, "start", *profiled, "stop"]
 
 
+def test_a_pause_held_over_the_loop_end_is_resumed_before_the_profiler_stops():
+    """mew resumes a pause an `ExitStack` holds open past the loop's end before the
+    profiler's teardown hook, so `pause()` and `resume()` still come in pairs."""
+    mgr = FakeProfilerManager()
+
+    @mew.benchmark(iterations=2)
+    def bench_held(state):
+        with contextlib.ExitStack() as stack:
+            for _ in state:
+                stack.enter_context(state.pause())
+
+    mew.run(reporter=Capture(), profiler_manager=mgr)
+    # The second scope is nested in the first, so only one pause reaches the manager.
+    assert mgr.calls == ["start", "pause", "resume", "stop"]
+
+
 def test_managers_do_not_leak_into_a_later_run():
     """Memory and profiler managers given to one `mew.run()` are not used by the next."""
     _register_noop(iterations=1)
@@ -376,6 +392,27 @@ def test_interrupted_pass_still_stops_the_manager(kind):
     with pytest.raises(KeyboardInterrupt):
         mew.run(reporter=Capture(), **kwargs)
     assert manager.calls == ["start", "stop"]
+
+
+@pytest.mark.parametrize("loop", ["state", "batches"])
+def test_a_second_loop_ends_at_once_and_stops_the_managers_once(loop):
+    """Iterating `state` after its loop has finished yields nothing, and stops neither the
+    timer nor the memory and profiler managers again."""
+    second: list[object] = []
+
+    @mew.benchmark(iterations=4)
+    def bench_twice(state):
+        for _ in state:
+            pass
+        second.extend(state if loop == "state" else state.batches(2))
+
+    mem, prof = FakeMemoryManager(), FakeProfilerManager()
+    rep = Capture()
+    mew.run(reporter=rep, memory_manager=mem, profiler_manager=prof)
+    assert second == []
+    (row,) = rep.runs
+    assert (row["skip"], row["iterations"]) == (None, 4)
+    assert mem.calls == prof.calls == ["start", "stop"]
 
 
 def test_failed_timed_runs_skip_the_manager_passes():

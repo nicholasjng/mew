@@ -60,7 +60,7 @@ docs = [
     "sphinx-autodoc-typehints>=2.4",
 ]
 duckdb = ["duckdb>=1.5"]
-test = ["pytest>=8", "coverage>=7.10"]
+test = ["pytest>=9", "coverage>=7.10"]
 
 [tool.uv]
 default-groups = ["build"]
@@ -118,6 +118,14 @@ test-command = [
     "python {project}/tests/smoke_wheel.py",
     "mew --version",
 ]
+
+[tool.pytest]
+testpaths = ["tests"]
+strict = true
+filterwarnings = ["error"]
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true
+addopts = ["-ra"]
 
 [tool.coverage.run]
 # The directory, not the package: mew imports benchmark files as `mew._bench_*` modules.
