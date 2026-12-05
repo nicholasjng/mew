@@ -564,9 +564,9 @@ def test_run_profile_dir_needs_a_profiler(mew_cli, benchdir, tmp_path):
 
 
 _USER_MEMORY_MANAGER = """
-import mew
+from mew.typing import MemoryManager
 
-class Fixed(mew.MemoryManager):
+class Fixed(MemoryManager):
     def __init__(self, peak, *, tag):
         self.peak, self.tag, self.passes = peak, tag, 0
 

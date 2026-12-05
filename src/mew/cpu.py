@@ -5,7 +5,7 @@ pass per repetition with the sampler active from the first ``for _ in state``
 to loop exit. :func:`manager` picks the
 sampler: Tachyon (:mod:`profiling.sampling`) on Python 3.15+, pyinstrument
 before. Its ``get_result()`` summary reaches reporters as the ``cpu_profile``
-block of a :class:`mew.BenchmarkResult`, a :class:`CpuProfile` with the
+block of a :class:`mew.typing.BenchmarkResult`, a :class:`CpuProfile` with the
 same keys and types whichever sampler and interpreter wrote it.
 """
 
@@ -26,8 +26,8 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from mew._console import warn
 from mew._options import is_number
-from mew._typing import ProfilerManager
 from mew.machine import _gil_enabled
+from mew.typing import ProfilerManager
 
 if TYPE_CHECKING:
     from pyinstrument import Profiler

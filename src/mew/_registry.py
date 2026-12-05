@@ -24,7 +24,7 @@ from types import ModuleType
 from typing import Any
 
 from mew._options import thread_counts
-from mew._typing import BenchmarkFn, BenchmarkOptions
+from mew.typing import BenchmarkFn, BenchmarkOptions
 
 
 def compile_name_filter(pattern: str, *, literal: bool = False) -> re.Pattern[str]:

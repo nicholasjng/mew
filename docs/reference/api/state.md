@@ -16,8 +16,6 @@ See [writing benchmarks](../../basics/writing.md) for the timed loop and pauses,
 .. autoclass:: State
    :members:
 
-.. autoclass:: BenchmarkFn
-
 .. autoclass:: CounterFlags
    :members:
    :undoc-members:

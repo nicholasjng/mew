@@ -25,7 +25,7 @@ from mew._console import (
     truncate_left,
 )
 from mew._results import ROW_STAMP_FIELDS, SCHEMA, open_text
-from mew._typing import BenchmarkResult
+from mew.typing import BenchmarkResult
 
 
 @runtime_checkable
@@ -46,7 +46,7 @@ class Reporter(Protocol):
         Parameters
         ----------
         context : dict[str, Any]
-            The run's ``run`` block, a :class:`mew.RunInfo`, and its
+            The run's ``run`` block, a :class:`mew.typing.RunInfo`, and its
             ``context`` block.
         """
         ...

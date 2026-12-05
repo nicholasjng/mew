@@ -14,7 +14,4 @@ Options are checked at registration, where a wrong type raises `TypeError` and a
 
 ## Options
 
-```{eval-rst}
-.. autoclass:: mew.api.BenchmarkOptions
-   :members:
-```
+The keyword arguments of `benchmark` and `parametrize` are the keys of {class}`mew.typing.BenchmarkOptions`.

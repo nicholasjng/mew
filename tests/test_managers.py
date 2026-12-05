@@ -13,9 +13,9 @@ from mew import _managers
 from mew._managers import Preset
 
 _MANAGERS = '''
-import mew
+from mew.typing import MemoryManager
 
-class Mem(mew.MemoryManager):
+class Mem(MemoryManager):
     """A context manager, so mew enters it for the run."""
 
     def __init__(self, peak=1):
@@ -46,14 +46,14 @@ class Half:
 
 class Nothing: ...
 
-class Needs(mew.MemoryManager):
+class Needs(MemoryManager):
     def __init__(self, peak):
         self.peak = peak
 
     def start(self): ...
     def stop(self): ...
 
-class Bare(mew.MemoryManager):
+class Bare(MemoryManager):
     """No __init__: the Protocol's stands in, with a (*args, **kwargs) signature."""
 
     def start(self): ...
