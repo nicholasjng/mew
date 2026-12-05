@@ -299,6 +299,11 @@ def test_memory_manager_stop_exception_propagates_out_of_run():
         ("memory", {"peak_bytes": 1024}, "memory manager stop(): missing total_allocations"),
         (
             "memory",
+            {**_REQUIRED_MEMORY, "peak_bytes": None},
+            "memory manager stop(): missing peak_bytes",
+        ),
+        (
+            "memory",
             {**_REQUIRED_MEMORY, "peak_bytes": math.nan},
             "memory manager stop(): peak_bytes: out of range: nan",
         ),
@@ -352,6 +357,17 @@ def test_memory_manager_floats_round_up_and_ints_stay_exact():
         "total_bytes": 4096,
         "net_heap_growth": -1,
     }
+
+
+def test_memory_manager_optional_figure_set_to_none_is_omitted():
+    """None stands for a figure the manager didn't measure, as leaving it out does."""
+    _register_noop(iterations=1)
+    rep = Capture()
+    result = {**_REQUIRED_MEMORY, "total_bytes": None, "net_heap_growth": 512}
+    mew.run(reporter=rep, memory_manager=FakeMemoryManager(result))
+    memory = rep.runs[0]["memory"]
+    assert "total_bytes" not in memory
+    assert memory["net_heap_growth"] == 512
 
 
 def test_unserializable_profiler_result_chains_the_json_error():

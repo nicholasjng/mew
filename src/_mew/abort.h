@@ -4,10 +4,15 @@
 
 #include <exception>
 
-// First one wins. Thread-safe: trampolines run on GB worker threads.
-void mew_set_pending_abort(std::exception_ptr p);
+namespace mew {
 
-bool mew_abort_pending();
+// Keeps the first.
+// Thread-safe, as benchmarks run on GB worker threads.
+void set_pending_abort(std::exception_ptr e);
 
-// Return and clear (nullptr if none).
-std::exception_ptr mew_take_pending_abort();
+bool abort_pending();
+
+// Returns and clears it, or nullptr if none is pending.
+std::exception_ptr take_pending_abort();
+
+}  // namespace mew

@@ -12,7 +12,7 @@ Custom managers implement the {class}`mew.MemoryManager` or {class}`mew.Profiler
 Only starting and stopping are required.
 A subclass of a protocol inherits the other hooks, which do nothing.
 
-- A memory manager's `stop()` returns {class}`mew.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`. A float, such as a sampler's estimate, is rounded up to an integer.
+- A memory manager's `stop()` returns {class}`mew.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`. A float, such as a sampler's estimate, is rounded up to an integer, and an optional figure set to `None` counts as omitted.
   `None` means it measured nothing, and the row gets no `memory` block.
   A missing required key or a value that isn't an int fails the run with `TypeError`.
   Other keys are ignored.

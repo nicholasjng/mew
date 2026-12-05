@@ -11,18 +11,20 @@
 #include <vector>
 
 #include "abort.h"
+#include "bindings.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
+
+namespace mew {
+namespace {
 
 using benchmark::BenchmarkReporter;
 using Run = BenchmarkReporter::Run;
 using Context = BenchmarkReporter::Context;
 
-namespace {
-
-// Per-iteration time in nanoseconds, from GB's accumulated seconds: rows hold
-// one unit, whatever unit GB would have reported in.
+// Per-iteration time in nanoseconds from GB's accumulated seconds.
+// Rows use this one unit, whatever GB's time unit.
 double per_iteration_ns(double accumulated_seconds, benchmark::IterationCount iterations) {
     double ns = accumulated_seconds * 1e9;
     return iterations != 0 ? ns / static_cast<double>(iterations) : ns;
@@ -35,7 +37,8 @@ nb::dict memory_block(const Run& r) {
     d["total_allocations"] = mem.num_allocs;
     d["iterations"] = mem.memory_iterations;
     d["allocations_per_iteration"] = r.allocs_per_iter;
-    // Tombstone = not reported; omit rather than serialize INT64_MAX, as GB does.
+    // The tombstone means not measured.
+    // Omitted, where GB would write INT64_MAX.
     if (mem.total_allocated_bytes != benchmark::MemoryManager::TombstoneValue)
         d["total_bytes"] = mem.total_allocated_bytes;
     if (mem.net_heap_growth != benchmark::MemoryManager::TombstoneValue)
@@ -43,23 +46,22 @@ nb::dict memory_block(const Run& r) {
     return d;
 }
 
-// The registered name (`name[label]` for a family case) plus `/threads:N`,
-// without the case index argument.
+// The registered name (`name[label]` for a family case) plus `/threads:N`, without the suffixes GB
+// adds for options, such as `/min_time:0.5`.
 std::string addressable_name(const Run& r) {
     std::string name = r.run_name.function_name;
     if (!r.run_name.threads.empty()) name += "/" + r.run_name.threads;
     return name;
 }
 
-// `params` maps a registered name (`name[label]` for a family case) to its
-// case's parameters, already encoded for JSON by the runner, and `versions` to
-// its version string or None.
+// `params` maps a registered name (`name[label]` for a family case) to its case's parameters,
+// already encoded for JSON by the runner, and `versions` to its version string or None.
 nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versions) {
     nb::dict d;
     d["name"] = addressable_name(r);
     nb::str registered(r.run_name.function_name.c_str());
     d["version"] = versions.get(registered, nb::none());
-    // A copy per row: a reporter that edits one row's params must not edit the next.
+    // Copied per row, so a reporter editing one row's params can't change another's.
     nb::object case_params = params.get(registered, nb::none());
     d["params"] = case_params.is_none() ? nb::dict() : case_params.attr("copy")();
     d["repetition"] = r.repetition_index;
@@ -77,8 +79,8 @@ nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versi
         skip["message"] = r.skip_message;
         d["skip"] = skip;
     }
-    // A list of records, not a name -> value map: readers like DuckDB infer one
-    // type for it whichever counters a file contains.
+    // A list of records rather than a name-to-value map, so readers like DuckDB infer one type
+    // whichever counters a file has.
     nb::list counters;
     for (const auto& [name, c] : r.counters) {
         nb::dict counter;
@@ -96,10 +98,10 @@ nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versi
         counters.append(counter);
     }
     d["counters"] = counters;
-    // GB stamps the memory result on the Run, mew's patch the profiler one.
+    // GB stamps the memory result on the Run, and mew's patch the profiler one.
     // A memory manager that measured nothing leaves its tombstone in num_allocs.
-    // Both blocks are always present, null without a measurement as `skip` is,
-    // so readers like DuckDB find the column in a file no profiler wrote to.
+    // Both blocks are always present and null without a measurement, like `skip`, so readers like
+    // DuckDB find the column even where no profiler ran.
     bool measured = r.memory_result.memory_iterations > 0 &&
                     r.memory_result.num_allocs != benchmark::MemoryManager::TombstoneValue;
     d["memory"] = measured ? nb::object(memory_block(r)) : nb::none();
@@ -111,54 +113,33 @@ nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versi
 
 class PyReporter : public BenchmarkReporter {
    public:
-    nb::object py;
-    // mew's run and provenance block, reported instead of GB's Context.
-    nb::dict run_context;
-    // Registered name -> the case's parameters, and -> its version; see run_to_dict.
-    nb::dict params;
-    nb::dict versions;
-    // mew.runner.OutputCapture, or None. Suspended around every callback so
-    // reporters write to the real streams.
-    nb::object capture;
-
     // Constructed and destroyed by `run_benchmarks` while it holds the GIL.
-    PyReporter(nb::object obj, nb::dict context, nb::dict case_params, nb::dict case_versions,
-               nb::object cap)
-        : py(std::move(obj)),
-          run_context(std::move(context)),
-          params(std::move(case_params)),
-          versions(std::move(case_versions)),
-          capture(std::move(cap)) {}
-
-    // Both flush C stdio first, so output buffered while redirected stays on its side.
-    void suspend_capture() {
-        if (capture.is_none()) return;
-        std::fflush(nullptr);
-        capture.attr("suspend")();
-    }
-    void resume_capture() {
-        if (capture.is_none()) return;
-        std::fflush(nullptr);
-        capture.attr("resume")();
-    }
+    PyReporter(nb::object py, nb::dict run_context, nb::dict params, nb::dict versions,
+               nb::object capture)
+        : py_(std::move(py)),
+          run_context_(std::move(run_context)),
+          params_(std::move(params)),
+          versions_(std::move(versions)),
+          capture_(std::move(capture)) {}
 
     bool ReportContext(const Context&) override {
         nb::gil_scoped_acquire gil;
         try {
             suspend_capture();
-            py.attr("report_context")(run_context);
+            py_.attr("report_context")(run_context_);
             resume_capture();
             return true;
         } catch (...) {
-            mew_set_pending_abort(std::current_exception());
+            set_pending_abort(std::current_exception());
             return false;
         }
     }
 
     void ReportRuns(const std::vector<Run>& runs) override {
-        // The run is being torn down: later benchmarks only report placeholder
-        // "aborted" rows, which must not reach result files.
-        if (mew_abort_pending()) return;
+        // The run is aborting.
+        // Later benchmarks only report placeholder "aborted" rows, which must not reach result
+        // files.
+        if (abort_pending()) return;
         nb::gil_scoped_acquire gil;
         try {
             suspend_capture();
@@ -166,26 +147,51 @@ class PyReporter : public BenchmarkReporter {
             for (const auto& r : runs) {
                 // mew reduces repetitions itself, so drop GB-side aggregates.
                 if (r.run_type == Run::RT_Aggregate) continue;
-                rows.append(run_to_dict(r, params, versions));
+                rows.append(run_to_dict(r, params_, versions_));
             }
             // Google Benchmark reports a benchmark's aggregates as a batch of their own.
-            if (rows.size() > 0) py.attr("report_results")(rows);
+            if (rows.size() > 0) py_.attr("report_results")(rows);
             resume_capture();
         } catch (...) {
-            mew_set_pending_abort(std::current_exception());
+            set_pending_abort(std::current_exception());
         }
     }
 
     void Finalize() override {
         nb::gil_scoped_acquire gil;
         try {
-            // Stays suspended: the run is over, and the caller closes the capture.
+            // Left suspended.
+            // The run is over and the caller closes the capture.
             suspend_capture();
-            if (nb::hasattr(py, "finalize")) py.attr("finalize")();
+            if (nb::hasattr(py_, "finalize")) py_.attr("finalize")();
         } catch (...) {
-            mew_set_pending_abort(std::current_exception());
+            set_pending_abort(std::current_exception());
         }
     }
+
+   private:
+    // Both flush C stdio first, so output buffered while redirected stays on its side.
+    void suspend_capture() {
+        if (capture_.is_none()) return;
+        std::fflush(nullptr);
+        capture_.attr("suspend")();
+    }
+    void resume_capture() {
+        if (capture_.is_none()) return;
+        std::fflush(nullptr);
+        capture_.attr("resume")();
+    }
+
+    nb::object py_;
+    // mew's run and provenance block, reported instead of GB's Context.
+    nb::dict run_context_;
+    // Registered name to case parameters, and to version.
+    // See run_to_dict.
+    nb::dict params_;
+    nb::dict versions_;
+    // mew.runner.OutputCapture, or None.
+    // Suspended around every callback so reporters write to the real streams.
+    nb::object capture_;
 };
 
 }  // namespace
@@ -201,8 +207,8 @@ void register_reporter(nb::module_& m) {
             for (auto& s : argv) argp.push_back(s.data());
 
             int argc = (int)argp.size();
-            // Re-parse flags every call so a different argv per call takes effect.
-            // `--help` in argv still triggers exit(0); documented GB behavior.
+            // Flags are parsed on every call, so each call's argv takes effect.
+            // A `--help` in argv exits the process, as GB documents.
             benchmark::Initialize(&argc, argp.data());
 
             PyReporter pr(std::move(reporter), std::move(run_context), std::move(params),
@@ -213,10 +219,11 @@ void register_reporter(nb::module_& m) {
                 count = benchmark::RunSpecifiedBenchmarks(&pr);
             }
 
-            // Not cleared here: callers clear before registering, and atexit at
-            // teardown, which keeps the registered callables alive until then.
+            // Not cleared here.
+            // Callers clear before registering, and an atexit hook at teardown, so the registered
+            // callables stay alive until then.
 
-            if (auto abort = mew_take_pending_abort()) {
+            if (auto abort = take_pending_abort()) {
                 std::rethrow_exception(abort);
             }
             return count;
@@ -231,3 +238,5 @@ void register_reporter(nb::module_& m) {
         "reporter callback, so reporters write to the real stdout/stderr.\n"
         "Returns the number of benchmarks run.");
 }
+
+}  // namespace mew

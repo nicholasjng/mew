@@ -10,15 +10,16 @@
 #include <utility>
 
 #include "abort.h"
+#include "bindings.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
 
+namespace mew {
 namespace {
 
-// `Type: message`, without the traceback, which holds paths a shared result file
-// shouldn't, led by `line N: ` for the last line in the benchmark's `file` (None
-// matches none) that the traceback passed through. The traceback goes to stderr.
+// `Type: message`, led by `line N: ` for the traceback's last line in the benchmark's `file`.
+// The traceback goes to stderr, as it holds paths a shared result file shouldn't.
 std::string skip_message(const nb::python_error& e, nb::handle file) noexcept {
     std::string message = "the benchmark raised an exception";
     try {
@@ -30,21 +31,45 @@ std::string skip_message(const nb::python_error& e, nb::handle file) noexcept {
             if (frame.attr("filename").equal(file)) nb::try_cast(frame.attr("lineno"), line);
         }
         if (line) message = "line " + std::to_string(line) + ": " + message;
-        // Last, so that a stderr that can't be written to keeps the message.
+        // Last, so an unwritable stderr doesn't lose the message.
         traceback.attr("print_exception")(e.value());
     } catch (const std::exception&) {
     }
     return message;
 }
 
+// Runs `fn` as a benchmark body.
+// An exception skips the benchmark, as nothing may unwind through Google Benchmark.
+void run_python_benchmark(benchmark::State& s, const nb::callable& fn, nb::handle file) {
+    // Avoid Python calls while an abort is pending.
+    if (abort_pending()) {
+        s.SkipWithError("aborted");
+        return;
+    }
+    nb::gil_scoped_acquire gil;
+    try {
+        fn(nb::cast(&s, nb::rv_policy::reference));
+        // A return or break in the last iteration leaves the timer running, and GB would report a
+        // near-zero time.
+        if (s.in_timed_section()) s.SkipWithError("benchmark loop not completed");
+    } catch (nb::python_error& e) {
+        s.SkipWithError(skip_message(e, file));
+        // KeyboardInterrupt, SystemExit and other non-Exception errors stop the whole run.
+        if (!e.matches(PyExc_Exception)) set_pending_abort(std::current_exception());
+    } catch (const std::exception& e) {
+        s.SkipWithError(e.what());
+    }
+}
+
 // Apply mew's normalized benchmark options (see mew._options.normalize_options).
 // Keys absent from `options` keep Google Benchmark's defaults.
 void apply_options(benchmark::Benchmark* b, const nb::dict& options) {
-    auto get = [&](const char* key) -> nb::handle {
-        return options.contains(key) ? nb::handle(options[key]) : nb::handle();
+    auto get = [&](const char* key) {
+        nb::object v = options.get(key, nb::none());
+        return v.is_none() ? nb::object() : v;
     };
     auto flag = [&](const char* key) {
-        nb::handle v = get(key);
+        nb::object v = get(key);
         return v && nb::cast<bool>(v);
     };
     if (auto v = get("min_time")) b->MinTime(nb::cast<double>(v));
@@ -54,7 +79,7 @@ void apply_options(benchmark::Benchmark* b, const nb::dict& options) {
     if (flag("use_real_time")) b->UseRealTime();
     if (flag("use_manual_time")) b->UseManualTime();
     if (flag("measure_process_cpu_time")) b->MeasureProcessCPUTime();
-    // GB accumulates: one Threads() call per count runs the benchmark once each.
+    // Each Threads() call adds a run with that many threads.
     if (auto v = get("threads")) {
         for (nb::handle n : v) b->Threads(nb::cast<int>(n));
     }
@@ -66,34 +91,11 @@ void register_registry(nb::module_& m) {
     m.def(
         "register_benchmark",
         [](const std::string& name, nb::callable fn, nb::dict options, nb::object file) {
-            // GB owns the lambda until clear_registered_benchmarks(). The Benchmark
-            // pointer stays here, so Python never holds one that a clear invalidates.
+            // GB owns the lambda until clear_registered_benchmarks().
+            // The Benchmark pointer stays here, so Python never holds one that a clear invalidates.
             benchmark::Benchmark* b = benchmark::RegisterBenchmark(
                 name, [fn = std::move(fn), file = std::move(file)](benchmark::State& s) {
-                    // Avoid Python calls while an abort is pending.
-                    if (mew_abort_pending()) {
-                        s.SkipWithError("aborted");
-                        return;
-                    }
-                    nb::gil_scoped_acquire gil;
-                    try {
-                        fn(nb::cast(&s, nb::rv_policy::reference));
-                        // A return or break in the final iteration leaves the timer
-                        // running with a complete iteration count, which GB would
-                        // report as a near-zero time.
-                        if (s.in_timed_section()) {
-                            s.SkipWithError("benchmark loop not completed");
-                        }
-                    } catch (nb::python_error& e) {
-                        s.SkipWithError(skip_message(e, file));
-                        // BaseException-only (KeyboardInterrupt, SystemExit) must
-                        // stop the whole run, not skip one benchmark.
-                        if (!e.matches(PyExc_Exception)) {
-                            mew_set_pending_abort(std::current_exception());
-                        }
-                    } catch (const std::exception& e) {
-                        s.SkipWithError(e.what());
-                    }
+                    run_python_benchmark(s, fn, file);
                 });
             apply_options(b, options);
         },
@@ -104,3 +106,5 @@ void register_registry(nb::module_& m) {
     m.def("clear_registered_benchmarks", &benchmark::ClearRegisteredBenchmarks,
           "Drop all previously registered benchmarks from the global registry.");
 }
+
+}  // namespace mew

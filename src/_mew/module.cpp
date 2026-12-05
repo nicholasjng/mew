@@ -5,12 +5,9 @@
 
 #include <thread>
 
-namespace nb = nanobind;
+#include "bindings.h"
 
-void register_state(nb::module_& m);
-void register_registry(nb::module_& m);
-void register_reporter(nb::module_& m);
-void register_managers(nb::module_& m);
+namespace nb = nanobind;
 
 NB_MODULE(_core, m) {
     m.doc() = "The mew C++ core (Google Benchmark bindings).";
@@ -37,8 +34,8 @@ NB_MODULE(_core, m) {
         },
         "CPU count, and whether frequency scaling was detected (sysfs on Linux, sysctl on macOS).");
 
-    register_reporter(m);
-    register_state(m);
-    register_registry(m);
-    register_managers(m);
+    mew::register_reporter(m);
+    mew::register_state(m);
+    mew::register_registry(m);
+    mew::register_managers(m);
 }
