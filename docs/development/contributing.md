@@ -16,7 +16,16 @@ All contributions are welcome.
 - **Docstrings**: NumPy style.
 - **Comments**: Add one only when the _why_ is non-obvious.
 
-## Tests
+## Tests, lint, type-check
+
+```console
+$ uv run pytest tests/ -q
+$ uvx prek run --all-files
+```
+
+These steps run in CI (`.github/workflows/ci.yml`) on Python 3.11–3.15 on Linux, and on 3.11 and 3.15 on macOS and Windows.
+The ASAN and UBSAN [sanitizer builds](building.md#sanitizer-builds) run in `.github/workflows/asan.yml` and `ubsan.yml` when native code or its build changes, and weekly.
+The TSAN build in `tsan.yml` runs weekly.
 
 When adding a public API, please add a test covering the happy path and one for any documented error cases.
 The `test` dependency group contains the core test dependencies.
@@ -33,9 +42,13 @@ $ uv run coverage report
 `uv run coverage html` writes a browsable report to `htmlcov/`.
 Coverage measures the Python package only, not the C++ bindings.
 
+## Changelog
+
+% TODO: how to add an entry under the unreleased section, written for users.
+
 ## Docs
 
-If your change touches public API or CLI surface, update the corresponding page under `docs/guide/`, `docs/howto/`, or `docs/reference/`.
+If your change touches public API or CLI surface, update the corresponding guide under `docs/guide/` or page under `docs/reference/`.
 Keep one sentence per source line in documentation prose, including list items.
 
 Build the docs locally with:
