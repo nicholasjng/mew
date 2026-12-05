@@ -3,7 +3,11 @@
 import enum
 import types
 from collections.abc import Callable, Sequence
-from typing import Self
+from typing import Any, Self
+
+import mew._typing
+import mew.reporter
+import mew.runner
 
 BENCHMARK_COMMIT: str = "7a233d1c4d1525c91e81ec05b0928694b146585a"
 
@@ -12,18 +16,18 @@ BENCHMARK_VERSION: str = "v1.10.0-56-g7a233d1c+mew"
 def warmup_free_threading() -> None:
     """Attach one native thread to initialize free-threaded CPython state."""
 
-def cpu_info() -> dict:
+def cpu_info() -> dict[str, int | bool]:
     """
     CPU count, and whether frequency scaling was detected (sysfs on Linux, sysctl on macOS).
     """
 
 def run_benchmarks(
     argv: Sequence[str],
-    reporter: object,
-    run_context: dict = {},
-    params: dict = {},
-    versions: dict = {},
-    capture: object | None = None,
+    reporter: mew.reporter.Reporter,
+    run_context: dict[str, Any] = {},
+    params: dict[str, dict[str, Any]] = {},
+    versions: dict[str, str | None] = {},
+    capture: mew.runner.OutputCapture | None = None,
 ) -> int:
     """
     Initialize Google Benchmark with `argv` and run all registered benchmarks,
@@ -258,15 +262,18 @@ class State:
     def max_iterations(self) -> int:
         """Iteration count Google Benchmark budgeted for this run."""
 
-def register_benchmark(name: str, fn: Callable, options: dict = {}) -> None:
+def register_benchmark(
+    name: str, fn: Callable[[State], None], options: dict[str, Any] = {}, file: str | None = None
+) -> None:
     """
     Register `fn` as a benchmark under `name`, with mew's normalized benchmark options.
+    `file` is its source file, whose line a raised exception's skip message names.
     """
 
 def clear_registered_benchmarks() -> None:
     """Drop all previously registered benchmarks from the global registry."""
 
-def register_memory_manager(manager: object) -> None:
+def register_memory_manager(manager: mew._typing.MemoryManager) -> None:
     """
     Register `manager` as Google Benchmark's memory manager, replacing any other.
     Requires `start()` and `stop()`. `stop()` returns memory metrics or None.
@@ -274,7 +281,7 @@ def register_memory_manager(manager: object) -> None:
     """
 
 def unregister_memory_manager() -> None: ...
-def register_profiler_manager(manager: object) -> None:
+def register_profiler_manager(manager: mew._typing.ProfilerManager) -> None:
     """
     Register `manager` as Google Benchmark's profiler manager, replacing any other.
     Requires `after_setup_start()` and `before_teardown_stop()`. Supports optional

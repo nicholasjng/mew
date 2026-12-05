@@ -45,7 +45,7 @@ Gzipped archives grow by one gzip member per `--append`.
 | `version` | The decorator's `version=`, else `sha256:` and the first 12 hex digits of a hash of the function's code, the same on every Python version. `null` when mew can't read the source, as for code from `exec()`. mew only compares versions for equality, so a set one can be any string. |
 | `params` | A parametrized case's arguments. |
 | `real_time`, `cpu_time` | Nanoseconds per iteration. |
-| `skip` | `null` for a measured row, otherwise `{"reason": "error" or "skipped", "message": ...}`. |
+| `skip` | `null` for a measured row, otherwise `{"reason": "error" or "skipped", "message": ...}`. For a benchmark that raised, `message` is `line N: Type: message`, with the last line in the benchmark's file that its traceback passed through. |
 | `counters` | `{name, value, format}` records, with float values, and `null` for a NaN or infinity, which JSON has no number for. |
 | `memory` | With a memory profiler: `peak_bytes`, `total_allocations`, `iterations`, `allocations_per_iteration`, and optionally `total_bytes` and `net_heap_growth`. `null` without one, or when it measured nothing. |
 | `cpu_profile` | With a CPU profiler: its summary, such as `sample_count` and `top_function`. `null` without one, or when it returned none. |
