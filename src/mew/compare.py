@@ -140,6 +140,21 @@ def _context_lines(columns: list[_Column], shown: list[dict[str, str]], term: Te
             term.print(sgr(line, "dim", enabled=term.color))
 
 
+def _warn_absent(columns: list[_Column], names: set[str]) -> None:
+    """Warn about the benchmarks in ``names`` a column lacks: skipped, with the reason
+    its run gave, or missing altogether."""
+    for c in columns:
+        skipped = sorted(names & c.skipped.keys() - c.samples.keys())
+        if skipped:
+            shown = ", ".join(f"{n} ({c.skipped[n]})" for n in skipped[:5])
+            warn(f"skipped in {c.source}: {shown}{overflow(len(skipped), 5)}")
+        missing = sorted(names - c.samples.keys() - c.skipped.keys())
+        if missing:
+            preview = ", ".join(missing[:5])
+            extra = overflow(len(missing), 5)
+            warn(f"{c.source}: missing {plural(len(missing), 'benchmark')}: {preview}{extra}")
+
+
 def _warn_context_skew(columns: list[_Column]) -> None:
     """Warn when machine-level context differs across columns.
 
@@ -282,24 +297,25 @@ def _title(prefix: str, metric: str, baseline: str, width: int) -> str:
     return f"Comparison{tail}"
 
 
-def _summary(
-    outcomes: list[tuple[int, bool | None]], *, metric: str, has_direction: bool, new_code: int = 0
-) -> str:
+def _summary(firsts: list[_Cmp], *, metric: str, higher_is_better: bool | None) -> str:
     """One line on the first file against the baseline: what changed significantly.
 
-    ``outcomes`` leaves out the ``new_code`` benchmarks whose code changed.
+    Benchmarks whose code changed are counted apart, since their deltas compare
+    different code.
     """
+    new_code = sum(c.new_code for c in firsts)
+    compared = [c for c in firsts if not c.new_code]
     tail = f", {new_code} with changed code (≠)" if new_code else ""
-    if not outcomes:
+    if not compared:
         return f"nothing else to compare{tail}" if new_code else "nothing to compare"
-    if all(sig is None for _, sig in outcomes):
-        return f"{len(outcomes)} compared, no significance test (needs 2+ repetitions a side){tail}"
-    changed = [d for d, sig in outcomes if sig]
-    rest = len(outcomes) - len(changed)
-    if not has_direction:
+    if all(c.significant is None for c in compared):
+        return f"{len(compared)} compared, no significance test (needs 2+ repetitions a side){tail}"
+    changed = [c.result.delta for c in compared if c.significant]
+    rest = len(compared) - len(changed)
+    if higher_is_better is None:
         return f"{len(changed)} changed significantly, {rest} not{tail}"
     worse, better = ("slower", "faster") if metric in TIME_METRICS else ("worse", "better")
-    n_worse = sum(1 for d in changed if d > 0)
+    n_worse = sum(1 for d in changed if (d < 0 if higher_is_better else d > 0))
     return (
         f"{n_worse} {worse}, {len(changed) - n_worse} {better}, "
         f"{rest} not significantly different{tail}"
@@ -372,8 +388,55 @@ class _Row:
     """A benchmark's row: the baseline's sample and each other file's, None where missing."""
 
     name: str
+    #: ``name`` without the file prefix the table's title names.
+    shown: str
     base: Sample
     others: list[_Cmp | None]
+
+    @property
+    def first(self) -> _Cmp:
+        """The first file's comparison, which every row has: rows are the benchmarks
+        the baseline and the first file share."""
+        assert self.others[0] is not None
+        return self.others[0]
+
+
+def _compare_rows(
+    columns: list[_Column], names: Collection[str], *, prefix: str, higher_is_better: bool | None
+) -> list[_Row]:
+    """A row per benchmark in ``names``, by name: each other column's sample against
+    the baseline's."""
+    rows = []
+    for name in sorted(names):
+        base = columns[0].samples[name]
+        others: list[_Cmp | None] = []
+        for c in columns[1:]:
+            if (s := c.samples.get(name)) is None:
+                others.append(None)
+                continue
+            result = _compare_samples(base, s, higher_is_better)
+            significant = None if result.p_value is None else result.p_value < _SIGNIFICANCE_ALPHA
+            # Rows without a version can't tell.
+            changed = bool(base.versions and s.versions and base.versions != s.versions)
+            others.append(_Cmp(s, result, significant, new_code=changed))
+        rows.append(_Row(name, name.removeprefix(prefix), base, others))
+    return rows
+
+
+def _verdicts(
+    rows: list[_Row], regressions: RegressionConfig, *, higher_is_better: bool | None
+) -> list[BenchmarkVerdict]:
+    """The gate's verdict on each row's first file against the baseline."""
+    verdicts = []
+    for r in rows:
+        delta_pct = r.first.result.delta * 100.0
+        if r.first.new_code:  # a gate would judge the new code against the old
+            verdicts.append(BenchmarkVerdict(r.name, delta_pct, Verdict.CHANGED, None))
+        else:  # compare() refuses a gate without a direction.
+            verdicts.append(
+                regressions.evaluate(r.name, delta_pct, higher_is_better=bool(higher_is_better))
+            )
+    return verdicts
 
 
 def _ratio_text(result: _Comparison) -> str:
@@ -407,7 +470,7 @@ def _full_table(
         table.add_column("Δ%", justify="right")
         table.add_column(ratio_label, justify="right")
     for r in rows:
-        cells: list[Any] = [r.name, _value_cell(r.base, metric)]
+        cells: list[Any] = [r.shown, _value_cell(r.base, metric)]
         for c in r.others:
             if c is None:
                 cells.extend(["-"] * 3)
@@ -458,7 +521,7 @@ def _compact_table(
     for lbl in labels[1:]:
         table.add_column(lbl, justify="right")
     for r in rows:
-        cells: list[Any] = [r.name, _value_cell(r.base, metric)]
+        cells: list[Any] = [r.shown, _value_cell(r.base, metric)]
         cells += [
             "-" if c is None else _compact_cell(c, higher_is_better=higher_is_better)
             for c in r.others
@@ -484,7 +547,7 @@ def _long_table(
     table.add_column("Δ%", justify="right")
     table.add_column(ratio_label, justify="right")
     for r in rows:
-        table.add_row(r.name, labels[0], _value_cell(r.base, metric), "", "")
+        table.add_row(r.shown, labels[0], _value_cell(r.base, metric), "", "")
         for lbl, c in zip(labels[1:], r.others, strict=True):
             if c is None:
                 table.add_row("", lbl, "-", "-", "-")
@@ -537,18 +600,7 @@ def _render(
         error(msg)
         return 1
 
-    for c in columns:
-        # A benchmark the run skipped is there, with a reason; a missing one isn't.
-        skipped = sorted(all_names & c.skipped.keys() - c.samples.keys())
-        if skipped:
-            shown = ", ".join(f"{n} ({c.skipped[n]})" for n in skipped[:5])
-            warn(f"skipped in {c.source}: {shown}{overflow(len(skipped), 5)}")
-        missing = sorted(all_names - c.samples.keys() - c.skipped.keys())
-        if missing:
-            preview = ", ".join(missing[:5])
-            extra = overflow(len(missing), 5)
-            warn(f"{c.source}: missing {plural(len(missing), 'benchmark')}: {preview}{extra}")
-
+    _warn_absent(columns, all_names)
     _warn_context_skew(columns)
     shown = _shown_context(columns, show_context)
     term = terminal or Terminal()
@@ -561,44 +613,7 @@ def _render(
     labels = [c.label for c in columns]
     title = _title(prefix, metric, labels[0], term.width)
 
-    baseline = columns[0].samples
-    verdicts: list[BenchmarkVerdict] = []
-    # The first file against the baseline: (direction, significant) per row,
-    # and how many rows compare changed code instead.
-    outcomes: list[tuple[int, bool | None]] = []
-    new_code = 0
-    rows: list[_Row] = []
-
-    for name in sorted(shared):
-        base = baseline[name]
-        others: list[_Cmp | None] = []
-        for idx, c in enumerate(columns[1:]):
-            if name not in c.samples:
-                others.append(None)
-                continue
-            s = c.samples[name]
-            result = _compare_samples(base, s, higher_is_better)
-            # Rows without a version can't tell.
-            changed = bool(base.versions and s.versions and base.versions != s.versions)
-            if idx == 0 and regressions is not None:
-                if changed:  # a gate would judge the new code against the old
-                    verdicts.append(
-                        BenchmarkVerdict(name, result.delta * 100.0, Verdict.CHANGED, None)
-                    )
-                else:  # compare() refuses a gate without a direction.
-                    verdicts.append(
-                        regressions.evaluate(
-                            name, result.delta * 100.0, higher_is_better=bool(higher_is_better)
-                        )
-                    )
-            significant = None if result.p_value is None else result.p_value < _SIGNIFICANCE_ALPHA
-            if idx == 0 and changed:
-                new_code += 1
-            elif idx == 0:
-                worse = -result.delta if higher_is_better else result.delta
-                outcomes.append((0 if worse == 0 else (1 if worse > 0 else -1), significant))
-            others.append(_Cmp(s, result, significant, new_code=changed))
-        rows.append(_Row(name.removeprefix(prefix), base, others))
+    rows = _compare_rows(columns, shared, prefix=prefix, higher_is_better=higher_is_better)
 
     # Memory and counters: less isn't "faster".
     ratio_label = "ratio" if metric in MEMORY_METRICS or counter is not None else "speedup"
@@ -618,15 +633,14 @@ def _render(
     else:
         table = tables[layout]
     term.print(table)
-    summary = _summary(
-        outcomes, metric=metric, has_direction=higher_is_better is not None, new_code=new_code
-    )
+    summary = _summary([r.first for r in rows], metric=metric, higher_is_better=higher_is_better)
     term.print(sgr(f"{labels[1]} against {labels[0]}: {summary}", "dim", enabled=term.color))
     if any(c is not None and c.new_code for r in rows for c in r.others):
         note = "≠ the version differs from the baseline's: the delta compares changed code"
         term.print(sgr(note, "dim", enabled=term.color))
 
     if regressions is not None:
+        verdicts = _verdicts(rows, regressions, higher_is_better=higher_is_better)
         text, code = _regression_panel(verdicts, default_threshold=regressions.default_threshold)
         if text:
             print(text, file=sys.stderr)
