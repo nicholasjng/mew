@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, BinaryIO
 
 from mew import _core
+from mew._console import discard, plural
 from mew._options import (
     check_count,
     check_min_warmup_time,
@@ -191,11 +192,11 @@ def run(
 
     if strict:
         check_strict(selected)
-    skipped, count = threaded_on_gil(selected)
-    if skipped:
+    if skipped := threaded_on_gil(selected):
         # Dropped without rows: they never ran, so they have nothing to report.
         warnings.warn(
-            f"skipped {count} on a GIL build: {names_of(skipped)}\n"
+            f"skipped {plural(len(skipped), 'threaded benchmark')} on a GIL build: "
+            f"{names_of(skipped)}\n"
             "hint: threads need a free-threaded interpreter",
             RuntimeWarning,
             stacklevel=2,
@@ -309,10 +310,7 @@ class OutputCapture:
         try:
             sys.stdout.flush()
         except BrokenPipeError:
-            null = os.open(os.devnull, os.O_WRONLY)
-            for fd in (1, self._saved[0]):
-                os.dup2(null, fd)
-            os.close(null)
+            discard(1, self._saved[0])
             sys.stdout.flush()  # what it held, to the null device
             if reraise:
                 raise

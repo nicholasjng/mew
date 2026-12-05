@@ -21,6 +21,7 @@ from mew._console import (
     fmt_counter,
     fmt_time,
     overflow,
+    plural,
     sgr,
     truncate_right,
     warn,
@@ -345,7 +346,7 @@ def _regression_panel(
         )
     lines += [f"  ≠  {v.name}   {v.delta_pct:+.2f}%   (code changed, not gated)" for v in changed]
 
-    summary = f"{len(regressed)} regression(s), {len(allowed_over)} over-but-allowed."
+    summary = f"{plural(len(regressed), 'regression')}, {len(allowed_over)} over-but-allowed."
     if changed:
         summary = f"{summary[:-1]}, {len(changed)} changed."
     lines.append("")
@@ -546,7 +547,7 @@ def _render(
         if missing:
             preview = ", ".join(missing[:5])
             extra = overflow(len(missing), 5)
-            warn(f"{c.source}: missing {len(missing)} benchmark(s): {preview}{extra}")
+            warn(f"{c.source}: missing {plural(len(missing), 'benchmark')}: {preview}{extra}")
 
     _warn_context_skew(columns)
     shown = _shown_context(columns, show_context)

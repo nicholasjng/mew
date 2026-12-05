@@ -680,7 +680,7 @@ def test_compare_tells_skipped_benchmarks_from_missing_ones(tmp_path: Path, caps
     err = capsys.readouterr().err
     assert f"skipped in {head}: gpu (no GPU)" in err
     assert f"skipped in {base}: new (skipped)" in err
-    assert f"{other}: missing 2 benchmark(s): gpu, new" in err
+    assert f"{other}: missing 2 benchmarks: gpu, new" in err
 
 
 @pytest.mark.parametrize(

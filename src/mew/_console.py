@@ -53,6 +53,16 @@ def fill(parts: list[str], width: int, *, indent: str, hang: str, sep: str) -> l
     return lines
 
 
+def discard(*fds: int) -> None:
+    """Point the file descriptors ``fds`` at the null device, so writes to them go nowhere."""
+    null = os.open(os.devnull, os.O_WRONLY)
+    try:
+        for fd in fds:
+            os.dup2(null, fd)
+    finally:
+        os.close(null)
+
+
 def sgr(text: str, *styles: str | None, enabled: bool = True) -> str:
     """Wrap ``text`` in ANSI codes for ``styles``, a no-op when disabled or empty."""
     names = [s for s in styles if s]
@@ -326,6 +336,11 @@ def fmt_counter(value: float, fmt: Mapping[str, Any] | None) -> str:
     if fmt.get("rate"):
         text += "s" if fmt.get("inverted") else "/s"
     return text
+
+
+def plural(n: int, word: str) -> str:
+    """``n`` and ``word``, with an ``s`` unless ``n`` is 1: ``1 run``, ``1,024 samples``."""
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
 def overflow(total: int, shown: int) -> str:

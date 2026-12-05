@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from mew import _core
+from mew._console import discard
 
 __all__ = ["machine_context", "vcs_context"]
 
@@ -67,16 +68,14 @@ def _silence_native_stderr() -> Generator[None]:
     run-time diagnostics must stay visible.
     """
     sys.stderr.flush()
-    devnull = os.open(os.devnull, os.O_WRONLY)
     saved = os.dup(2)
     try:
-        os.dup2(devnull, 2)
+        discard(2)
         yield
     finally:
         sys.stderr.flush()
         os.dup2(saved, 2)
         os.close(saved)
-        os.close(devnull)
 
 
 def _sysctl_string(name: bytes) -> str | None:

@@ -15,6 +15,8 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from mew._options import is_number
+
 
 class Verdict(Enum):
     """A regression gate's classification of one benchmark's delta."""
@@ -43,8 +45,7 @@ def _matches(name: str, pattern: str) -> bool:
 def _check_threshold(value: object, field: str, *, infinite: bool = False) -> None:
     """Raise unless ``value`` is a non-negative, non-``bool`` number, finite unless ``infinite``."""
     if (
-        isinstance(value, bool)
-        or not isinstance(value, int | float)
+        not is_number(value)
         or math.isnan(value)
         or (math.isinf(value) and not infinite)
         or value < 0
