@@ -32,8 +32,6 @@ The advanced guides can be read in any order:
 - [Profiling](advanced/profiling.md) and [profiling native code](advanced/native-profiling.md): find where time and memory go.
 - [Comparing implementations](advanced/processes.md): measure alternatives in separate processes.
 
-The [recipes](recipes/index.md) cover running mew in production.
-
 ```{toctree}
 :caption: Basics
 :maxdepth: 1
@@ -60,17 +58,6 @@ advanced/regressions
 advanced/profiling
 advanced/native-profiling
 advanced/processes
-```
-
-```{toctree}
-:caption: Recipes
-:maxdepth: 1
-
-recipes/index
-recipes/ci-gate
-recipes/git-history
-recipes/history-report
-recipes/analyzing-results
 ```
 
 ```{toctree}

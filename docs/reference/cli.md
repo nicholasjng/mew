@@ -70,8 +70,6 @@ They never import benchmarks, so they do not complete benchmark names.
 (cli-report)=
 ## `mew report`
 
-See [publishing a history report](../recipes/history-report.md) for what the page shows.
-
 ```{literalinclude} ../_generated/cli-help-report.txt
 :language: console
 ```

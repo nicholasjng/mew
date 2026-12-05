@@ -1,6 +1,6 @@
 # Results
 
-`read_results()` returns a file's rows as stored, and `run_summaries()` lists its runs, as in [analyzing results](../../recipes/analyzing-results.md).
+`read_results()` returns a file's rows as stored, and `run_summaries()` lists its runs.
 `load_macros()` defines DuckDB table macros that read result files with every column typed.
 
 ```{eval-rst}
