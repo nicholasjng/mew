@@ -7,6 +7,7 @@
 #include <nanobind/stl/string.h>
 
 #include <atomic>
+#include <cmath>
 #include <exception>
 #include <memory>
 #include <string>
@@ -16,12 +17,16 @@
 
 namespace nb = nanobind;
 using namespace nb::literals;
+using namespace std::string_literals;
 
 namespace {
 
-void abort_with_type_error(const char* message) {
-    mew_set_pending_abort(std::make_exception_ptr(nb::type_error(message)));
+void abort_with_type_error(const std::string& message) {
+    mew_set_pending_abort(std::make_exception_ptr(nb::type_error(message.c_str())));
 }
+
+// `, got <type>`, for a message that says what it expected.
+std::string got(nb::handle value) { return ", got " + nb::cast<std::string>(nb::inst_name(value)); }
 
 // Calls the Python manager without unwinding through Google Benchmark: a failing
 // hook aborts the run instead. The caller holds the GIL.
@@ -61,10 +66,9 @@ class PyMemoryManager final : public benchmark::MemoryManager, public PyManager 
     }
 
     void Stop(Result& out) override {
-        static constexpr const char* kShape =
-            "memory manager stop() must return None, or a dict of integers with "
-            "peak_bytes and total_allocations, and optionally total_bytes and "
-            "net_heap_growth";
+        auto fail = [](const std::string& problem) {
+            abort_with_type_error("memory manager stop(): " + problem);
+        };
         nb::gil_scoped_acquire gil;
         nb::object r = call("stop");
         // Nothing measured: the tombstone keeps the row's memory block out.
@@ -72,27 +76,39 @@ class PyMemoryManager final : public benchmark::MemoryManager, public PyManager 
             out.num_allocs = TombstoneValue;
             return;
         }
-        // Neither a cast_error nor a missing key's KeyError may unwind through
-        // Google Benchmark. Other keys are ignored.
-        try {
-            auto metrics = nb::cast<nb::dict>(r);
-            out.num_allocs = nb::cast<int64_t>(metrics["total_allocations"]);
-            out.max_bytes_used = nb::cast<int64_t>(metrics["peak_bytes"]);
-            // The optional two keep their tombstone when omitted; the row leaves them out.
-            if (metrics.contains("total_bytes"))
-                out.total_allocated_bytes = nb::cast<int64_t>(metrics["total_bytes"]);
-            if (metrics.contains("net_heap_growth"))
-                out.net_heap_growth = nb::cast<int64_t>(metrics["net_heap_growth"]);
-        } catch (const std::exception&) {
-            abort_with_type_error(kShape);
+        if (!nb::isinstance<nb::dict>(r)) return fail("expected a dict or None" + got(r));
+        auto metrics = nb::borrow<nb::dict>(r);
+        // The optional two keep their tombstone when omitted; the row leaves them out.
+        struct Figure {
+            const char* key;
+            int64_t& slot;
+            bool required = false;
+        };
+        for (auto [key, slot, required] : {
+                 Figure{.key = "total_allocations", .slot = out.num_allocs, .required = true},
+                 Figure{.key = "peak_bytes", .slot = out.max_bytes_used, .required = true},
+                 Figure{.key = "total_bytes", .slot = out.total_allocated_bytes},
+                 Figure{.key = "net_heap_growth", .slot = out.net_heap_growth},
+             }) {
+            if (!metrics.contains(key)) {
+                if (!required) continue;
+                return fail("missing "s + key);
+            }
+            // An int stays exact; a float, such as a sampler's estimate, is rounded up.
+            // try_cast, as a cast_error must not unwind through Google Benchmark.
+            nb::object value = metrics[key];
+            if (nb::try_cast(value, slot)) continue;
+            double d;
+            if (!nb::try_cast(value, d)) return fail(key + ": expected a number"s + got(value));
+            d = std::ceil(d);
+            if (!(d >= -0x1p63 && d < 0x1p63))  // NaN too
+                return fail(key + ": out of range: "s + nb::cast<std::string>(nb::repr(value)));
+            slot = static_cast<int64_t>(d);
         }
     }
 };
 
 class PyProfilerManager final : public benchmark::ProfilerManager, public PyManager {
-    static constexpr const char* kResultShape =
-        "profiler manager get_result() must return a JSON-serializable dict, or None";
-
    public:
     using PyManager::PyManager;
 
@@ -130,15 +146,22 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         nb::gil_scoped_acquire gil;
         nb::object r = call_optional("get_result");
         if (r.is_none()) return;
-        if (!nb::isinstance<nb::dict>(r)) return abort_with_type_error(kResultShape);
+        if (!nb::isinstance<nb::dict>(r))
+            return abort_with_type_error("profiler manager get_result(): expected a dict or None" +
+                                         got(r));
         // GB only carries the text; the reporter decodes it. json.dumps' error
         // must not unwind through Google Benchmark.
         try {
             auto dumps = nb::module_::import_("json").attr("dumps");
             out.json = nb::cast<std::string>(dumps(r));
-        } catch (const nb::python_error& e) {
-            std::string reason = nb::cast<std::string>(nb::str(e.value()));
-            abort_with_type_error((std::string(kResultShape) + ": " + reason).c_str());
+        } catch (nb::python_error& e) {
+            // Chained, so json's error says what it couldn't serialize, and where.
+            try {
+                nb::raise_from(e, PyExc_TypeError,
+                               "profiler manager get_result(): not JSON serializable");
+            } catch (...) {
+                mew_set_pending_abort(std::current_exception());
+            }
         }
     }
 
