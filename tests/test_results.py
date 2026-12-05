@@ -123,7 +123,8 @@ def test_mew_counters_has_a_row_per_counter(con, full, bare):
 def test_mew_rows_fails_on_an_unknown_schema(con, bare, tmp_path):
     """A row of another result schema fails the query, rather than dropping out of it."""
     duckdb = pytest.importorskip("duckdb")
-    row = json.loads(open(bare).readline())  # noqa: SIM115
+    with open(bare) as f:
+        row = json.loads(f.readline())
     other = tmp_path / "v2.jsonl.gz"
     with gzip.open(other, "wt") as f:
         f.write(json.dumps(row | {"schema": "v2"}) + "\n")

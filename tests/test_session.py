@@ -56,7 +56,6 @@ def test_new_run_id_is_a_uuid7_led_by_the_unix_ms(monkeypatch: pytest.MonkeyPatc
     assert str(first) < str(second)
 
 
-@pytest.mark.usefixtures("_isolated_vcs")
 def _commit_date(repo: Path) -> str:
     """HEAD's committer date as `vcs_context` writes it: UTC, to the second."""
     out = subprocess.run(

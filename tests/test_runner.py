@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import json
 import math
@@ -92,8 +93,8 @@ def test_run_rejects_invalid_options(kwargs, error, message):
 @pytest.mark.parametrize(
     ("value", "flag"),
     [
-        (0.5, "0.5s"),
-        ("0.5", "0.5s"),
+        pytest.param(0.5, "0.5s", id="float"),
+        pytest.param("0.5", "0.5s", id="str"),
         ("0.5s", "0.5s"),
         # Units Google Benchmark doesn't take.
         ("500ms", "0.5s"),
@@ -265,7 +266,7 @@ def test_run_multiple_reporters_fan_out():
     b = Capture()
     mew.run(min_time="1x", reporter=[a, b])
     assert len(a.runs) == 1
-    assert len(b.runs) == 1
+    assert (a.runs, a.context) == (b.runs, b.context)
     assert a.finalized and b.finalized
 
 
@@ -377,6 +378,26 @@ def test_nested_state_pause_keeps_the_outer_scope_paused(reuse_scope):
     assert errors == ([reentry] if reuse_scope else [])
     # A resumed timer counts the whole burn, >= 0.2 s.
     assert row["cpu_time"] < 0.1e9
+
+
+def test_a_pause_held_over_the_loop_end_is_not_timed():
+    """A pause that an `ExitStack` holds open past the loop's end stays untimed. Google
+    Benchmark must not stop the stopped timer again, which would count the time since the
+    loop started (and aborts Debug builds)."""
+
+    @mew.benchmark(iterations=2)
+    def bench_held(state):
+        with contextlib.ExitStack() as stack:
+            for _ in state:
+                stack.enter_context(state.pause())  # the second is nested: a no-op
+                _burn(0.1)
+
+    cap = Capture()
+    mew.run(reporter=cap)
+    (row,) = cap.runs
+    assert row["skip"] is None
+    # Counted, the two burns would make >= 0.1 s per iteration.
+    assert row["cpu_time"] < 0.05e9
 
 
 @pytest.mark.skipif(mew.machine._gil_enabled(), reason="requires free-threaded Python")
