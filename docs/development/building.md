@@ -52,19 +52,6 @@ Run the same check locally with:
 $ cmake --build build/clangd --target check_mew_core_stub
 ```
 
-## Building without network access
-
-A build fetches Google Benchmark from GitHub at the commit pinned in `CMakeLists.txt` and applies the patches in `patches/`.
-To build offline, as for a distribution's package, point CMake at a copy of that commit's source with the patches applied in order:
-
-```console
-$ git -C /path/to/benchmark apply "$PWD"/patches/*.patch
-$ CMAKE_ARGS="-DFETCHCONTENT_SOURCE_DIR_GOOGLEBENCHMARK=/path/to/benchmark" pip install .
-```
-
-CMake uses that tree as it is and doesn't patch it, so the build checks that the patches are there and stops if they're not.
-mew depends on them.
-
 ## Free-threaded builds
 
 Free-threaded Python builds a version-specific extension.
@@ -82,7 +69,7 @@ Confirm the GIL stays disabled after importing the extension:
 $ .venv-ft/bin/python -c "import sys, mew._core; assert not sys._is_gil_enabled()"
 ```
 
-Threaded benchmarks (the `threads` option) only run here.
+Threaded benchmarks (i.e. those decorated with the `threads` option) only run here.
 On a GIL interpreter, mew skips them with a warning to avoid deadlocking on Google Benchmark's start barrier.
 
 ```console
