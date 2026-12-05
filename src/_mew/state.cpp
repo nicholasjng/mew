@@ -33,13 +33,11 @@ PyTypeObject* pause_scope_type = nullptr;
 PyObject* pause_scope_enter(PyObject* self, PyObject*) {
     auto* scope = reinterpret_cast<PauseScope*>(self);
     if (!scope->state->in_timed_section()) {
-        PyErr_SetString(PyExc_RuntimeError,
-                        "state.pause() is only valid inside the benchmark loop");
+        PyErr_SetString(PyExc_RuntimeError, "state.pause(): outside the benchmark loop");
         return nullptr;
     }
     if (scope->active) {
-        PyErr_SetString(PyExc_RuntimeError,
-                        "this pause scope is already active and cannot be re-entered");
+        PyErr_SetString(PyExc_RuntimeError, "pause scope already active");
         return nullptr;
     }
     // Inside the loop, only a pause scope stops the timer: another one holds it.

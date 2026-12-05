@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import inspect
+import math
 import re
 import subprocess
 import sys
@@ -293,23 +294,73 @@ def test_memory_manager_stop_exception_propagates_out_of_run():
 
 
 @pytest.mark.parametrize(
-    ("kind", "result"),
+    ("kind", "result", "message"),
     [
-        ("memory", {"peak_bytes": 1024}),  # total_allocations is required
-        ("memory", {**_REQUIRED_MEMORY, "peak_bytes": 1024.0}),
-        ("memory", {**_REQUIRED_MEMORY, "total_bytes": "2048"}),  # optional keys too
-        ("memory", [("peak_bytes", 1)]),
-        ("profiler", {"top": [object()]}),  # json.dumps rejects it, at any depth
-        ("profiler", [("sample_count", 1)]),
+        ("memory", {"peak_bytes": 1024}, "memory manager stop(): missing total_allocations"),
+        (
+            "memory",
+            {**_REQUIRED_MEMORY, "peak_bytes": math.nan},
+            "memory manager stop(): peak_bytes: out of range: nan",
+        ),
+        (
+            "memory",
+            {**_REQUIRED_MEMORY, "peak_bytes": 1e19},
+            "memory manager stop(): peak_bytes: out of range: 1e+19",
+        ),
+        # Optional keys too.
+        (
+            "memory",
+            {**_REQUIRED_MEMORY, "total_bytes": "2048"},
+            "memory manager stop(): total_bytes: expected a number, got str",
+        ),
+        ("memory", [("peak_bytes", 1)], "memory manager stop(): expected a dict or None, got list"),
+        # json.dumps rejects it, at any depth.
+        ("profiler", {"top": [object()]}, "profiler manager get_result(): not JSON serializable"),
+        (
+            "profiler",
+            [("sample_count", 1)],
+            "profiler manager get_result(): expected a dict or None, got list",
+        ),
     ],
 )
-def test_malformed_manager_result_propagates_out_of_run(kind, result):
-    """A wrong-shaped manager result fails the run instead of being dropped silently."""
+def test_malformed_manager_result_propagates_out_of_run(kind, result, message):
+    """A wrong-shaped manager result fails the run, naming the hook and the problem, instead
+    of being dropped silently."""
     _register_noop(iterations=1)
     fake = FakeMemoryManager if kind == "memory" else FakeProfilerManager
     kwargs: dict[str, Any] = {f"{kind}_manager": fake(result)}
-    with pytest.raises(TypeError, match="must return"):
+    with pytest.raises(TypeError) as info:
         mew.run(reporter=Capture(), **kwargs)
+    assert str(info.value) == message
+
+
+def test_memory_manager_floats_round_up_and_ints_stay_exact():
+    """A float, such as a sampler's estimate, rounds up; an int is kept as is."""
+    _register_noop(iterations=1)
+    rep = Capture()
+    result = {
+        "peak_bytes": 1024.2,
+        "total_allocations": 2**62 + 1,
+        "total_bytes": 4096.0,
+        "net_heap_growth": -1.5,
+    }
+    mew.run(reporter=rep, memory_manager=FakeMemoryManager(result))
+    memory = rep.runs[0]["memory"]
+    assert {key: memory[key] for key in result} == {
+        "peak_bytes": 1025,
+        "total_allocations": 2**62 + 1,
+        "total_bytes": 4096,
+        "net_heap_growth": -1,
+    }
+
+
+def test_unserializable_profiler_result_chains_the_json_error():
+    """The TypeError keeps json's own error as its cause, with the traceback to it."""
+    _register_noop(iterations=1)
+    with pytest.raises(TypeError, match="not JSON serializable") as info:
+        mew.run(reporter=Capture(), profiler_manager=FakeProfilerManager({"top": {1j}}))
+    assert isinstance(info.value.__cause__, TypeError)
+    assert "not JSON serializable" in str(info.value.__cause__)
 
 
 @pytest.mark.parametrize(("iterations", "expected"), [(50, 16), (4, 4)])
