@@ -89,7 +89,7 @@ It overrides a time-based `min_time` on the decorator, but not the decorator's `
 
 ## Checking that a suite runs
 
-`--dry-run` runs each benchmark once, for one iteration, whatever its options say:
+`--dry-run`, or `-n`, runs each benchmark once, for one iteration, whatever its options say:
 
 ```console
 $ mew run --dry-run

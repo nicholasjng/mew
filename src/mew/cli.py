@@ -914,6 +914,7 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         help="Write the profilers' reports to <dir>/cpu and <dir>/memory.",
     )
     p.add_argument(
+        "-n",
         "--dry-run",
         action="store_true",
         help="Run each benchmark once, to check that the suite runs, and exit 4 if one fails. "

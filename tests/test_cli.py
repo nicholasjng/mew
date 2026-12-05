@@ -266,7 +266,7 @@ def test_dry_run_runs_each_benchmark_once_and_exits_4_if_one_fails(mew_cli, tmp_
     assert rows["bench_slow"]["iterations"] == 1
     assert rows["bench_slow"]["repetitions"] == 1
 
-    res = mew_cli("run", "--dry-run", "-k", "slow|skips", "bench_d.py", cwd=tmp_path)
+    res = mew_cli("run", "-n", "-k", "slow|skips", "bench_d.py", cwd=tmp_path)
     assert res.returncode == 0
 
 
