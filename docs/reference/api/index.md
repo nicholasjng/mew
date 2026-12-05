@@ -77,7 +77,7 @@ Result files are read with `mew.results`, compared with `mew.compare`, regressio
 .. py:data:: BENCHMARK_VERSION
    :type: str
 
-   The Google Benchmark version the extension was built against, in ``git describe`` form with ``+mew`` marking mew's patches, such as ``v1.10.0-36-ge3dbee68+mew``.
+   The Google Benchmark version the extension was built against, in ``git describe`` form with ``+mew`` marking mew's patches.
 
 .. py:data:: BENCHMARK_COMMIT
    :type: str

@@ -1,85 +1,107 @@
-diff --git a/include/benchmark/benchmark_api.h b/include/benchmark/benchmark_api.h
-index d7ba187..7eca648 100644
---- a/include/benchmark/benchmark_api.h
-+++ b/include/benchmark/benchmark_api.h
-@@ -267,6 +267,7 @@ class Fixture : public Benchmark {
-   void Run(State& st) override {
-     this->SetUp(st);
-     this->BenchmarkCase(st);
-+    st.FinishBenchmarkBody();
-     this->TearDown(st);
-   }
-   virtual void SetUp(const State&) {}
 diff --git a/include/benchmark/state.h b/include/benchmark/state.h
-index c0837d8..7921d3d 100644
+index fb18176..feafa4c 100644
 --- a/include/benchmark/state.h
 +++ b/include/benchmark/state.h
-@@ -181,6 +181,9 @@ class BENCHMARK_EXPORT BENCHMARK_INTERNAL_CACHELINE_ALIGNED State {
-   inline bool KeepRunningInternal(IterationCount n, bool is_batch);
-   void FinishKeepRunning();
+@@ -189,6 +189,12 @@ class BENCHMARK_EXPORT BENCHMARK_INTERNAL_CACHELINE_ALIGNED State {
+   // `memory_manager_active_`) and records the result on `manager_`.
+   void StopMemoryManager();
  
-+  // Also called when a benchmark body returns without exhausting its loop.
-+  void FinishBenchmarkBody();
++  // Starts profiling when `profiler_manager_` is set.
++  void StartProfilerManager();
++  // Stops profiling when `profiler_manager_` is set (requires
++  // `profiler_manager_active_`).
++  void StopProfilerManager();
 +
    // The checked entry points above forward here; keeping the bodies out of
    // line keeps the assertions with the caller, whose NDEBUG decides whether
    // they are compiled in.
-@@ -196,6 +199,9 @@ class BENCHMARK_EXPORT BENCHMARK_INTERNAL_CACHELINE_ALIGNED State {
-   internal::PerfCountersMeasurement* const perf_counters_measurement_;
+@@ -205,6 +211,7 @@ class BENCHMARK_EXPORT BENCHMARK_INTERNAL_CACHELINE_ALIGNED State {
    ProfilerManager* const profiler_manager_;
+   MemoryManager* const memory_manager_;
+   bool memory_manager_active_;
++  bool profiler_manager_active_;
  
-+  bool profiler_active_ = false;
-+
-+  friend class Fixture;
    friend class internal::BenchmarkInstance;
  };
- 
 diff --git a/src/benchmark.cc b/src/benchmark.cc
-index e49cbdc..a23506b 100644
+index f1826eb..e0e009a 100644
 --- a/src/benchmark.cc
 +++ b/src/benchmark.cc
-@@ -308,6 +308,7 @@ void State::StartKeepRunning() {
-   started_ = true;
-   total_iterations_ = skipped() ? 0 : max_iterations;
-   if (BENCHMARK_BUILTIN_EXPECT(profiler_manager_ != nullptr, false)) {
-+    profiler_active_ = true;
-     profiler_manager_->AfterSetupStartWithState(*this);
+@@ -209,7 +209,8 @@ State::State(std::string name, IterationCount max_iters,
+       perf_counters_measurement_(perf_counters_measurement),
+       profiler_manager_(profiler_manager),
+       memory_manager_(memory_manager),
+-      memory_manager_active_(false) {
++      memory_manager_active_(false),
++      profiler_manager_active_(false) {
+   BM_CHECK(max_iterations != 0) << "At least one iteration must be run";
+   BM_CHECK_LT(thread_index_, threads_)
+       << "thread_index must be less than threads";
+@@ -284,6 +285,22 @@ void State::StopMemoryManager() {
    }
-   manager_->StartStopBarrier();
-@@ -317,7 +318,9 @@ void State::StartKeepRunning() {
  }
  
- void State::FinishKeepRunning() {
--  BM_CHECK(started_ && (!finished_ || skipped()));
-+  BM_CHECK(started_);
-+  // A second request for iterations must not stop timing or profiling again.
-+  if (finished_) return;
++void State::StartProfilerManager() {
++  if (BENCHMARK_BUILTIN_EXPECT(profiler_manager_ != nullptr, false)) {
++    BM_CHECK(!profiler_manager_active_);
++    profiler_manager_->AfterSetupStartWithState(*this);
++    profiler_manager_active_ = true;
++  }
++}
++
++void State::StopProfilerManager() {
++  if (BENCHMARK_BUILTIN_EXPECT(profiler_manager_ != nullptr, false)) {
++    BM_CHECK(profiler_manager_active_);
++    profiler_manager_->BeforeTeardownStopWithState(*this);
++    profiler_manager_active_ = false;
++  }
++}
++
+ void State::SkipWithMessage(const std::string& msg) {
+   skipped_ = internal::SkippedWithMessage;
+   {
+@@ -333,9 +350,7 @@ void State::StartKeepRunning() {
+   BM_CHECK(!started_ && !finished_);
+   started_ = true;
+   total_iterations_ = skipped() ? 0 : max_iterations;
+-  if (BENCHMARK_BUILTIN_EXPECT(profiler_manager_ != nullptr, false)) {
+-    profiler_manager_->AfterSetupStartWithState(*this);
+-  }
++  StartProfilerManager();
+   manager_->StartStopBarrier();
    if (!skipped()) {
-     PauseTiming();
-   }
-@@ -325,7 +328,12 @@ void State::FinishKeepRunning() {
+     ResumeTiming();
+@@ -353,8 +368,9 @@ void State::FinishKeepRunning() {
    total_iterations_ = 0;
    finished_ = true;
    manager_->StartStopBarrier();
 -  if (BENCHMARK_BUILTIN_EXPECT(profiler_manager_ != nullptr, false)) {
-+  FinishBenchmarkBody();
-+}
-+
-+void State::FinishBenchmarkBody() {
-+  if (profiler_active_) {
-+    profiler_active_ = false;
-     profiler_manager_->BeforeTeardownStopWithState(*this);
+-    profiler_manager_->BeforeTeardownStopWithState(*this);
++  // Already stopped if a skipped benchmark asks for iterations again.
++  if (profiler_manager_active_) {
++    StopProfilerManager();
    }
  }
+ 
 diff --git a/src/benchmark_api_internal.cc b/src/benchmark_api_internal.cc
-index f9c4990..e6ec602 100644
+index 0c9839f..df5ec74 100644
 --- a/src/benchmark_api_internal.cc
 +++ b/src/benchmark_api_internal.cc
-@@ -97,6 +97,7 @@ State BenchmarkInstance::Run(
-   State st(name_.function_name, iters, args_, thread_id, threads_, timer,
-            manager, perf_counters_measurement, profiler_manager);
+@@ -98,11 +98,15 @@ State BenchmarkInstance::Run(
+            manager, perf_counters_measurement, profiler_manager,
+            memory_manager);
    benchmark_.Run(st);
-+  st.FinishBenchmarkBody();
+-  // Ensure MemoryManager::Stop() runs even if the benchmark exited the loop
+-  // early (e.g. via break/return) without reaching FinishKeepRunning().
++  // Ensure MemoryManager::Stop() and ProfilerManager::BeforeTeardownStop() run
++  // even if the benchmark exited the loop early (e.g. via break/return) without
++  // reaching FinishKeepRunning().
+   if (st.memory_manager_active_) {
+     st.StopMemoryManager();
+   }
++  if (st.profiler_manager_active_) {
++    st.StopProfilerManager();
++  }
    return st;
  }
  

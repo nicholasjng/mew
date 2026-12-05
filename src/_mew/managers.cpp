@@ -28,7 +28,7 @@ void abort_with_type_error(const char* message) {
 class PyManager {
    public:
     explicit PyManager(nb::object obj) : py_(std::move(obj)) {}
-    virtual ~PyManager() {
+    ~PyManager() {
         nb::gil_scoped_acquire gil;
         py_.reset();
     }
@@ -41,6 +41,11 @@ class PyManager {
             mew_set_pending_abort(std::current_exception());
             return nb::none();
         }
+    }
+
+    // For the hooks a manager may leave out: None without one.
+    nb::object call_optional(const char* name) {
+        return nb::hasattr(py_, name) ? call(name) : nb::none();
     }
 
     nb::object py_;
@@ -78,9 +83,7 @@ class PyMemoryManager final : public benchmark::MemoryManager, public PyManager 
                 out.total_allocated_bytes = nb::cast<int64_t>(metrics["total_bytes"]);
             if (metrics.contains("net_heap_growth"))
                 out.net_heap_growth = nb::cast<int64_t>(metrics["net_heap_growth"]);
-        } catch (const nb::cast_error&) {
-            abort_with_type_error(kShape);
-        } catch (const nb::python_error&) {
+        } catch (const std::exception&) {
             abort_with_type_error(kShape);
         }
     }
@@ -102,7 +105,7 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         nb::gil_scoped_acquire gil;
         // A pause scope held open over the end of the loop: resume first, so the
         // manager always sees pause() and resume() in pairs.
-        if (paused_ && nb::hasattr(py_, "resume")) call("resume");
+        if (paused_) call_optional("resume");
         paused_ = false;
         active_ = false;
         call("before_teardown_stop");
@@ -114,27 +117,25 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         if (!active_) return;
         nb::gil_scoped_acquire gil;
         paused_ = true;
-        if (nb::hasattr(py_, "pause")) call("pause");
+        call_optional("pause");
     }
     void Resume() {
         if (!active_) return;
         nb::gil_scoped_acquire gil;
         paused_ = false;
-        if (nb::hasattr(py_, "resume")) call("resume");
+        call_optional("resume");
     }
 
     void GetResult(Result& out) override {
         nb::gil_scoped_acquire gil;
-        if (!nb::hasattr(py_, "get_result")) return;
-        nb::object r = call("get_result");
+        nb::object r = call_optional("get_result");
         if (r.is_none()) return;
         if (!nb::isinstance<nb::dict>(r)) return abort_with_type_error(kResultShape);
-        nb::dict summary = nb::borrow<nb::dict>(r);
         // GB only carries the text; the reporter decodes it. json.dumps' error
         // must not unwind through Google Benchmark.
         try {
             auto dumps = nb::module_::import_("json").attr("dumps");
-            out.json = nb::cast<std::string>(dumps(summary));
+            out.json = nb::cast<std::string>(dumps(r));
         } catch (const nb::python_error& e) {
             std::string reason = nb::cast<std::string>(nb::str(e.value()));
             abort_with_type_error((std::string(kResultShape) + ": " + reason).c_str());

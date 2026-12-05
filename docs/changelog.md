@@ -15,6 +15,10 @@ Until 1.0, minor releases may break the API.
 - `mew.results.load_macros(con)` defines DuckDB table macros on a connection: `mew_rows(src)` reads result files with `counters` and `memory` typed, even in an archive that never recorded them, and `mew_counters(src)` has a row per counter.
   The SQL ships as `mew/results.sql`, which the DuckDB CLI can `.read`. mew doesn't depend on DuckDB.
 
+### Changed
+
+- Google Benchmark is pinned to revision `7440d55` (v1.10.0-55).
+
 ## Version 0.5.0 (Dec 2, 2026)
 
 ### Breaking changes

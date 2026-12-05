@@ -35,15 +35,17 @@ void apply_options(benchmark::Benchmark* b, const nb::dict& options) {
     auto get = [&](const char* key) -> nb::handle {
         return options.contains(key) ? nb::handle(options[key]) : nb::handle();
     };
+    auto flag = [&](const char* key) {
+        nb::handle v = get(key);
+        return v && nb::cast<bool>(v);
+    };
     if (auto v = get("min_time")) b->MinTime(nb::cast<double>(v));
     if (auto v = get("min_warmup_time")) b->MinWarmUpTime(nb::cast<double>(v));
     if (auto v = get("iterations")) b->Iterations(nb::cast<benchmark::IterationCount>(v));
     if (auto v = get("repetitions")) b->Repetitions(nb::cast<int>(v));
-    if (auto v = get("use_real_time"); v && nb::cast<bool>(v)) b->UseRealTime();
-    if (auto v = get("use_manual_time"); v && nb::cast<bool>(v)) b->UseManualTime();
-    if (auto v = get("measure_process_cpu_time"); v && nb::cast<bool>(v)) {
-        b->MeasureProcessCPUTime();
-    }
+    if (flag("use_real_time")) b->UseRealTime();
+    if (flag("use_manual_time")) b->UseManualTime();
+    if (flag("measure_process_cpu_time")) b->MeasureProcessCPUTime();
     // GB accumulates: one Threads() call per count runs the benchmark once each.
     if (auto v = get("threads")) {
         for (nb::handle n : v) b->Threads(nb::cast<int>(n));
@@ -81,7 +83,7 @@ void register_registry(nb::module_& m) {
                         if (!e.matches(PyExc_Exception)) {
                             mew_set_pending_abort(std::current_exception());
                         }
-                    } catch (std::exception& e) {
+                    } catch (const std::exception& e) {
                         s.SkipWithError(e.what());
                     }
                 });

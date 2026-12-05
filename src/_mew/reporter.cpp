@@ -8,7 +8,6 @@
 #include <cstdio>
 #include <exception>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "abort.h"
@@ -59,9 +58,10 @@ nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versi
     nb::dict d;
     d["name"] = addressable_name(r);
     nb::str registered(r.run_name.function_name.c_str());
-    d["version"] = versions.contains(registered) ? nb::object(versions[registered]) : nb::none();
+    d["version"] = versions.get(registered, nb::none());
     // A copy per row: a reporter that edits one row's params must not edit the next.
-    d["params"] = params.contains(registered) ? params[registered].attr("copy")() : nb::dict();
+    nb::object case_params = params.get(registered, nb::none());
+    d["params"] = case_params.is_none() ? nb::dict() : case_params.attr("copy")();
     d["repetition"] = r.repetition_index;
     d["repetitions"] = r.repetitions;
     d["threads"] = r.threads;
@@ -192,26 +192,6 @@ class PyReporter : public BenchmarkReporter {
 
 void register_reporter(nb::module_& m) {
     m.def(
-        "warmup_free_threading",
-        [] {
-            // Attach one thread before Google Benchmark starts its workers.
-            nb::gil_scoped_release release;
-            std::thread worker([] { nb::gil_scoped_acquire acquire; });
-            worker.join();
-        },
-        "Attach one native thread to initialize free-threaded CPython state.");
-    m.def(
-        "cpu_info",
-        [] {
-            const auto& cpu = benchmark::CPUInfo::Get();
-            nb::dict d;
-            d["num_cpus"] = cpu.num_cpus;
-            d["cpu_scaling_enabled"] = cpu.scaling == benchmark::CPUInfo::ENABLED;
-            return d;
-        },
-        "CPU count, and whether frequency scaling was detected (sysfs on Linux, sysctl on macOS).");
-
-    m.def(
         "run_benchmarks",
         [](std::vector<std::string> argv, nb::object reporter, nb::dict run_context,
            nb::dict params, nb::dict versions, nb::object capture) {
@@ -247,7 +227,6 @@ void register_reporter(nb::module_& m) {
         "reporting through `reporter`.\n"
         "`params` maps a registered name to its case's parameters, and `versions` to\n"
         "its version, both stamped on its rows.\n"
-
         "`capture` (an active mew.runner.OutputCapture) is suspended around every\n"
         "reporter callback, so reporters write to the real stdout/stderr.\n"
         "Returns the number of benchmarks run.");

@@ -127,19 +127,28 @@ struct BatchIter {
     int64_t n;
 };
 
+// Google Benchmark must not be asked for iterations once its loop has finished,
+// as by a second `for _ in state`, since it would stop the timer and the managers again.
+bool loop_finished(const benchmark::State& s) {
+    return !s.in_timed_section() && !s.skipped() && s.iterations() > 0;
+}
+
 // Loop steps run through the iterator type slots: CPython calls them directly,
 // skipping the `__next__` lookup and nanobind's argument dispatch, which cost
 // about two thirds of an empty loop iteration. NULL without an exception set
 // ends the loop.
 PyObject* state_iternext(PyObject* self) {
+    auto* state = nb::inst_ptr<benchmark::State>(self);
     // Py_RETURN_NONE skips the reference count where None is immortal (3.12+).
-    if (nb::inst_ptr<benchmark::State>(self)->KeepRunning()) Py_RETURN_NONE;
+    if (!loop_finished(*state) && state->KeepRunning()) Py_RETURN_NONE;
     return nullptr;
 }
 
 PyObject* batch_iternext(PyObject* self) {
     BatchIter* it = nb::inst_ptr<BatchIter>(self);
-    if (it->state->KeepRunningBatch(it->n)) return PyLong_FromLongLong(it->n);
+    if (!loop_finished(*it->state) && it->state->KeepRunningBatch(it->n)) {
+        return PyLong_FromLongLong(it->n);
+    }
     return nullptr;
 }
 
