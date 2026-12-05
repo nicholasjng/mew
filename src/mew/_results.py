@@ -13,17 +13,11 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
-from operator import itemgetter
 from pathlib import Path
 from typing import Any, Literal, TextIO, cast
 
 from mew._console import overflow, warn
-from mew._paths import (
-    NoMatchError,
-    Where,
-    format_path,
-    row_matches,
-)
+from mew._paths import NoMatchError, Where, format_path, lookup, row_matches
 from mew._typing import BenchmarkResult
 
 # Stamped onto every row so each one stands alone, in JSON and JSONL alike.
@@ -192,19 +186,15 @@ def _counter(row: dict[str, Any], name: str) -> dict[str, Any] | None:
 
 
 def _metric_value(row: dict[str, Any], metric: str) -> Any:
-    """Look up ``metric`` in a row. Dotted metrics traverse one nested level.
+    """Look up ``metric`` in a row, ``None`` where the row has no value for it.
 
     Counters are a list of ``{"name", "value"}`` records, so a counter is found
-    by name. ``memory`` is a mapping.
+    by name, whose dots don't nest. ``memory`` is a mapping.
     """
-    head, sep, tail = metric.partition(".")
-    value = row.get(head)
-    if not sep:
-        return value
-    if head == "counters":
-        counter = _counter(row, tail)
+    if (name := counter_name(metric)) is not None:
+        counter = _counter(row, name)
         return counter.get("value") if counter is not None else None
-    return value.get(tail) if isinstance(value, dict) else None
+    return lookup(row, tuple(metric.split(".", 1)))[1]
 
 
 def _number(value: Any, row: dict[str, Any], metric: str) -> float:
@@ -298,26 +288,21 @@ def _group_by_run(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[dict
     skipped ones included, so ``mew show``, ``mew log`` and ``mew compare`` see
     the same runs.
     """
-    # sorted() is stable, so each run's rows keep their file order. Keyed once per row.
-    keyed = sorted(((run_key(r), r) for r in rows), key=itemgetter(0))
-    return {k: [r for _, r in g] for k, g in groupby(keyed, key=itemgetter(0))}
+    runs: defaultdict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        runs[run_key(r)].append(r)  # in file order
+    return dict(sorted(runs.items()))
 
 
-def _pooled_rows(path: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """All of a file's rows, one sample however many runs appended them.
-
-    Warns on stderr when the runs came from different machines, interpreters,
-    mew versions or commits: their repetitions would mix environments.
-    """
-    if not rows:
-        raise ValueError(f"{path}: no measurements in file")
+def _warn_pooled_skew(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Warn on stderr when the runs a file pools came from different machines,
+    interpreters, mew versions or commits: their repetitions would mix environments."""
     runs = list(_group_by_run(rows).values())
     if len(runs) > 1:
         for field in (*SKEW_FIELDS, "python", "commit"):
             values = {_shown(_skew_value(r[0], field)) for r in runs}
             if len(values) > 1:
                 warn(f"{path}: pooled runs differ in {field}: {', '.join(sorted(values))}")
-    return rows
 
 
 def _shown(value: Any) -> str:
@@ -327,11 +312,8 @@ def _shown(value: Any) -> str:
 
 def _skew_value(row: dict[str, Any], field: str) -> Any:
     """A context value pooled runs should share. ``commit`` is the VCS commit."""
-    context = row.get("context") or {}
-    if field == "commit":
-        vcs = context.get("vcs")
-        return vcs.get("commit") if isinstance(vcs, dict) else None
-    return context.get(field)
+    path = ("context", "vcs", "commit") if field == "commit" else ("context", field)
+    return lookup(row, path)[1]
 
 
 def load_column(
@@ -346,7 +328,11 @@ def load_column(
     a caller can tell a skipped benchmark from a missing one. Only the rows
     ``where`` matches count, and only their runs pool.
     """
-    selected = _pooled_rows(path, read_rows(path, where))
+    # Every run in the file pools into one sample.
+    selected = read_rows(path, where)
+    if not selected:
+        raise ValueError(f"{path}: no measurements in file")
+    _warn_pooled_skew(path, selected)
     measured = [r for r in selected if _is_measurement_row(r)]
     if not measured:
         raise ValueError(f"{path}: no measurements, only skipped rows")

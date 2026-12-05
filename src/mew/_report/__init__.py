@@ -361,14 +361,14 @@ def _points(members: list[int], infos: list[_Run]) -> list[_Point]:
         k = ("c", info.commit) if info.commit and not info.dirty else ("r", g)
         if k not in pts:
             pts[k] = _Point(
-                [],
-                info.commit,
-                info.subject,
-                info.dirty,
-                info.off,
-                info.ci,
-                info.key,
-                info.committed,
+                runs=[],
+                commit=info.commit,
+                subject=info.subject,
+                dirty=info.dirty,
+                off=info.off,
+                ci=info.ci,
+                key=info.key,
+                committed=info.committed,
             )
         pts[k].runs.append(g)
         if info.name and info.name not in pts[k].names:
@@ -549,6 +549,89 @@ def _read(path: Path, where: Where) -> tuple[list[_RunData], dict[str, Any], set
     return [runs[k] for k in sorted(runs)], formats, memory
 
 
+def _base_point(points: list[_Point], usable: list[bool], base_ci: int | None) -> int | None:
+    """The machine's first usable point at or after the history index ``base_ci``,
+    else its newest usable one on the history, or ``None`` without ``base_ci``."""
+    if base_ci is None:
+        return None
+    on = [(i, ci) for i, p in enumerate(points) if usable[i] and (ci := p.ci) is not None]
+    return next((i for i, ci in on if ci >= base_ci), on[-1][0] if on else None)
+
+
+def _gather(
+    points: list[_Point],
+    runs: list[_RunData],
+    metrics: list[dict[str, Any]],
+    versions: dict[str, int],
+) -> tuple[dict[str, dict[str, list[list[float]]]], dict[str, list[int | None]]]:
+    """Per benchmark, its values per metric and point, and its version per point.
+
+    A version is its index in ``versions``, which this adds the new ones to.
+    """
+    n = len(points)
+    raw: dict[str, dict[str, list[list[float]]]] = {}
+    vers: dict[str, list[int | None]] = {}
+    for pos, p in enumerate(points):
+        for g in p.runs:
+            for name, v in runs[g].versions.items():
+                if name not in vers:
+                    vers[name] = [None] * n
+                    raw[name] = {m["key"]: [[] for _ in range(n)] for m in metrics}
+                vers[name][pos] = None if v is None else versions.setdefault(v, len(versions))
+                for key, xs in runs[g].values.get(name, {}).items():
+                    raw[name][key][pos].extend(xs)
+    return raw, vers
+
+
+def _series(
+    name: str,
+    vals: list[list[float]],
+    vers: list[int | None],
+    usable: list[bool],
+    gate: RegressionConfig,
+    direction: str | None,
+) -> tuple[dict[str, Any], list[float | None]]:
+    """One benchmark's series of one metric, as the page draws it, and its point medians."""
+    meds = [statistics.median(v) if v else None for v in vals]
+    sd = noise(meds, vers, usable)
+    # A stricter allowlist rule finds smaller steps; a looser one marks them allowed.
+    threshold = gate.default_threshold / 100
+    rule = gate.find_rule(name)
+    least = min(threshold, rule.threshold / 100) if rule else threshold
+    steps = find_steps(meds, vers, usable, least, sd)
+    entry: dict[str, Any] = {
+        "m": [_sig(x) for x in meds],
+        "lo": _band(meds, [min(v) if v else None for v in vals]),
+        "hi": _band(meds, [max(v) if v else None for v in vals]),
+        "v": vers,
+        "steps": _gate(steps, name, direction, gate),
+        "noise": None if sd is None else round(sd, 4),
+    }
+    if rule:
+        limit = rule.threshold if math.isfinite(rule.threshold) else None
+        entry["rule"] = [limit, rule.reason]
+    return entry, meds
+
+
+def _point_data(p: _Point, infos: list[_Run], chain_start: int) -> dict[str, Any]:
+    """A point as the page reads it. ``ci`` counts from the history slice's first commit."""
+    return {
+        "c": p.commit,
+        "s": p.subject,
+        "d": infos[p.runs[-1]].date[:16].replace("T", " "),
+        "t": None
+        if p.committed is None
+        else time.strftime("%Y-%m-%d %H:%M", time.gmtime(p.committed)),
+        "n": ", ".join(p.names),
+        "k": len(p.runs),
+        "dirty": p.dirty,
+        "ci": None if p.ci is None else p.ci - chain_start,
+        "off": p.off,
+        "rw": any(infos[g].rewritten for g in p.runs),
+        "ids": [infos[g].id for g in p.runs],
+    }
+
+
 def build(
     path: Path,
     cfg: Config,
@@ -583,25 +666,10 @@ def build(
     machines = []
     for label, members in sorted(by_machine.items(), key=lambda kv: -len(kv[1])):
         points = _points(members, infos)
-        n = len(points)
         # Dirty or off the history (a branch): drawn, but not part of the history's steps.
         usable = [not p.dirty and not p.off for p in points]
-        base = None
-        if base_ci is not None:
-            on = [(i, ci) for i, p in enumerate(points) if usable[i] and (ci := p.ci) is not None]
-            # Past the machine's newest point, that point.
-            base = next((i for i, ci in on if ci >= base_ci), on[-1][0] if on else None)
-        raw: dict[str, dict[str, list[list[float]]]] = {}
-        vers: dict[str, list[int | None]] = {}
-        for pos, p in enumerate(points):
-            for g in p.runs:
-                for name, v in runs[g].versions.items():
-                    if name not in vers:
-                        vers[name] = [None] * n
-                        raw[name] = {m["key"]: [[] for _ in range(n)] for m in metrics}
-                    vers[name][pos] = None if v is None else versions.setdefault(v, len(versions))
-                    for key, xs in runs[g].values.get(name, {}).items():
-                        raw[name][key][pos].extend(xs)
+        base = _base_point(points, usable, base_ci)
+        raw, vers = _gather(points, runs, metrics, versions)
         bench: dict[str, dict[str, Any]] = {}
         index: dict[str, list[float | None]] = {}
         bases: dict[str, int | None] = {}
@@ -611,47 +679,16 @@ def build(
                 vals = raw[name][m["key"]]
                 if not any(vals):
                     continue
-                meds = [statistics.median(v) if v else None for v in vals]
+                entry, meds = _series(name, vals, vers[name], usable, gate, m["dir"])
                 for_index.append((meds, vers[name]))
-                sd = noise(meds, vers[name], usable)
-                # A stricter allowlist rule finds smaller steps; a looser one marks them allowed.
-                rule = gate.find_rule(name)
-                least = min(threshold, rule.threshold / 100) if rule else threshold
-                steps = find_steps(meds, vers[name], usable, least, sd)
-                entry: dict[str, Any] = {
-                    "m": [_sig(x) for x in meds],
-                    "lo": _band(meds, [min(v) if v else None for v in vals]),
-                    "hi": _band(meds, [max(v) if v else None for v in vals]),
-                    "v": vers[name],
-                    "steps": _gate(steps, name, m["dir"], gate),
-                    "noise": None if sd is None else round(sd, 4),
-                }
-                if rule:
-                    limit = rule.threshold if math.isfinite(rule.threshold) else None
-                    entry["rule"] = [limit, rule.reason]
                 bench.setdefault(name, {})[m["key"]] = entry
-            index[m["key"]], bases[m["key"]] = suite_index(for_index, n, m["dir"], usable, base)
+            index[m["key"]], bases[m["key"]] = suite_index(
+                for_index, len(points), m["dir"], usable, base
+            )
         machines.append(
             {
                 "label": label,
-                "points": [
-                    {
-                        "c": p.commit,
-                        "s": p.subject,
-                        "d": infos[p.runs[-1]].date[:16].replace("T", " "),
-                        "t": None
-                        if p.committed is None
-                        else time.strftime("%Y-%m-%d %H:%M", time.gmtime(p.committed)),
-                        "n": ", ".join(p.names),
-                        "k": len(p.runs),
-                        "dirty": p.dirty,
-                        "ci": None if p.ci is None else p.ci - chain_start,
-                        "off": p.off,
-                        "rw": any(infos[g].rewritten for g in p.runs),
-                        "ids": [infos[g].id for g in p.runs],
-                    }
-                    for p in points
-                ],
+                "points": [_point_data(p, infos, chain_start) for p in points],
                 "bench": bench,
                 "index": index,
                 "base": bases,
