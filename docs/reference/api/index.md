@@ -14,6 +14,7 @@ The [result format](../results.md) documents the rows every reporter receives.
 | Read result files or compare them | {func}`mew.results.read_results`, {func}`mew.compare.compare` |
 | Record a revision or workload metadata | {func}`mew.vcs_context`, the `context` argument of {func}`mew.run` |
 | Apply a regression threshold | {class}`mew.regressions.RegressionConfig` |
+| Annotate benchmarks, results and managers | {mod}`mew.typing` |
 
 ```{toctree}
 :maxdepth: 1
@@ -29,12 +30,13 @@ context
 registry
 config
 regressions
+typing
 ```
 
 ## Top-level re-exports
 
 The names below are importable directly from `mew`.
-Result files are read with `mew.results`, compared with `mew.compare`, regression rules in `mew.regressions`, and profiler implementations in `mew.cpu` and `mew.memory`.
+Result files are read with `mew.results`, compared with `mew.compare`, regression rules in `mew.regressions`, profiler implementations in `mew.cpu` and `mew.memory`, and types for annotations in [`mew.typing`](typing.md).
 
 ```{eval-rst}
 .. currentmodule:: mew
@@ -45,19 +47,12 @@ Result files are read with `mew.results`, compared with `mew.compare`, regressio
    parametrize
    grid
    State
-   BenchmarkFn
-   MemoryManager
-   ProfilerManager
    run
    Reporter
    RichReporter
    JSONReporter
    JSONLReporter
    Terminal
-   BenchmarkResult
-   RunInfo
-   SkipInfo
-   MemoryMetrics
    CounterFlags
    CounterOneK
    Registry
@@ -68,8 +63,6 @@ Result files are read with `mew.results`, compared with `mew.compare`, regressio
    vcs_context
    machine_context
 ```
-
-{data}`mew.ProfilerSummary` describes the JSON-serializable mapping returned by {meth}`mew.ProfilerManager.get_result`.
 
 ## Build information
 

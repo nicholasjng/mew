@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mew._console import fmt_bytes, warn
-from mew._typing import MemoryManager, MemoryMetrics
+from mew.typing import MemoryManager, MemoryMetrics
 
 if TYPE_CHECKING:
     from memray import Tracker

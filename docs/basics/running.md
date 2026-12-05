@@ -73,7 +73,7 @@ Repetitions show that drift, as explained in [trusting the numbers](reliability.
 ## Options per benchmark
 
 The same options can be set on the decorator, together with `iterations` and `threads`.
-{class}`mew.api.BenchmarkOptions` lists them all:
+{class}`mew.typing.BenchmarkOptions` lists them all:
 
 ```python
 @mew.benchmark(iterations=100)

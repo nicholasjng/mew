@@ -54,11 +54,11 @@ PauseScope\.__exit__:
         \doc
 
 \bregister_memory_manager$:
-    \import mew._typing
-    def register_memory_manager(manager: mew._typing.MemoryManager) -> None:
+    \import mew.typing
+    def register_memory_manager(manager: mew.typing.MemoryManager) -> None:
         \doc
 
 \bregister_profiler_manager$:
-    \import mew._typing
-    def register_profiler_manager(manager: mew._typing.ProfilerManager) -> None:
+    \import mew.typing
+    def register_profiler_manager(manager: mew.typing.ProfilerManager) -> None:
         \doc

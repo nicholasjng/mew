@@ -10,8 +10,8 @@ from math import isfinite
 from typing import TYPE_CHECKING, Any, TypeGuard, cast
 
 from mew._console import overflow, plural
-from mew._typing import BenchmarkOptions
 from mew.machine import _gil_enabled
+from mew.typing import BenchmarkOptions
 
 if TYPE_CHECKING:
     from mew._registry import Entry

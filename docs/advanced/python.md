@@ -84,9 +84,12 @@ A reporter is any object with `report_context()` and `report_results()` methods.
 This one keeps the results in memory:
 
 ```python
+from mew.typing import BenchmarkResult
+
+
 class Collector:
     def __init__(self):
-        self.rows: list[mew.BenchmarkResult] = []
+        self.rows: list[BenchmarkResult] = []
 
     def report_context(self, context):
         pass

@@ -60,4 +60,4 @@ A path is stored as its string and a tuple as a list.
 Floats keep NaN and infinity as `NaN` and `Infinity`, as Python's `json` writes them.
 DuckDB and Python read them back, but `jq` turns them into `null` and the largest finite double.
 
-See {class}`mew.BenchmarkResult` for the typed definition.
+See {class}`mew.typing.BenchmarkResult` for the typed definition.

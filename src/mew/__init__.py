@@ -14,16 +14,6 @@ from mew._core import (
     unregister_profiler_manager as _unregister_profiler_manager,
 )
 from mew._registry import REGISTRY, Entry, Registry
-from mew._typing import (
-    BenchmarkFn,
-    BenchmarkResult,
-    MemoryManager,
-    MemoryMetrics,
-    ProfilerManager,
-    ProfilerSummary,
-    RunInfo,
-    SkipInfo,
-)
 from mew.api import benchmark, grid, parametrize
 from mew.machine import machine_context, vcs_context
 from mew.reporter import (
@@ -46,22 +36,14 @@ __all__ = [
     "BENCHMARK_COMMIT",
     "BENCHMARK_VERSION",
     "REGISTRY",
-    "BenchmarkFn",
-    "BenchmarkResult",
     "CounterFlags",
     "CounterOneK",
     "Entry",
     "JSONLReporter",
     "JSONReporter",
-    "MemoryManager",
-    "MemoryMetrics",
-    "ProfilerManager",
-    "ProfilerSummary",
     "Registry",
     "Reporter",
     "RichReporter",
-    "RunInfo",
-    "SkipInfo",
     "State",
     "Terminal",
     "__version__",

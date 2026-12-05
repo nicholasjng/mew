@@ -9,6 +9,8 @@ Until 1.0, minor releases may break the API.
 
 - `mew.regressions.render_panel()` is gone. It formatted `mew compare`'s regression panel, which `compare()` prints; `RegressionConfig.evaluate()` still classifies a delta.
 - `compare(console=)` is `compare(terminal=)`, as `RichReporter(terminal=)` names the same `mew.Terminal`.
+- mew's types live in the new public module `mew.typing`, as NumPy's do in `numpy.typing`, and are no longer exported from `mew`: `BenchmarkFn`, `BenchmarkResult`, `MemoryManager`, `MemoryMetrics`, `ProfilerManager`, `ProfilerSummary`, `RunInfo` and `SkipInfo`.
+  `BenchmarkOptions` is there too.
 
 ### Added
 

@@ -11,10 +11,10 @@ import pytest
 from _helpers import Capture
 
 import mew
-from mew import BenchmarkResult
 from mew._console import Terminal, human_readable
 from mew.reporter import JSONLReporter, JSONReporter, RichReporter, _Fanout
 from mew.results import read_results
+from mew.typing import BenchmarkResult
 
 
 def _run_one(reporter):

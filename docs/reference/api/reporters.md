@@ -4,7 +4,7 @@ A reporter implements `report_context(context)` and `report_results(results)`, w
 Callbacks arrive on the main thread.
 Pass a list to `run(reporter=[...])` to use several, which are called in order.
 `run()` finalizes every reporter when it ends, and a callback exception stops the run.
-Rows are {class}`BenchmarkResult` dictionaries in the [result format](../results.md).
+Rows are {class}`mew.typing.BenchmarkResult` dictionaries in the [result format](../results.md).
 
 `RichReporter(show_repetitions=False)` hides repeated rows from the terminal, and `show_memory=True` and `show_cpu=True` add profiling summaries.
 Its width comes from `COLUMNS`, else the terminal, else 80 columns.
@@ -13,15 +13,6 @@ Its width comes from `COLUMNS`, else the terminal, else 80 columns.
 
 ```{eval-rst}
 .. currentmodule:: mew
-
-.. autoclass:: BenchmarkResult
-   :no-members:
-
-.. autoclass:: RunInfo
-   :no-members:
-
-.. autoclass:: SkipInfo
-   :no-members:
 
 .. autoclass:: Reporter
    :no-members:

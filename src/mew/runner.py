@@ -33,9 +33,9 @@ from mew._options import (
 )
 from mew._registry import REGISTRY, Entry, longest_row_name, selected_cases
 from mew._results import encode_context
-from mew._typing import MemoryManager, ProfilerManager
 from mew.machine import machine_context, vcs_context
 from mew.reporter import Reporter, RichReporter, _Fanout
+from mew.typing import MemoryManager, ProfilerManager
 
 __all__ = ["run"]
 

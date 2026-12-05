@@ -10,7 +10,7 @@ from typing import Protocol, TypeVar, cast
 
 from mew._paths import parse_where
 from mew._results import _group_by_run, _is_measurement_row, _run_block, read_rows
-from mew._typing import BenchmarkResult
+from mew.typing import BenchmarkResult
 
 __all__ = ["RunSummary", "load_macros", "read_results", "run_summaries"]
 

@@ -1,4 +1,4 @@
-"""Types and protocols of mew's public API."""
+"""Types and protocols for annotating benchmarks, reading results and writing managers."""
 
 from __future__ import annotations
 
@@ -15,6 +15,18 @@ from typing import (
 )
 
 from mew._core import State
+
+__all__ = [
+    "BenchmarkFn",
+    "BenchmarkOptions",
+    "BenchmarkResult",
+    "MemoryManager",
+    "MemoryMetrics",
+    "ProfilerManager",
+    "ProfilerSummary",
+    "RunInfo",
+    "SkipInfo",
+]
 
 
 class RunInfo(TypedDict):
@@ -176,6 +188,14 @@ class MemoryMetrics(TypedDict):
 
 # Mapping, so a TypedDict such as mew.cpu.CpuProfile matches; at runtime, a dict.
 ProfilerSummary: TypeAlias = Mapping[str, Any]
+"""The summary a :class:`ProfilerManager` returns from ``get_result()``.
+
+It lands in each row's ``cpu_profile`` block, an empty one included. It must be a
+``dict``, a TypedDict such as :class:`mew.cpu.CpuProfile` included: another mapping
+fails the run with ``TypeError``. Keys are strings and values anything
+:func:`json.dumps` accepts, ``None`` included. A value it rejects, such as a NumPy
+integer, fails the run with ``TypeError``.
+"""
 
 
 @runtime_checkable
@@ -297,7 +317,7 @@ class ProfilerManager(Protocol):
 
 @runtime_checkable
 class BenchmarkFn(Protocol):
-    """A benchmark function, called with a :class:`State` and its case's parameters.
+    """A benchmark function, called with a :class:`mew.State` and its case's parameters.
 
     A case of a family from :func:`mew.parametrize` passes
     its parameters as keyword arguments. A plain benchmark gets none.

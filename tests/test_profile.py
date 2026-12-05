@@ -17,6 +17,7 @@ import pytest
 from _helpers import Capture
 
 import mew
+from mew.typing import MemoryManager, ProfilerManager
 
 _MEMORY = {"peak_bytes": 1024, "total_bytes": 2048, "total_allocations": 5, "net_heap_growth": 512}
 _REQUIRED_MEMORY = {"peak_bytes": 1024, "total_allocations": 5}
@@ -28,7 +29,7 @@ _PROFILE = {
 }
 
 
-class FakeMemoryManager(mew.MemoryManager):
+class FakeMemoryManager(MemoryManager):
     """Memory manager returning ``result`` from stop(), so the stamp path is
     testable without memray. ``calls`` logs each hook."""
 
@@ -44,7 +45,7 @@ class FakeMemoryManager(mew.MemoryManager):
         return self.result
 
 
-class FakeProfilerManager(mew.ProfilerManager):
+class FakeProfilerManager(ProfilerManager):
     """Profiler manager returning ``result`` from get_result(), standing in for a
     sampler. ``calls`` logs each hook."""
 
@@ -68,7 +69,7 @@ class FakeProfilerManager(mew.ProfilerManager):
         return self.result
 
 
-class _RequiredHooksOnly(mew.ProfilerManager):
+class _RequiredHooksOnly(ProfilerManager):
     """A profiler manager without the optional get_result(), pause() and resume()."""
 
     def after_setup_start(self) -> None:
@@ -910,7 +911,7 @@ def test_body_frame_finds_the_benchmark_when_the_loop_is_in_a_helper():
 
     from mew.api import _body_frame
 
-    class Probe(mew.MemoryManager):
+    class Probe(MemoryManager):
         def __init__(self):
             self.seen = []
 

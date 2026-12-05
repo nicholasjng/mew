@@ -19,7 +19,7 @@ from mew._core import State
 from mew._options import normalize_options
 from mew._registry import REGISTRY, Entry, project_root
 from mew._results import encode_param
-from mew._typing import BenchmarkFn, BenchmarkOptions
+from mew.typing import BenchmarkFn, BenchmarkOptions
 
 
 def _format_id_value(value: Any) -> str:
@@ -234,7 +234,7 @@ def benchmark(
         decorators. Set it to keep history across a refactor, or to mark a
         change in code the function calls, which the hash doesn't cover.
     **options
-        Google Benchmark options, see :class:`~mew.api.BenchmarkOptions`.
+        Google Benchmark options, see :class:`~mew.typing.BenchmarkOptions`.
 
     Returns
     -------

@@ -18,7 +18,7 @@ from typing import Any, Literal, TextIO, cast
 
 from mew._console import overflow, warn
 from mew._paths import NoMatchError, Where, format_path, lookup, row_matches
-from mew._typing import BenchmarkResult
+from mew.typing import BenchmarkResult
 
 # Stamped onto every row so each one stands alone, in JSON and JSONL alike.
 ROW_STAMP_FIELDS = ("run", "context")
