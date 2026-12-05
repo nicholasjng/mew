@@ -46,29 +46,10 @@ index 43e693d..b2f892b 100644
  
    struct PerFamilyRunReports {
 diff --git a/src/benchmark_runner.cc b/src/benchmark_runner.cc
-index 671de4d..1ad02b0 100644
+index 9ebc3d5..65b8cab 100644
 --- a/src/benchmark_runner.cc
 +++ b/src/benchmark_runner.cc
-@@ -83,11 +83,27 @@ constexpr IterationCount kMaxIterations = 1000000000000;
- const double kDefaultMinTime =
-     std::strtod(::benchmark::kDefaultMinTimeStr, /*p_end*/ nullptr);
- 
-+// Drives a MemoryManager from the ProfilerManager hooks, so it measures only
-+// the benchmark loop, not fixture setup or code before and after the loop.
-+class MemoryLoopScope : public ProfilerManager {
-+ public:
-+  explicit MemoryLoopScope(MemoryManager* mm) : mm_(mm) {}
-+
-+  void AfterSetupStart() override { mm_->Start(); }
-+  void BeforeTeardownStop() override { mm_->Stop(result); }
-+
-+  MemoryManager::Result result;
-+
-+ private:
-+  MemoryManager* mm_;
-+};
-+
- BenchmarkReporter::Run CreateRunReport(
+@@ -87,7 +87,8 @@ BenchmarkReporter::Run CreateRunReport(
      const benchmark::internal::BenchmarkInstance& b,
      const internal::ThreadManager::Result& results,
      const MemoryManager::Result& memory_result, double seconds,
@@ -78,7 +59,7 @@ index 671de4d..1ad02b0 100644
    // Create report about this benchmark run.
    BenchmarkReporter::Run report;
  
-@@ -117,6 +133,7 @@ BenchmarkReporter::Run CreateRunReport(
+@@ -117,6 +118,7 @@ BenchmarkReporter::Run CreateRunReport(
      report.complexity_lambda = b.complexity_lambda();
      report.statistics = &b.statistics();
      report.counters = results.counters;
@@ -86,68 +67,27 @@ index 671de4d..1ad02b0 100644
  
      report.memory_result = memory_result;
      report.allocs_per_iter =
-@@ -465,36 +482,40 @@ void BenchmarkRunner::RunWarmUp() {
-   }
- }
- 
--MemoryManager::Result BenchmarkRunner::RunMemoryManager(
--    IterationCount memory_iterations) {
-+// Runs one memory or profiler pass and returns the iterations it ran.
-+IterationCount BenchmarkRunner::RunManagerPass(IterationCount pass_iters,
-+                                               ProfilerManager* pm,
-+                                               PerfCountersMeasurement* pcm) {
-   std::unique_ptr<internal::ThreadManager> manager;
-   manager.reset(new internal::ThreadManager(1));
-   b.Setup();
--  memory_manager->Start();
--  RunInThread(&b, memory_iterations, 0, manager.get(),
--              // memory manager doesn't use perf counters
--              /*perf_counters_measurement=*/nullptr,
--              /*profiler_manager=*/nullptr);
--  MemoryManager::Result memory_result;
--  memory_manager->Stop(memory_result);
-+  RunInThread(&b, pass_iters, 0, manager.get(), pcm, pm);
-+  IterationCount iterations;
-   {
-     MutexLock l(manager->GetBenchmarkMutex());
--    memory_result.memory_iterations = manager->results.iterations;
-+    iterations = manager->results.iterations;
-   }
-   manager.reset();
-   b.Teardown();
--  return memory_result;
-+  return iterations;
+@@ -505,7 +507,8 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+   return memory_result;
  }
  
 -void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
--  std::unique_ptr<internal::ThreadManager> manager;
--  manager.reset(new internal::ThreadManager(1));
--  b.Setup();
--  RunInThread(&b, profile_iterations, 0, manager.get(),
--              /*perf_counters_measurement_ptr=*/nullptr,
--              /*profiler_manager=*/profiler_manager);
--  manager.reset();
--  b.Teardown();
-+MemoryManager::Result BenchmarkRunner::RunMemoryManager(
-+    IterationCount memory_iterations) {
-+  MemoryLoopScope scope(memory_manager);
-+  // Includes any overshoot from KeepRunningBatch(). The memory manager
-+  // doesn't use perf counters.
-+  scope.result.memory_iterations =
-+      RunManagerPass(memory_iterations, &scope, /*pcm=*/nullptr);
-+  return scope.result;
-+}
-+
 +ProfilerManager::Result BenchmarkRunner::RunProfilerManager(
 +    IterationCount profile_iterations) {
-+  RunManagerPass(profile_iterations, profiler_manager, /*pcm=*/nullptr);
+   std::unique_ptr<internal::ThreadManager> manager;
+   manager.reset(new internal::ThreadManager(1));
+   b.Setup();
+@@ -514,6 +517,9 @@ void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
+               /*profiler_manager=*/profiler_manager);
+   manager.reset();
+   b.Teardown();
 +  ProfilerManager::Result profile_result;
 +  profiler_manager->GetResult(profile_result);
 +  return profile_result;
  }
  
  void BenchmarkRunner::DoOneRepetition() {
-@@ -555,17 +576,19 @@ void BenchmarkRunner::DoOneRepetition() {
+@@ -574,17 +580,19 @@ void BenchmarkRunner::DoOneRepetition() {
      memory_result = RunMemoryManager(memory_iterations);
    }
  
@@ -170,16 +110,11 @@ index 671de4d..1ad02b0 100644
    if (reports_for_family != nullptr) {
      ++reports_for_family->num_runs_done;
 diff --git a/src/benchmark_runner.h b/src/benchmark_runner.h
-index 9a2231a..9ac94ee 100644
+index 9a2231a..d8dbc83 100644
 --- a/src/benchmark_runner.h
 +++ b/src/benchmark_runner.h
-@@ -105,9 +105,12 @@ class BenchmarkRunner {
-   };
-   IterationResults DoNIterations();
+@@ -107,7 +107,7 @@ class BenchmarkRunner {
  
-+  IterationCount RunManagerPass(IterationCount pass_iters, ProfilerManager* pm,
-+                                PerfCountersMeasurement* pcm);
-+
    MemoryManager::Result RunMemoryManager(IterationCount memory_iterations);
  
 -  void RunProfilerManager(IterationCount profile_iterations);

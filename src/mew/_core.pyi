@@ -5,9 +5,9 @@ import types
 from collections.abc import Callable, Sequence
 from typing import Self
 
-BENCHMARK_COMMIT: str = "e3dbee683edba9cc274ae5320f54923184c4b466"
+BENCHMARK_COMMIT: str = "7440d55e581abea0a69bc29967df8b0dd9a66b97"
 
-BENCHMARK_VERSION: str = "v1.10.0-36-ge3dbee68+mew"
+BENCHMARK_VERSION: str = "v1.10.0-55-g7440d55e+mew"
 
 def warmup_free_threading() -> None:
     """Attach one native thread to initialize free-threaded CPython state."""

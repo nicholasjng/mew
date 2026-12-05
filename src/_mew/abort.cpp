@@ -9,16 +9,16 @@ std::exception_ptr g_pending;
 }  // namespace
 
 void mew_set_pending_abort(std::exception_ptr p) {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    std::lock_guard lock(g_mutex);
     if (!g_pending) g_pending = std::move(p);
 }
 
 bool mew_abort_pending() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return (bool)(g_pending);
+    std::lock_guard lock(g_mutex);
+    return g_pending != nullptr;
 }
 
 std::exception_ptr mew_take_pending_abort() {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    std::lock_guard lock(g_mutex);
     return std::exchange(g_pending, nullptr);
 }

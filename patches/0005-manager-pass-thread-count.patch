@@ -1,8 +1,8 @@
 diff --git a/src/benchmark_api_internal.cc b/src/benchmark_api_internal.cc
-index e6ec602..c633c25 100644
+index df5ec74..4eef43d 100644
 --- a/src/benchmark_api_internal.cc
 +++ b/src/benchmark_api_internal.cc
-@@ -90,28 +90,28 @@ BenchmarkInstance::BenchmarkInstance(benchmark::Benchmark* benchmark,
+@@ -90,11 +90,11 @@ BenchmarkInstance::BenchmarkInstance(benchmark::Benchmark* benchmark,
  }
  
  State BenchmarkInstance::Run(
@@ -11,12 +11,13 @@ index e6ec602..c633c25 100644
 +    IterationCount iters, int thread_id, int threads,
 +    internal::ThreadTimer* timer, internal::ThreadManager* manager,
      internal::PerfCountersMeasurement* perf_counters_measurement,
-     ProfilerManager* profiler_manager) const {
+     ProfilerManager* profiler_manager, MemoryManager* memory_manager) const {
 -  State st(name_.function_name, iters, args_, thread_id, threads_, timer,
 +  State st(name_.function_name, iters, args_, thread_id, threads, timer,
-            manager, perf_counters_measurement, profiler_manager);
+            manager, perf_counters_measurement, profiler_manager,
+            memory_manager);
    benchmark_.Run(st);
-   st.FinishBenchmarkBody();
+@@ -110,17 +110,17 @@ State BenchmarkInstance::Run(
    return st;
  }
  
@@ -39,10 +40,10 @@ index e6ec602..c633c25 100644
      teardown_(st);
    }
 diff --git a/src/benchmark_api_internal.h b/src/benchmark_api_internal.h
-index 0dd950c..08b8a0e 100644
+index af9c9f5..159c337 100644
 --- a/src/benchmark_api_internal.h
 +++ b/src/benchmark_api_internal.h
-@@ -41,14 +41,16 @@ class BenchmarkInstance {
+@@ -42,14 +42,16 @@ class BenchmarkInstance {
    double min_warmup_time() const { return min_warmup_time_; }
    IterationCount iterations() const { return iterations_; }
    int threads() const { return threads_; }
@@ -61,13 +62,13 @@ index 0dd950c..08b8a0e 100644
 +  State Run(IterationCount iters, int thread_id, int threads,
 +            internal::ThreadTimer* timer, internal::ThreadManager* manager,
              internal::PerfCountersMeasurement* perf_counters_measurement,
-             ProfilerManager* profiler_manager) const;
- 
+             ProfilerManager* profiler_manager,
+             MemoryManager* memory_manager = nullptr) const;
 diff --git a/src/benchmark_runner.cc b/src/benchmark_runner.cc
-index c758023..78da502 100644
+index 65b8cab..c62cb37 100644
 --- a/src/benchmark_runner.cc
 +++ b/src/benchmark_runner.cc
-@@ -156,7 +156,7 @@ BenchmarkReporter::Run CreateRunReport(
+@@ -141,7 +141,7 @@ BenchmarkReporter::Run CreateRunReport(
  // Execute one thread of benchmark b for the specified number of iterations.
  // Adds the stats collected for the thread into manager->results.
  void RunInThread(const BenchmarkInstance* b, IterationCount iters,
@@ -76,7 +77,7 @@ index c758023..78da502 100644
                   PerfCountersMeasurement* perf_counters_measurement,
                   ProfilerManager* profiler_manager_) {
    internal::ThreadTimer timer(
-@@ -164,7 +164,7 @@ void RunInThread(const BenchmarkInstance* b, IterationCount iters,
+@@ -149,7 +149,7 @@ void RunInThread(const BenchmarkInstance* b, IterationCount iters,
            ? internal::ThreadTimer::CreateProcessCpuTime()
            : internal::ThreadTimer::Create());
  
@@ -85,7 +86,16 @@ index c758023..78da502 100644
                      perf_counters_measurement, profiler_manager_);
    if (!(st.skipped() || st.iterations() >= st.max_iterations)) {
      st.SkipWithError(
-@@ -351,7 +351,7 @@ BenchmarkRunner::IterationResults BenchmarkRunner::DoNIterations() {
+@@ -191,7 +191,7 @@ MemoryManager::Result RunInThreadMemory(const BenchmarkInstance* b,
+           ? internal::ThreadTimer::CreateProcessCpuTime()
+           : internal::ThreadTimer::Create());
+ 
+-  State st = b->Run(iters, /*thread_id=*/0, &timer, manager,
++  State st = b->Run(iters, /*thread_id=*/0, /*threads=*/1, &timer, manager,
+                     /*perf_counters_measurement=*/nullptr,
+                     /*profiler_manager=*/nullptr, memory_manager_);
+   MemoryManager::Result memory_result;
+@@ -373,7 +373,7 @@ BenchmarkRunner::IterationResults BenchmarkRunner::DoNIterations() {
    manager.reset(new internal::ThreadManager(b.threads()));
  
    thread_runner->RunThreads([&](int thread_idx) {
@@ -94,7 +104,7 @@ index c758023..78da502 100644
                  perf_counters_measurement_ptr, /*profiler_manager=*/nullptr);
    });
  
-@@ -450,9 +450,9 @@ void BenchmarkRunner::RunWarmUp() {
+@@ -472,9 +472,9 @@ void BenchmarkRunner::RunWarmUp() {
    const IterationCount i_backup = iters;
  
    for (;;) {
@@ -106,29 +116,41 @@ index c758023..78da502 100644
  
      const bool finish = ShouldReportIterationResults(i_warmup);
  
-@@ -479,15 +479,18 @@ IterationCount BenchmarkRunner::RunManagerPass(IterationCount pass_iters,
-                                                PerfCountersMeasurement* pcm) {
+@@ -499,11 +499,13 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+     IterationCount memory_iterations) {
    std::unique_ptr<internal::ThreadManager> manager;
    manager.reset(new internal::ThreadManager(1));
 -  b.Setup();
--  RunInThread(&b, pass_iters, 0, manager.get(), pcm, pm);
 +  // The body, Setup() and Teardown() all see State::threads() == 1, so code
 +  // sized by the thread count (e.g. a barrier) cannot wait for absent workers.
 +  b.Setup(/*threads=*/1);
-+  RunInThread(&b, pass_iters, /*thread_id=*/0, /*threads=*/1, manager.get(),
-+              pcm, pm);
-   IterationCount iterations;
-   {
-     MutexLock l(manager->GetBenchmarkMutex());
-     iterations = manager->results.iterations;
-   }
+   const MemoryManager::Result memory_result =
+       RunInThreadMemory(&b, memory_iterations, manager.get(), memory_manager);
    manager.reset();
 -  b.Teardown();
 +  b.Teardown(/*threads=*/1);
-   return iterations;
+   return memory_result;
  }
  
-@@ -530,9 +533,9 @@ void BenchmarkRunner::DoOneRepetition() {
+@@ -511,12 +513,13 @@ ProfilerManager::Result BenchmarkRunner::RunProfilerManager(
+     IterationCount profile_iterations) {
+   std::unique_ptr<internal::ThreadManager> manager;
+   manager.reset(new internal::ThreadManager(1));
+-  b.Setup();
+-  RunInThread(&b, profile_iterations, 0, manager.get(),
+-              /*perf_counters_measurement_ptr=*/nullptr,
++  // Single-threaded, as in RunMemoryManager().
++  b.Setup(/*threads=*/1);
++  RunInThread(&b, profile_iterations, /*thread_id=*/0, /*threads=*/1,
++              manager.get(), /*perf_counters_measurement_ptr=*/nullptr,
+               /*profiler_manager=*/profiler_manager);
+   manager.reset();
+-  b.Teardown();
++  b.Teardown(/*threads=*/1);
+   ProfilerManager::Result profile_result;
+   profiler_manager->GetResult(profile_result);
+   return profile_result;
+@@ -544,9 +547,9 @@ void BenchmarkRunner::DoOneRepetition() {
    // is *only* calculated for the *first* repetition, and other repetitions
    // simply use that precomputed iteration count.
    for (;;) {
