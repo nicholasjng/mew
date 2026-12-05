@@ -77,6 +77,7 @@ def _gb_argv(
     min_warmup_time: float | None,
     repetitions: int | None,
     random_interleaving: bool,
+    dry_run: bool,
 ) -> list[str]:
     """Validate the global run options and render them as Google Benchmark flags.
 
@@ -96,6 +97,7 @@ def _gb_argv(
         f"--benchmark_min_warmup_time={min_warmup_time if min_warmup_time is not None else 0}",
         f"--benchmark_repetitions={repetitions if repetitions is not None else 1}",
         f"--benchmark_enable_random_interleaving={'true' if random_interleaving else 'false'}",
+        f"--benchmark_dry_run={'true' if dry_run else 'false'}",
     ]
 
 
@@ -113,6 +115,7 @@ def run(
     memory_manager: MemoryManager | None = None,
     profiler_manager: ProfilerManager | None = None,
     capture_output: bool = True,
+    dry_run: bool = False,
 ) -> int:
     """Run benchmarks, by default every registered one.
 
@@ -164,6 +167,10 @@ def run(
         included, and print it to stderr after the run, so it can't break up
         the console table or JSON on stdout. Disable it to see output live,
         e.g. when debugging a crash, which would lose what was held back.
+    dry_run : bool, default False
+        Run each benchmark for one iteration, without warm-up or repetitions,
+        whatever its options say, to check that the suite runs. Its rows
+        measure nothing worth keeping.
 
     Returns
     -------
@@ -179,7 +186,7 @@ def run(
     RuntimeError
         With ``strict``, if threaded benchmarks are selected on a GIL build.
     """
-    cli = _gb_argv(min_time, min_warmup_time, repetitions, random_interleaving)
+    cli = _gb_argv(min_time, min_warmup_time, repetitions, random_interleaving, dry_run)
     if run_name is not None:
         check_run_name(run_name)
     if context is not None and (

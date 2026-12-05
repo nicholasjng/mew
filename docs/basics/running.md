@@ -87,6 +87,17 @@ The exception is a fixed iteration count such as `--min-time 100x`.
 It overrides a time-based `min_time` on the decorator, but not the decorator's `iterations`.
 :::
 
+## Checking that a suite runs
+
+`--dry-run` runs each benchmark once, for one iteration, whatever its options say:
+
+```console
+$ mew run --dry-run
+```
+
+It exits with code 4 if a benchmark raised or called `state.skip_with_error()`, so CI can check a suite in seconds.
+A dry run measures nothing worth keeping, so it saves no result files.
+
 ## Output
 
 mew captures anything the benchmarks print, including output from native code, and prints it to standard error after the run.

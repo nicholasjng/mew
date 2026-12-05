@@ -36,7 +36,17 @@ from mew import (
     _registry,
     run as _run,
 )
-from mew._console import Table, Terminal, color_enabled, discard, error, plural, sgr, warn
+from mew._console import (
+    Table,
+    Terminal,
+    color_enabled,
+    discard,
+    error,
+    overflow,
+    plural,
+    sgr,
+    warn,
+)
 from mew._options import (
     check_min_warmup_time,
     check_run_name,
@@ -46,10 +56,13 @@ from mew._options import (
 )
 from mew._registry import compile_name_filter, longest_row_name, selected_cases
 from mew._results import load_runs, result_format
+from mew._typing import BenchmarkResult
 from mew.results import run_summaries
 
 _VERSION = f"mew {_mew_version} (Google Benchmark {BENCHMARK_VERSION})"
 
+#: A benchmark raised or failed in a dry run.
+_FAILED_EXIT = 4
 #: 128 + SIGPIPE (13), as a shell reports a process that SIGPIPE ends.
 _SIGPIPE_EXIT = 141
 
@@ -291,6 +304,19 @@ def _build_reporters(
     return reps
 
 
+class _Failures:
+    """A reporter that keeps the names of the benchmarks that failed."""
+
+    def __init__(self) -> None:
+        self.names: list[str] = []
+
+    def report_context(self, context: dict[str, Any]) -> None:
+        pass
+
+    def report_results(self, results: list[BenchmarkResult]) -> None:
+        self.names += [r["name"] for r in results if r["skip"] and r["skip"]["reason"] == "error"]
+
+
 def run(
     paths: list[str],
     *,
@@ -312,6 +338,7 @@ def run(
     cpu_profiler: str | None,
     memory_profiler: str | None,
     profile_dir: Path | None,
+    dry_run: bool,
 ) -> None:
     """Discover and run benchmarks."""
     # argparse checks the other options mew.run takes. Before discovery, so a
@@ -319,6 +346,9 @@ def run(
     if run_name is not None:
         with _usage_error(TypeError, ValueError):
             check_run_name(run_name)
+    if dry_run and (output or append):
+        error("--dry-run cannot be used with -o or --append")
+        raise SystemExit(2)
     if profile_dir is not None and cpu_profiler is None and memory_profiler is None:
         error("--profile-dir needs --cpu-profiler or --memory-profiler")
         raise SystemExit(2)
@@ -369,6 +399,9 @@ def run(
                 append=append,
             )
 
+        failures = _Failures()
+        if dry_run:
+            reporters.append(failures)
         _run(
             entries,
             reporter=reporters,
@@ -382,6 +415,7 @@ def run(
             capture_output=not no_capture,
             memory_manager=memory_manager,
             profiler_manager=profiler_manager,
+            dry_run=dry_run,
         )
 
         # The outputs render from what the run already recorded, so none
@@ -393,6 +427,11 @@ def run(
                     # Optional, as the run's own hooks are: a manager needn't subclass the protocol.
                     if (write := getattr(m.manager, "write_outputs", None)) is not None:
                         write(profile_dir / slot)
+
+        if names := failures.names:
+            shown = ", ".join(names[:3]) + overflow(len(names), 3)
+            error(f"{plural(len(names), 'benchmark')} failed: {shown}")
+            raise SystemExit(_FAILED_EXIT)
 
 
 def compare(
@@ -873,6 +912,12 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         type=Path,
         metavar="<dir>",
         help="Write the profilers' reports to <dir>/cpu and <dir>/memory.",
+    )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Run each benchmark once, to check that the suite runs, and exit 4 if one fails. "
+        "Saves nothing.",
     )
     p.set_defaults(_func=run)
 
