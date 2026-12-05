@@ -81,6 +81,7 @@ sdist.exclude = [
     ".clangd",
     ".pre-commit-config.yaml",
     ".readthedocs.yaml",
+    "RELEASING.md",
     "scripts/",
 ]
 
