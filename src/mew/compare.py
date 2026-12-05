@@ -265,6 +265,22 @@ def _shared_file_prefix(names: Collection[str]) -> str:
     return prefixes.pop() if len(prefixes) == 1 else ""
 
 
+def _title(prefix: str, metric: str, baseline: str, width: int) -> str:
+    """The table's title, naming the shared file if any, within ``width``.
+
+    A long path loses leading directories, then the file name: the metric and
+    baseline always show.
+    """
+    tail = f" ({metric}, baseline {baseline})"
+    if path := prefix.removesuffix("::"):
+        parts = path.split("/")
+        shortened = ("…/" + "/".join(parts[i:]) for i in range(1, len(parts)) if parts[i] != "..")
+        for shown in (path, *shortened):
+            if len(title := f"Comparison of {shown}{tail}") <= width:
+                return title
+    return f"Comparison{tail}"
+
+
 def _summary(
     outcomes: list[tuple[int, bool | None]], *, metric: str, has_direction: bool, new_code: int = 0
 ) -> str:
@@ -541,9 +557,8 @@ def _render(
 
     # One file's benchmarks share its `path.py::` prefix: said once, in the title.
     prefix = _shared_file_prefix(shared)
-    of = f" of {prefix.removesuffix('::')}" if prefix else ""
     labels = [c.label for c in columns]
-    title = f"Comparison{of} ({metric}, baseline {labels[0]})"
+    title = _title(prefix, metric, labels[0], term.width)
 
     baseline = columns[0].samples
     verdicts: list[BenchmarkVerdict] = []

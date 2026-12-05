@@ -18,6 +18,7 @@ Until 1.0, minor releases may break the API.
 ### Changed
 
 - Google Benchmark is pinned to revision `7a233d1` (v1.10.0-56).
+- `mew compare` shortens a long file path in its title to fit the terminal, from the left; the metric and baseline always show.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

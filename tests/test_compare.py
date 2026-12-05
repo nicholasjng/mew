@@ -704,6 +704,26 @@ def test_compare_names_a_shared_file_once_in_the_title(tmp_path: Path, names, ti
 
 
 @pytest.mark.parametrize(
+    ("width", "title"),
+    [
+        (60, "Comparison of ../../tmp/deep/b.py (real_time, baseline base)"),
+        (59, "Comparison of …/tmp/deep/b.py (real_time, baseline base)"),
+        (55, "Comparison of …/deep/b.py (real_time, baseline base)"),
+        (51, "Comparison of …/b.py (real_time, baseline base)"),
+        (46, "Comparison (real_time, baseline base)"),
+    ],
+)
+def test_compare_shortens_the_file_in_the_title_to_fit(tmp_path: Path, width, title) -> None:
+    """A long path loses leading directories, then the file: the metric and baseline stay."""
+    base, other = tmp_path / "base.json", tmp_path / "other.json"
+    for p in (base, other):
+        _write_json(p, [_row("../../tmp/deep/b.py::x", 1.0)])
+    console = Console(width=width)
+    assert compare([base, other], terminal=console) == 0
+    assert title in console.export_text().splitlines()
+
+
+@pytest.mark.parametrize(
     ("other", "metric", "summary"),
     [
         # 200 -> 400 for `slow`, unchanged `ok`, 5 repetitions a side: one significant change.
