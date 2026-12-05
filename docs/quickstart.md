@@ -101,4 +101,4 @@ def bench_sorted(state: mew.State, n: int) -> None:
 Each case becomes a separate result, such as `bench_sorted[n=1000]`.
 Once again, you can inspect the cases with `mew list`.
 
-Continue with [writing benchmarks](basics/writing.md) or [the recipes](recipes/index.md).
+Continue with [writing benchmarks](basics/writing.md).

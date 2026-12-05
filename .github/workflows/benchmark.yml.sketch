@@ -8,7 +8,6 @@
 #     to be meaningful — keep them in one job, not two.
 #   * --repetitions 5 gives `mew compare` enough samples for its spread
 #     and significance test. Tune up for noisier hardware.
-#   * docs/recipes/ci-gate.md describes an alternating variant.
 
 name: benchmarks
 

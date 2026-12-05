@@ -54,7 +54,6 @@ Other platforms compile the C++ extension from source.
 - [Writing benchmarks](https://mew.readthedocs.io/en/latest/basics/writing.html)
 - [Comparing results](https://mew.readthedocs.io/en/latest/basics/comparing.html)
 - [Using mew from Python](https://mew.readthedocs.io/en/latest/advanced/python.html)
-- [Recipes](https://mew.readthedocs.io/en/latest/recipes/index.html), including [gating pull requests on regressions](https://mew.readthedocs.io/en/latest/recipes/ci-gate.html) and [tracking JAX through Git history](https://mew.readthedocs.io/en/latest/recipes/git-history.html)
 - [API reference](https://mew.readthedocs.io/en/latest/reference/api/index.html) and [CLI reference](https://mew.readthedocs.io/en/latest/reference/cli.html)
 
 ## License
