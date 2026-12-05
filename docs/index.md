@@ -70,8 +70,6 @@ reference/results
 :maxdepth: 1
 
 development/building
-development/sanitizers
-development/patches
 development/contributing
 changelog
 ```
