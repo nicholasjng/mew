@@ -4,6 +4,7 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/string.h>
 
+#include <cstdint>
 #include <exception>
 #include <string>
 #include <utility>
@@ -15,13 +16,20 @@ using namespace nb::literals;
 
 namespace {
 
-// Only use the formatted exception as skip message, not the full traceback.
-std::string skip_message(const nb::python_error& e) noexcept {
+// `Type: message`, without the traceback, which holds paths a shared result file
+// shouldn't, led by `line N: ` for the last line in the benchmark's `file` (None
+// matches none) that the traceback passed through. The traceback goes to stderr.
+std::string skip_message(const nb::python_error& e, nb::handle file) noexcept {
     std::string message = "the benchmark raised an exception";
     try {
         nb::module_ traceback = nb::module_::import_("traceback");
         nb::object lines = traceback.attr("format_exception_only")(e.value());
         message = nb::cast<std::string>(nb::str("").attr("join")(lines).attr("rstrip")());
+        int64_t line = 0;
+        for (nb::handle frame : traceback.attr("extract_tb")(e.traceback())) {
+            if (frame.attr("filename").equal(file)) nb::try_cast(frame.attr("lineno"), line);
+        }
+        if (line) message = "line " + std::to_string(line) + ": " + message;
         // Last, so that a stderr that can't be written to keeps the message.
         traceback.attr("print_exception")(e.value());
     } catch (const std::exception&) {
@@ -57,11 +65,11 @@ void apply_options(benchmark::Benchmark* b, const nb::dict& options) {
 void register_registry(nb::module_& m) {
     m.def(
         "register_benchmark",
-        [](const std::string& name, nb::callable fn, nb::dict options) {
+        [](const std::string& name, nb::callable fn, nb::dict options, nb::object file) {
             // GB owns the lambda until clear_registered_benchmarks(). The Benchmark
             // pointer stays here, so Python never holds one that a clear invalidates.
-            benchmark::Benchmark* b =
-                benchmark::RegisterBenchmark(name, [fn = std::move(fn)](benchmark::State& s) {
+            benchmark::Benchmark* b = benchmark::RegisterBenchmark(
+                name, [fn = std::move(fn), file = std::move(file)](benchmark::State& s) {
                     // Avoid Python calls while an abort is pending.
                     if (mew_abort_pending()) {
                         s.SkipWithError("aborted");
@@ -74,10 +82,10 @@ void register_registry(nb::module_& m) {
                         // running with a complete iteration count, which GB would
                         // report as a near-zero time.
                         if (s.in_timed_section()) {
-                            s.SkipWithError("The benchmark did not complete its loop.");
+                            s.SkipWithError("benchmark loop not completed");
                         }
                     } catch (nb::python_error& e) {
-                        s.SkipWithError(skip_message(e));
+                        s.SkipWithError(skip_message(e, file));
                         // BaseException-only (KeyboardInterrupt, SystemExit) must
                         // stop the whole run, not skip one benchmark.
                         if (!e.matches(PyExc_Exception)) {
@@ -89,8 +97,9 @@ void register_registry(nb::module_& m) {
                 });
             apply_options(b, options);
         },
-        "name"_a, "fn"_a, "options"_a = nb::dict(),
-        "Register `fn` as a benchmark under `name`, with mew's normalized benchmark options.");
+        "name"_a, "fn"_a, "options"_a = nb::dict(), "file"_a = nb::none(),
+        "Register `fn` as a benchmark under `name`, with mew's normalized benchmark options.\n"
+        "`file` is its source file, whose line a raised exception's skip message names.");
 
     m.def("clear_registered_benchmarks", &benchmark::ClearRegisteredBenchmarks,
           "Drop all previously registered benchmarks from the global registry.");

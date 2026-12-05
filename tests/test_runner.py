@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import gc
+import inspect
 import json
 import math
 import platform
@@ -324,9 +325,9 @@ def test_state_pause_resumes_on_exception():
     assert row["cpu_time"] >= 0.04e9
 
 
-def test_an_exception_skips_with_its_type_and_message(capfd):
-    """A raising benchmark records `Type: message`, which has no paths to leak from a shared
-    result file; the traceback goes to stderr."""
+def test_an_exception_skips_with_its_line_type_and_message(capfd):
+    """A raising benchmark records `line N: Type: message`, which has no paths to leak from a
+    shared result file; the traceback goes to stderr."""
 
     @mew.benchmark(iterations=1)
     def bench_raises(state):
@@ -341,10 +342,12 @@ def test_an_exception_skips_with_its_type_and_message(capfd):
     cap = Capture()
     mew.run(reporter=cap)
     messages = {r["name"].rsplit(".", 1)[-1]: r["skip"]["message"] for r in cap.runs}
+    # The benchmark's own line, not json's, where the exception was raised.
+    line = inspect.getsourcelines(bench_raises)[1] + 3
     assert messages == {
-        "bench_asserts": "AssertionError",
-        "bench_raises": "json.decoder.JSONDecodeError: Expecting property name enclosed in "
-        "double quotes: line 1 column 2 (char 1)",
+        "bench_asserts": f"line {line + 5}: AssertionError",
+        "bench_raises": f"line {line}: json.decoder.JSONDecodeError: Expecting property name "
+        "enclosed in double quotes: line 1 column 2 (char 1)",
     }
     err = capfd.readouterr().err
     assert "Traceback (most recent call last):" in err
@@ -392,7 +395,7 @@ def test_nested_state_pause_keeps_the_outer_scope_paused(reuse_scope):
     row = cap.runs[0]
     assert row["skip"] is None
     # A fresh inner scope does nothing; re-entering the outer one raises.
-    reentry = "this pause scope is already active and cannot be re-entered"
+    reentry = "pause scope already active"
     assert errors == ([reentry] if reuse_scope else [])
     # A resumed timer counts the whole burn, >= 0.2 s.
     assert row["cpu_time"] < 0.1e9
@@ -461,7 +464,7 @@ def test_leaving_the_loop_early_marks_the_run_as_incomplete():
     cap = Capture()
     mew.run(reporter=cap)
     messages = [r["skip"]["message"] for r in cap.runs]
-    assert messages == ["The benchmark did not complete its loop."] * 2
+    assert messages == ["benchmark loop not completed"] * 2
 
 
 @pytest.mark.parametrize("where", ["before", "after"])
@@ -483,7 +486,7 @@ def test_state_pause_outside_the_loop_skips_with_error(where):
     cap = Capture()
     mew.run(reporter=cap)
     assert cap.runs[0]["skip"] is not None
-    assert "only valid inside the benchmark loop" in cap.runs[0]["skip"]["message"]
+    assert "state.pause(): outside the benchmark loop" in cap.runs[0]["skip"]["message"]
 
 
 def test_state_skip_inside_pause_does_not_resume_timing():
@@ -530,7 +533,8 @@ def test_state_rejects_a_batch_size_below_one():
 
     cap = Capture()
     mew.run(reporter=cap)
-    assert cap.runs[0]["skip"]["message"] == "ValueError: batch size must be positive"
+    line = inspect.getsourcelines(bench_batches)[1] + 2
+    assert cap.runs[0]["skip"]["message"] == f"line {line}: ValueError: batch size must be positive"
 
 
 def test_keyboard_interrupt_stops_run_and_propagates():

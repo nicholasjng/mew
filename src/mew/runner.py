@@ -256,14 +256,14 @@ def run(
     versions: dict[str, str | None] = {}
     for entry in selected:
         if entry.case_labels is None:
-            _core.register_benchmark(entry.name, entry.fn, dict(entry.options))
+            _core.register_benchmark(entry.name, entry.fn, dict(entry.options), entry.file)
             versions[entry.name] = entry.version
             continue
         # One benchmark per case, named `name[label]`, its index bound for the
         # trampoline. A name filter may have narrowed the cases.
         for i, case_name in selected_cases(entry):
             fn = functools.partial(entry.fn, case=i)
-            _core.register_benchmark(case_name, fn, dict(entry.options))
+            _core.register_benchmark(case_name, fn, dict(entry.options), entry.file)
             versions[case_name] = entry.version
             if entry.case_params is not None:
                 params[case_name] = entry.case_params[i]
