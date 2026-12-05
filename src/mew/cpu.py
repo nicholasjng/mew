@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from mew._console import warn
+from mew._options import is_number
 from mew._typing import ProfilerManager
 from mew.machine import _gil_enabled
 
@@ -128,13 +129,7 @@ def manager(
 
 
 def _check_interval(interval: float) -> None:
-    # Not a bool: `interval = true` in TOML would otherwise mean one second.
-    if (
-        isinstance(interval, bool)
-        or not isinstance(interval, int | float)
-        or not isfinite(interval)
-        or interval <= 0
-    ):
+    if not is_number(interval) or not isfinite(interval) or interval <= 0:
         raise ValueError(f"interval must be a positive finite number, got {interval!r}")
 
 

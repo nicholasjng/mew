@@ -170,7 +170,7 @@ def test_regression_panel_exit_codes() -> None:
         [BenchmarkVerdict("x", 50.0, Verdict.ALLOWED_OVER, _EXEMPT)], default_threshold=5.0
     )
     assert "(allowlisted: no threshold, flaky)" in text
-    assert text.endswith("0 regression(s), 1 over-but-allowed.")
+    assert text.endswith("0 regressions, 1 over-but-allowed.")
     assert code == 0
 
 

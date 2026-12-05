@@ -36,7 +36,7 @@ from mew import (
     _registry,
     run as _run,
 )
-from mew._console import Table, Terminal, color_enabled, error, sgr, warn
+from mew._console import Table, Terminal, color_enabled, discard, error, plural, sgr, warn
 from mew._options import (
     check_min_warmup_time,
     check_run_name,
@@ -493,10 +493,12 @@ def report(
         s = write(
             archive, output, cfg, revision=revision, baseline=baseline, where=_where(where_args)
         )
-    machines = f"{s.machines} machine{'s' if s.machines != 1 else ''}"
-    steps = f"{s.steps} step{'s' if s.steps != 1 else ''}"
     size = f"{s.size / 1024:.0f} KiB"
-    runs = f"{s.runs} run{'s' if s.runs != 1 else ''}"
+    runs, machines, steps = (
+        plural(s.runs, "run"),
+        plural(s.machines, "machine"),
+        plural(s.steps, "step"),
+    )
     print(f"Wrote {output} ({size}): {runs} on {machines}, {steps} in real time")
     if not s.committed:
         warn(
@@ -1022,9 +1024,7 @@ def main(argv: list[str] | None = None) -> int:
         # A reader such as `head` closed stdout. Stop quietly, as other tools do, with
         # the status a shell reports for a process SIGPIPE ends. What stdout still
         # buffers goes to the null device, or flushing it at exit raises again.
-        null = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(null, sys.stdout.fileno())
-        os.close(null)
+        discard(sys.stdout.fileno())
         return _SIGPIPE_EXIT
     return 0
 

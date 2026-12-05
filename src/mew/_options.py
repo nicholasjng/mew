@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from math import isfinite
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeGuard, cast
 
-from mew._console import overflow
+from mew._console import overflow, plural
 from mew._typing import BenchmarkOptions
 from mew.machine import _gil_enabled
 
@@ -17,6 +17,15 @@ if TYPE_CHECKING:
     from mew._registry import Entry
 
 _OPTION_KEYS = BenchmarkOptions.__required_keys__ | BenchmarkOptions.__optional_keys__
+
+
+def is_number(value: object) -> TypeGuard[int | float]:
+    """Whether ``value`` is an ``int`` or a ``float``, and not a ``bool``.
+
+    A ``bool`` is an ``int`` to Python, but ``true`` in a TOML file or a ``True``
+    argument is a mistake, not one second or one percent.
+    """
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def parse_seconds(text: str) -> float:
@@ -38,7 +47,7 @@ def parse_min_time(value: str | float) -> str:
     The time is a duration that :func:`parse_seconds` reads, or a fixed iteration
     count like ``"100x"``.
     """
-    if isinstance(value, bool) or not isinstance(value, str | int | float):
+    if not (isinstance(value, str) or is_number(value)):
         raise TypeError(f"min_time: expected a duration or Nx iterations, got {value!r}")
     text = str(value).strip()
     # isascii: isdigit alone takes other scripts' digits, which Google Benchmark
@@ -57,7 +66,7 @@ def parse_min_time(value: str | float) -> str:
 
 def check_min_warmup_time(value: object) -> None:
     """Reject warm-up seconds that aren't a finite number >= 0."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
+    if not is_number(value):
         raise TypeError(f"min_warmup_time must be a number of seconds, got {value!r}")
     if not isfinite(value) or value < 0:
         raise ValueError(f"min_warmup_time must be a finite number >= 0, got {value!r}")
@@ -92,14 +101,12 @@ def is_threaded(opts: BenchmarkOptions) -> bool:
     return max(thread_counts(opts)) > 1
 
 
-def threaded_on_gil(entries: Iterable[Entry]) -> tuple[list[Entry], str]:
-    """The threaded benchmarks this build can't run, and ``N threaded benchmark(s)``.
+def threaded_on_gil(entries: Iterable[Entry]) -> list[Entry]:
+    """The threaded benchmarks this build can't run.
 
     Threaded mode would deadlock on Google Benchmark's start barrier with the GIL.
     """
-    threaded = [e for e in entries if is_threaded(e.options)] if _gil_enabled() else []
-    n = len(threaded)
-    return threaded, f"{n} threaded benchmark{'s' if n > 1 else ''}"
+    return [e for e in entries if is_threaded(e.options)] if _gil_enabled() else []
 
 
 def names_of(entries: list[Entry]) -> str:
@@ -109,8 +116,8 @@ def names_of(entries: list[Entry]) -> str:
 
 def check_strict(entries: Iterable[Entry]) -> None:
     """Raise :class:`RuntimeError` if this build can't run some of the threaded ``entries``."""
-    threaded, count = threaded_on_gil(entries)
-    if threaded:
+    if threaded := threaded_on_gil(entries):
+        count = plural(len(threaded), "threaded benchmark")
         need = "needs" if len(threaded) == 1 else "need"
         raise RuntimeError(f"{count} {need} a free-threaded build: {names_of(threaded)}")
 
@@ -139,9 +146,7 @@ def normalize_options(options: Mapping[str, Any]) -> BenchmarkOptions:
     """
     extra = set(options) - _OPTION_KEYS
     if extra:
-        raise TypeError(
-            f"unknown option{'s' if len(extra) > 1 else ''}: {', '.join(sorted(extra))}"
-        )
+        raise TypeError(f"{plural(len(extra), 'unknown option')}: {', '.join(sorted(extra))}")
     opts = {k: v for k, v in options.items() if v is not None}
     # Fail at decoration time: GB guards many of these with asserts compiled out
     # of release builds, so bad values would misbehave silently.

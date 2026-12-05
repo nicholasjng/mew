@@ -20,6 +20,7 @@ from mew._console import (
     fmt_bytes,
     fmt_counter,
     fmt_time,
+    plural,
     sgr,
     truncate_left,
 )
@@ -69,7 +70,7 @@ def _fmt_profile(cpu: Mapping[str, Any] | None) -> list[str]:
         return ["no profile"]
     parts = []
     if (count := cpu.get("sample_count")) is not None:
-        parts.append(f"{count:,} sample{'' if count == 1 else 's'}")
+        parts.append(plural(count, "sample"))
     if top := cpu.get("top_function"):
         # A TopFunction as `work (bench.py:6)`, as far as it goes; a custom profiler's as is.
         if isinstance(top, Mapping):
