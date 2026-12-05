@@ -19,29 +19,47 @@ mew chooses an iteration count and reports the time per iteration.
 
 ## Where to start
 
-- [Quickstart](quickstart.md): install mew, write a benchmark, and compare two runs.
-- [Writing and measuring benchmarks](guide/writing-benchmarks.md): measure the work you intended and know when to trust the result.
-- [Comparing and gating](guide/comparing.md): compare result files and fail CI on regressions.
-- [Using mew from Python](guide/python-api.md): select, run, and read results in your own scripts.
-- [How-tos](howto/profiling.md) for profiling and comparing implementations, and [recipes](recipes/index.md) for running mew in production.
+If you're new to mew, install it, work through the quickstart, and then read the basics in order.
+They cover writing, running, saving, and comparing benchmarks, and how to tell a real difference from noise.
+
+The advanced guides can be read in any order:
+
+- [Using mew from Python](advanced/python.md): drive runs, reporters, and comparisons from scripts.
+- [Batching and clocks](advanced/timing.md): very fast loop bodies, wall-clock time, and manual timing.
+- [Multithreaded benchmarks](advanced/threads.md): run a body on several threads at once.
+- [Custom counters](advanced/counters.md): record and compare numbers other than time.
+- [Gating on regressions](advanced/regressions.md): fail CI on slowdowns and publish a history report.
+- [Profiling](advanced/profiling.md) and [profiling native code](advanced/native-profiling.md): find where time and memory go.
+- [Comparing implementations](advanced/processes.md): measure alternatives in separate processes.
+
+The [recipes](recipes/index.md) cover running mew in production.
 
 ```{toctree}
-:caption: Guide
+:caption: Basics
 :maxdepth: 1
 
+installation
 quickstart
-guide/writing-benchmarks
-guide/comparing
-guide/python-api
+basics/writing
+basics/parametrizing
+basics/running
+basics/results
+basics/comparing
+basics/reliability
 ```
 
 ```{toctree}
-:caption: How-tos
+:caption: Advanced
 :maxdepth: 1
 
-howto/profiling
-howto/ab-comparison
-howto/native-profiling
+advanced/python
+advanced/timing
+advanced/threads
+advanced/counters
+advanced/regressions
+advanced/profiling
+advanced/native-profiling
+advanced/processes
 ```
 
 ```{toctree}

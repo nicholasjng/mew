@@ -202,7 +202,7 @@ Bisection assumes the workload stays slow after the regression is introduced.
 A later fix, multiple regressions, or machine drift can violate that assumption.
 Measure the reported commit and its relevant parent again, alternating between them several times on the same machine.
 Append each side's runs to its own file and compare the two files, keeping their raw repetitions.
-See [comparisons across processes](../howto/ab-comparison.md#alternate-the-sides) for the loop.
+See [comparisons across processes](../advanced/processes.md#alternating-the-sides) for the loop.
 
 Once the slowdown is reproducible, inspect the change and profile the affected workload.
 Keep a record of the measured delta, spread, revision pair, and eventual fix so the investigation can become a project case study.

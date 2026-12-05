@@ -1,6 +1,6 @@
 # Compare
 
-`compare()` prints a comparison table and returns a status code, as in [compare from Python](../../guide/comparing.md#compare-from-python).
+`compare()` prints a comparison table and returns a status code, as in [comparing results from Python](../../advanced/python.md#comparing-results).
 
 ```{eval-rst}
 .. currentmodule:: mew.compare
