@@ -1,10 +1,10 @@
 # Profiling
 
-See [profiling](../../howto/profiling.md) for CLI and Python examples.
+See [profiling](../../advanced/profiling.md) for CLI and Python examples.
 Google Benchmark drives an extra, untimed pass per benchmark repetition using the registered managers.
 Their measurements become the `memory` and `cpu_profile` blocks of a {class}`mew.BenchmarkResult`.
 
-`mew run --cpu-profiler` and `--memory-profiler` load a manager by preset or class spec (see [profiler presets](../../howto/profiling.md#sample-cpu-time)), construct it with the preset's options as keyword arguments, and enter it for the run if it is a context manager.
+`mew run --cpu-profiler` and `--memory-profiler` load a manager by preset or class spec (see [profiler presets](../../advanced/profiling.md#presets)), construct it with the preset's options as keyword arguments, and enter it for the run if it is a context manager.
 Each flag fills one of Google Benchmark's slots and checks that the class defines that slot's methods: `after_setup_start()` and `before_teardown_stop()` for `--cpu-profiler`, `start()` and `stop()` for `--memory-profiler`.
 From Python, pass managers to {func}`mew.run` as `profiler_manager=` and `memory_manager=`.
 

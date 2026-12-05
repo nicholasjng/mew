@@ -7,7 +7,7 @@ JSONL stores a complete result row on each line, including its run and context:
 $ mew run --run-name nightly --append -o history.jsonl.gz
 ```
 
-`mew compare` treats an archive as one sample and pools every run in it, or every run [`--where`](../guide/comparing.md#select-rows) selects.
+`mew compare` treats an archive as one sample and pools every run in it, or every run [`--where`](../basics/results.md#selecting-rows) selects.
 For anything else, query the archive directly, or extract runs into files `mew compare` reads.
 
 The [result format](../reference/results.md) documents every field a row carries.
@@ -30,7 +30,7 @@ for name in sorted({row["name"] for row in rows}):
 ```
 
 `read_results()` reads JSON, JSONL, and compressed JSONL, and returns rows as stored, including skipped rows.
-Its `where` takes the same conditions as [`--where`](../guide/comparing.md#select-rows), by path.
+Its `where` takes the same conditions as [`--where`](../basics/results.md#selecting-rows), by path.
 `run_summaries()` lists the runs newest first, as `mew log` prints them, and takes `where` too.
 
 ## Summarize a history with SQL

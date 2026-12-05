@@ -1,7 +1,7 @@
 # `State`
 
 The benchmark function receives a `State`, and iterating it runs the timed loop.
-See [the timed loop](../../guide/writing-benchmarks.md#the-timed-loop) for pauses, batches, manual time, threads, and counters.
+See [writing benchmarks](../../basics/writing.md) for the timed loop and pauses, and [batching and clocks](../../advanced/timing.md), [multithreaded benchmarks](../../advanced/threads.md), and [custom counters](../../advanced/counters.md) for the rest.
 
 - `state.pause()` is valid only inside the loop, and outside it raises and skips the benchmark.
   A pause entered inside another does nothing, and re-entering the same scope object inside its own block raises.

@@ -1,7 +1,7 @@
 # CLI reference
 
 The command sections below are generated from `mew … --help`.
-For examples, see [writing and measuring benchmarks](../guide/writing-benchmarks.md#run-and-select) and [comparing and gating](../guide/comparing.md).
+For examples, see [running benchmarks](../basics/running.md), [saving results](../basics/results.md), and [comparing results](../basics/comparing.md).
 
 (exit-codes)=
 ## Exit codes

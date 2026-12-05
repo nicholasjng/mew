@@ -63,7 +63,7 @@ A benchmark whose code changed, as its recorded `version` says, starts a new lin
 Each benchmark shows its noise, as in `±1.4%`: the spread of its points from one commit to the next.
 It turns amber when twice the noise is past the threshold, because only steps larger than twice the noise count there.
 
-A step in the worse direction that an [allowlist](../guide/comparing.md#allowlist) rule covers is grey and marked "allowed", with the rule's reason on hover.
+A step in the worse direction that an [allowlist](../advanced/regressions.md#allowing-expected-drift) rule covers is grey and marked "allowed", with the rule's reason on hover.
 
 Click a point to pin it, and shift-click another point of the same chart to compare the two.
 Clicking a step in the list does the same for the points around it.

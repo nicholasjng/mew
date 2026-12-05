@@ -84,7 +84,7 @@ $ mew compare baseline.json candidate.json
 The first file is the baseline against which all numbers are compared.
 The comparison reduces each benchmark's repetitions to their median and shows their spread as `±N%`.
 A positive time delta means the candidate is slower.
-Read [trusting your numbers](guide/writing-benchmarks.md#trust-the-numbers) before treating a small difference as an improvement.
+Read [trusting the numbers](basics/reliability.md) before treating a small difference as an improvement.
 
 ## Try more inputs
 
@@ -101,4 +101,4 @@ def bench_sorted(state: mew.State, n: int) -> None:
 Each case becomes a separate result, such as `bench_sorted[n=1000]`.
 Once again, you can inspect the cases with `mew list`.
 
-Continue with [writing and measuring benchmarks](guide/writing-benchmarks.md), [comparing and gating](guide/comparing.md), or [the recipes](recipes/index.md).
+Continue with [writing benchmarks](basics/writing.md) or [the recipes](recipes/index.md).

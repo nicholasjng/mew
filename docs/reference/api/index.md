@@ -1,7 +1,7 @@
 # Python API reference
 
 Use this section to look up signatures, options, and error behavior.
-For a complete script, start with [using mew from Python](../../guide/python-api.md).
+For a complete script, start with [using mew from Python](../../advanced/python.md).
 The [result format](../results.md) documents the rows every reporter receives.
 
 | Task | API |

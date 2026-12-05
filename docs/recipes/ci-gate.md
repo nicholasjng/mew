@@ -44,7 +44,7 @@ $ uv run mew compare --gate=5% base.jsonl head.jsonl
 
 The gate compares medians against the threshold.
 Significance markers and noise warnings show in the table but do not change the verdict, so read a flagged `±N% (!)` before trusting a failure.
-Exempt or loosen known-noisy benchmarks with the [allowlist](../guide/comparing.md#allowlist), with a reason for each rule.
+Exempt or loosen known-noisy benchmarks with the [allowlist](../advanced/regressions.md#allowing-expected-drift), with a reason for each rule.
 
 ## GitHub Actions
 
@@ -97,5 +97,5 @@ Set `COLUMNS=120` in the job's environment for a wider table in the log.
 
 Rerun the job once.
 A regression that does not reproduce points to the runner, and the context table and skew warnings above the table say whether the two sides differed in machine or interpreter.
-For one that reproduces, [profile both sides](../howto/ab-comparison.md#profile-both-sides) to find the cause.
+For one that reproduces, [profile both sides](../advanced/processes.md#profiling-both-sides) to find the cause.
 For a slowdown that crept in over many merges, use the [Git history recipe](git-history.md) to find the commit.
