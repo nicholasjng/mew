@@ -153,7 +153,8 @@ class BenchmarkOptions(TypedDict, total=False):
 
 
 class MemoryMetrics(TypedDict):
-    """The memory figures of one profiling pass. A float is rounded up.
+    """The memory figures of one profiling pass. A float is rounded up, and an
+    optional figure set to None counts as omitted.
 
     Attributes
     ----------
@@ -161,16 +162,16 @@ class MemoryMetrics(TypedDict):
         Maximum live bytes.
     total_allocations : int or float
         Number of allocations.
-    total_bytes : int or float, optional
+    total_bytes : int or float or None, optional
         Total allocated bytes.
-    net_heap_growth : int or float, optional
+    net_heap_growth : int or float or None, optional
         Live-byte increase over the measurement.
     """
 
     peak_bytes: int | float
     total_allocations: int | float
-    total_bytes: NotRequired[int | float]
-    net_heap_growth: NotRequired[int | float]
+    total_bytes: NotRequired[int | float | None]
+    net_heap_growth: NotRequired[int | float | None]
 
 
 # Mapping, so a TypedDict such as mew.cpu.CpuProfile matches; at runtime, a dict.

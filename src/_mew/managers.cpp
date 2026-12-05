@@ -9,27 +9,28 @@
 #include <atomic>
 #include <cmath>
 #include <exception>
-#include <memory>
 #include <string>
 #include <utility>
 
 #include "abort.h"
+#include "bindings.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
-using namespace std::string_literals;
 
+namespace mew {
 namespace {
 
 void abort_with_type_error(const std::string& message) {
-    mew_set_pending_abort(std::make_exception_ptr(nb::type_error(message.c_str())));
+    set_pending_abort(std::make_exception_ptr(nb::type_error(message.c_str())));
 }
 
-// `, got <type>`, for a message that says what it expected.
+// The `, got <type>` suffix of an error message.
 std::string got(nb::handle value) { return ", got " + nb::cast<std::string>(nb::inst_name(value)); }
 
-// Calls the Python manager without unwinding through Google Benchmark: a failing
-// hook aborts the run instead. The caller holds the GIL.
+// Calls the Python manager's hooks.
+// A failing hook aborts the run instead of unwinding through Google Benchmark.
+// The caller holds the GIL.
 class PyManager {
    public:
     explicit PyManager(nb::object obj) : py_(std::move(obj)) {}
@@ -43,16 +44,17 @@ class PyManager {
         try {
             return py_.attr(name)();
         } catch (...) {
-            mew_set_pending_abort(std::current_exception());
+            set_pending_abort(std::current_exception());
             return nb::none();
         }
     }
 
-    // For the hooks a manager may leave out: None without one.
+    // For optional hooks, returns None if the manager has no such hook.
     nb::object call_optional(const char* name) {
         return nb::hasattr(py_, name) ? call(name) : nb::none();
     }
 
+   private:
     nb::object py_;
 };
 
@@ -71,14 +73,14 @@ class PyMemoryManager final : public benchmark::MemoryManager, public PyManager 
         };
         nb::gil_scoped_acquire gil;
         nb::object r = call("stop");
-        // Nothing measured: the tombstone keeps the row's memory block out.
+        // Nothing measured, the tombstone keeps the memory block out of the row.
         if (r.is_none()) {
             out.num_allocs = TombstoneValue;
             return;
         }
         if (!nb::isinstance<nb::dict>(r)) return fail("expected a dict or None" + got(r));
         auto metrics = nb::borrow<nb::dict>(r);
-        // The optional two keep their tombstone when omitted; the row leaves them out.
+        // An optional figure that is omitted or None keeps its tombstone and stays out of the row.
         struct Figure {
             const char* key;
             int64_t& slot;
@@ -90,19 +92,21 @@ class PyMemoryManager final : public benchmark::MemoryManager, public PyManager 
                  Figure{.key = "total_bytes", .slot = out.total_allocated_bytes},
                  Figure{.key = "net_heap_growth", .slot = out.net_heap_growth},
              }) {
-            if (!metrics.contains(key)) {
+            nb::object value = metrics.get(key, nb::none());
+            if (value.is_none()) {
                 if (!required) continue;
-                return fail("missing "s + key);
+                return fail(std::string("missing ") + key);
             }
-            // An int stays exact; a float, such as a sampler's estimate, is rounded up.
-            // try_cast, as a cast_error must not unwind through Google Benchmark.
-            nb::object value = metrics[key];
+            // ints stay exact and floats are rounded up.
+            // Use try_cast here, as a cast_error must not unwind through Google Benchmark.
             if (nb::try_cast(value, slot)) continue;
             double d;
-            if (!nb::try_cast(value, d)) return fail(key + ": expected a number"s + got(value));
+            if (!nb::try_cast(value, d))
+                return fail(std::string(key) + ": expected a number" + got(value));
             d = std::ceil(d);
-            if (!(d >= -0x1p63 && d < 0x1p63))  // NaN too
-                return fail(key + ": out of range: "s + nb::cast<std::string>(nb::repr(value)));
+            if (!(d >= -0x1p63 && d < 0x1p63))  // NaN fails too
+                return fail(std::string(key) +
+                            ": out of range: " + nb::cast<std::string>(nb::repr(value)));
             slot = static_cast<int64_t>(d);
         }
     }
@@ -119,16 +123,15 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
     }
     void BeforeTeardownStop() override {
         nb::gil_scoped_acquire gil;
-        // A pause scope held open over the end of the loop: resume first, so the
-        // manager always sees pause() and resume() in pairs.
+        // Resume a pause scope held open past the end of the loop, so the manager always sees
+        // pause() and resume() in pairs.
         if (paused_) call_optional("resume");
         paused_ = false;
         active_ = false;
         call("before_teardown_stop");
     }
 
-    // Only forward pauses during the profiler pass, where the timer is
-    // already stopped.
+    // Only forward pauses during the profiler pass, where the timer is already stopped.
     void Pause() {
         if (!active_) return;
         nb::gil_scoped_acquire gil;
@@ -149,18 +152,18 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         if (!nb::isinstance<nb::dict>(r))
             return abort_with_type_error("profiler manager get_result(): expected a dict or None" +
                                          got(r));
-        // GB only carries the text; the reporter decodes it. json.dumps' error
-        // must not unwind through Google Benchmark.
+        // GB only carries text, which the reporter decodes.
+        // json.dumps' error must not unwind through Google Benchmark.
         try {
             auto dumps = nb::module_::import_("json").attr("dumps");
             out.json = nb::cast<std::string>(dumps(r));
         } catch (nb::python_error& e) {
-            // Chained, so json's error says what it couldn't serialize, and where.
+            // Chained, so json's error says what it couldn't serialize.
             try {
                 nb::raise_from(e, PyExc_TypeError,
                                "profiler manager get_result(): not JSON serializable");
             } catch (...) {
-                mew_set_pending_abort(std::current_exception());
+                set_pending_abort(std::current_exception());
             }
         }
     }
@@ -172,18 +175,20 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
     bool paused_ = false;
 };
 
-// GB holds raw pointers; Python's exit hooks unregister any managers left behind
-// by low-level callers, releasing these owners before interpreter teardown.
-constinit std::unique_ptr<PyMemoryManager> g_memory;
-constinit std::unique_ptr<PyProfilerManager> g_profiler;
+// Owned here and shared with GB.
+// Raw pointers, so a manager still registered at exit is never destroyed
+// after the interpreter is gone.
+// Python's exit hooks unregister those that low-level callers leave behind.
+constinit PyMemoryManager* g_memory = nullptr;
+constinit PyProfilerManager* g_profiler = nullptr;
 
 }  // namespace
 
-void mew_profiler_pause() {
+void profiler_pause() {
     if (g_profiler) g_profiler->Pause();
 }
 
-void mew_profiler_resume() {
+void profiler_resume() {
     if (g_profiler) g_profiler->Resume();
 }
 
@@ -191,11 +196,11 @@ void register_managers(nb::module_& m) {
     m.def(
         "register_memory_manager",
         [](nb::object obj) {
-            auto manager = std::make_unique<PyMemoryManager>(std::move(obj));
-            // Replaces any registered manager, as upstream does; ours is
-            // released only after GB stops pointing at it.
-            benchmark::RegisterMemoryManager(manager.get());
-            g_memory = std::move(manager);
+            auto* manager = new PyMemoryManager(std::move(obj));
+            // Replaces any registered manager, as upstream does.
+            // The old one is deleted only once GB no longer points at it.
+            benchmark::RegisterMemoryManager(manager);
+            delete std::exchange(g_memory, manager);
         },
         "manager"_a,
         "Register `manager` as Google Benchmark's memory manager, replacing any other.\n"
@@ -203,17 +208,17 @@ void register_managers(nb::module_& m) {
         "Pair with `unregister_memory_manager`.");
     m.def("unregister_memory_manager", [] {
         benchmark::RegisterMemoryManager(nullptr);
-        g_memory.reset();
+        delete std::exchange(g_memory, nullptr);
     });
 
     m.def(
         "register_profiler_manager",
         [](nb::object obj) {
-            auto manager = std::make_unique<PyProfilerManager>(std::move(obj));
+            auto* manager = new PyProfilerManager(std::move(obj));
             // GB's BM_CHECK forbids overwriting a registered profiler manager.
             benchmark::RegisterProfilerManager(nullptr);
-            benchmark::RegisterProfilerManager(manager.get());
-            g_profiler = std::move(manager);
+            benchmark::RegisterProfilerManager(manager);
+            delete std::exchange(g_profiler, manager);
         },
         "manager"_a,
         "Register `manager` as Google Benchmark's profiler manager, replacing any other.\n"
@@ -222,6 +227,8 @@ void register_managers(nb::module_& m) {
         "Pair with `unregister_profiler_manager`.");
     m.def("unregister_profiler_manager", [] {
         benchmark::RegisterProfilerManager(nullptr);
-        g_profiler.reset();
+        delete std::exchange(g_profiler, nullptr);
     });
 }
+
+}  // namespace mew

@@ -5,23 +5,24 @@
 #include <nanobind/stl/string.h>
 
 #include <bit>
+#include <string>
 
+#include "bindings.h"
 #include "managers.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
 
+namespace mew {
 namespace {
-// A plain CPython type rather than a nanobind class: CPython calls its methods
-// without nanobind's argument dispatch, which would otherwise count toward the
-// timed part of each `with state.pause()`, some 20-40 ns: much of a small body,
-// which `pause()` exists to measure without its setup.
+// A plain CPython type rather than a nanobind class, so CPython calls its methods without
+// nanobind's argument dispatch.
+// Saves 20-40 ns to the timed part of each `with state.pause()`, much of a small body.
 //
-// A scope entered while another holds the pause does nothing, so timing resumes
-// when the outer scope exits. (A nested ScopedPauseTiming in Google Benchmark
-// stops the stopped timer again, counting the time since it started twice.)
-// `active` is set while this scope holds the pause; re-entering it then raises,
-// as a flag can't tell which of its two exits ends the pause.
+// A scope entered while another holds the pause does nothing, so timing resumes when the outer
+// scope exits.
+// `active` is set while this scope holds the pause.
+// Re-entering it then raises, as a flag can't tell which of its two exits ends the pause.
 struct PauseScope {
     PyObject ob_base;  // PyObject_HEAD
     benchmark::State* state;
@@ -40,12 +41,12 @@ PyObject* pause_scope_enter(PyObject* self, PyObject*) {
         PyErr_SetString(PyExc_RuntimeError, "pause scope already active");
         return nullptr;
     }
-    // Inside the loop, only a pause scope stops the timer: another one holds it.
+    // Inside the loop only a pause scope stops the timer, so another one holds it.
     if (!scope->state->timer_running()) return Py_NewRef(self);
     scope->state->PauseTiming();
-    // Match CPU sampling to the timed region. A no-op outside the
-    // single-threaded profiler pass.
-    mew_profiler_pause();
+    // Match CPU sampling to the timed region.
+    // A no-op outside the single-threaded profiler pass.
+    profiler_pause();
     scope->active = true;
     return Py_NewRef(self);
 }
@@ -59,9 +60,8 @@ PyObject* pause_scope_exit(PyObject* self, PyObject* const*, Py_ssize_t nargs) {
     // Ignore a nested scope, or an unmatched direct __exit__ call.
     if (!scope->active) Py_RETURN_NONE;
     scope->active = false;
-    mew_profiler_resume();
-    // As in ScopedPauseTiming: a skip inside the block ends the loop, and its
-    // timer must stay stopped.
+    profiler_resume();
+    // As in ScopedPauseTiming, a skip inside the block ends the loop and the timer stays stopped.
     if (scope->state->in_timed_section()) scope->state->ResumeTiming();
     Py_RETURN_NONE;
 }
@@ -83,7 +83,7 @@ PyType_Slot pause_scope_slots[] = {
     {Py_tp_methods, pause_scope_methods},
     {0, nullptr}};
 
-// Created only by State.pause(): a scope without a State would crash on entry.
+// Created only by State.pause(), as a scope without a State would crash on entry.
 // register_state() fills in the name.
 PyType_Spec pause_scope_spec = {
     .name = nullptr,
@@ -125,16 +125,16 @@ struct BatchIter {
     int64_t n;
 };
 
-// Google Benchmark must not be asked for iterations once its loop has finished,
-// as by a second `for _ in state`, since it would stop the timer and the managers again.
+// GB must not be asked for iterations after its loop has finished, as by a second `for _ in state`.
+// It would stop the timer and the managers again.
 bool loop_finished(const benchmark::State& s) {
     return !s.in_timed_section() && !s.skipped() && s.iterations() > 0;
 }
 
-// Loop steps run through the iterator type slots: CPython calls them directly,
-// skipping the `__next__` lookup and nanobind's argument dispatch, which cost
-// about two thirds of an empty loop iteration. NULL without an exception set
-// ends the loop.
+// Loop steps run through the iterator type slots, which CPython calls directly.
+// That skips the `__next__` lookup and nanobind's argument dispatch, about two thirds of an empty
+// iteration's cost.
+// NULL without an exception ends the loop.
 PyObject* state_iternext(PyObject* self) {
     auto* state = nb::inst_ptr<benchmark::State>(self);
     // Py_RETURN_NONE skips the reference count where None is immortal (3.12+).
@@ -183,11 +183,11 @@ void register_state(nb::module_& m) {
     nb::class_<BatchIter>(m, "BatchIter", nb::type_slots(batch_slots),
                           "Iterator yielding batch sizes from `State.batches`.");
 
-    // Qualified by the module's import name, as nanobind does for its classes, so
-    // the stub generator (which imports `_core`) sees a type of this module.
-    // Static: Python 3.11 keeps the pointer as the type's name.
-    static const std::string pause_scope_name =
-        nb::cast<std::string>(m.attr("__name__")) + ".PauseScope";
+    // Qualified by the module's import name, as nanobind does for its classes, so the stub
+    // generator sees a type of this module.
+    // Never destroyed, as Python 3.11 keeps the pointer as the type's name.
+    static const auto& pause_scope_name =
+        *new std::string(nb::cast<std::string>(m.attr("__name__")) + ".PauseScope");
     pause_scope_spec.name = pause_scope_name.c_str();
     pause_scope_type = reinterpret_cast<PyTypeObject*>(PyType_FromSpec(&pause_scope_spec));
     if (!pause_scope_type) throw nb::python_error();
@@ -312,3 +312,5 @@ void register_state(nb::module_& m) {
         .def_ro("max_iterations", &benchmark::State::max_iterations,
                 "Iteration count Google Benchmark budgeted for this run.");
 }
+
+}  // namespace mew
