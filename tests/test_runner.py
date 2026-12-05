@@ -351,6 +351,24 @@ def test_an_exception_skips_with_its_type_and_message(capfd):
     assert 'json.loads("{")' in err
 
 
+def test_dry_run_runs_one_iteration_once_whatever_the_options():
+    """A dry run overrides iterations, min_time and repetitions, the decorator's and the run's."""
+
+    @mew.benchmark(iterations=1000, repetitions=3)
+    def bench_fixed(state):
+        for _ in state:
+            pass
+
+    @mew.benchmark(min_time=10.0)
+    def bench_timed(state):
+        for _ in state:
+            pass
+
+    cap = Capture()
+    mew.run(reporter=cap, repetitions=5, dry_run=True)
+    assert [(r["iterations"], r["repetitions"]) for r in cap.runs] == [(1, 1), (1, 1)]
+
+
 @pytest.mark.parametrize("reuse_scope", [False, True])
 def test_nested_state_pause_keeps_the_outer_scope_paused(reuse_scope):
     """A nested pause keeps timing stopped until the outer scope exits; re-entering one raises."""

@@ -236,6 +236,40 @@ def test_strict_run_of_threaded_benchmarks_on_a_gil_build_exits_2(mew_cli, tmp_p
     assert res.stderr.startswith("mew: error: 1 threaded benchmark needs")
 
 
+def test_dry_run_runs_each_benchmark_once_and_exits_4_if_one_fails(mew_cli, tmp_path):
+    """`mew run --dry-run` runs one iteration whatever the decorator asks for, and exits 4
+    naming the benchmarks that raised or skipped with an error, not those that skipped."""
+    (tmp_path / "bench_d.py").write_text(
+        textwrap.dedent("""
+            import mew
+
+            @mew.benchmark(min_time=10.0, repetitions=3)
+            def bench_slow(state):
+                for _ in state:
+                    pass
+
+            @mew.benchmark
+            def bench_raises(state):
+                for _ in state:
+                    raise ValueError("broken")
+
+            @mew.benchmark
+            def bench_skips(state):
+                state.skip_with_message("no GPU")
+        """)
+    )
+    res = mew_cli("run", "--dry-run", "--format", "jsonl", "bench_d.py", cwd=tmp_path)
+    assert res.returncode == 4
+    assert res.stderr.splitlines()[-1] == "mew: error: 1 benchmark failed: bench_d.py::bench_raises"
+    rows = {r["name"].split("::")[1]: r for r in map(json.loads, res.stdout.splitlines())}
+    assert rows.keys() == {"bench_slow", "bench_raises", "bench_skips"}
+    assert rows["bench_slow"]["iterations"] == 1
+    assert rows["bench_slow"]["repetitions"] == 1
+
+    res = mew_cli("run", "--dry-run", "-k", "slow|skips", "bench_d.py", cwd=tmp_path)
+    assert res.returncode == 0
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [
@@ -248,6 +282,7 @@ def test_strict_run_of_threaded_benchmarks_on_a_gil_build_exits_2(mew_cli, tmp_p
         (("run", "--append", "-o", "out.jsonl", "-o", "out.json"), "--append needs a .jsonl"),
         (("run", "-o", "a.json", "-o", "./a.json"), "duplicate output file: ./a.json"),
         (("run", "-o", "-"), "-o -: results always go to standard output\nhint: --format json"),
+        (("run", "--dry-run", "-o", "out.json"), "--dry-run cannot be used with -o"),
         # A value outside a fixed set, as git words it, with the closest one if any.
         (("rnu",), "mew: error: invalid command: 'rnu'\nhint: did you mean 'run'?\n"),
         (("run", "--format", "jsn"), "--format: invalid value 'jsn'\nhint: did you mean 'json'?"),

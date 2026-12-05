@@ -12,6 +12,7 @@ For examples, see [running benchmarks](../basics/running.md), [saving results](.
 | `1` | Nothing matched: no benchmark selected, a `mew show` filter matched none, or the files in a comparison share no benchmark. |
 | `2` | Usage, configuration, import, environment, or result-file error, explained on stderr. |
 | `3` | `mew compare --gate` found a regression. |
+| `4` | `mew run --dry-run` ran a benchmark that raised or called `state.skip_with_error()`. |
 | `141` | Standard output closed early, as `mew run \| head` does: mew stops and closes its result files, as a shell reports for a process SIGPIPE ends. |
 
 ## Shell completions

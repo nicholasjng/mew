@@ -14,6 +14,8 @@ Until 1.0, minor releases may break the API.
 
 - `mew.results.load_macros(con)` defines DuckDB table macros on a connection: `mew_rows(src)` reads result files with `counters` and `memory` typed, even in an archive that never recorded them, and `mew_counters(src)` has a row per counter.
   The SQL ships as `mew/results.sql`, which the DuckDB CLI can `.read`. mew doesn't depend on DuckDB.
+- `mew run --dry-run` and `mew.run(dry_run=True)` run each benchmark once, for one iteration, to check that a suite runs.
+  The command saves no results, and exits 4 if a benchmark raised or skipped with an error.
 
 ### Changed
 
