@@ -73,6 +73,5 @@ development/building
 development/sanitizers
 development/patches
 development/contributing
-development/releasing
 changelog
 ```
