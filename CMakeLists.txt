@@ -30,17 +30,22 @@ endif()
 # instrument Google Benchmark, and nanobind's stub generator reads them off
 # _core to preload the sanitizer.
 option(MEW_ASAN "Build with AddressSanitizer" OFF)
+# _GLIBCXX_SANITIZE_VECTOR annotates libstdc++'s std::vector, so ASAN catches
+# accesses past size() but within capacity(). libc++ annotates on its own.
 if(MEW_ASAN)
     add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+    add_compile_definitions(_GLIBCXX_SANITIZE_VECTOR)
     add_link_options(-fsanitize=address)
 endif()
 
 # pyproject.toml passes -DMEW_UBSAN=ON for MEW_UBSAN=1.
 # Fail the process on the first finding rather than letting a test pass after undefined behavior.
+# -O1 keeps the Debug build's assertions but enables the checks that need the optimizer,
+# such as GCC's object-size.
 option(MEW_UBSAN "Build with UndefinedBehaviorSanitizer" OFF)
 if(MEW_UBSAN)
     add_compile_options(-fsanitize=undefined -fno-sanitize-recover=undefined
-                        -fno-omit-frame-pointer)
+                        -fno-omit-frame-pointer -O1)
     add_link_options(-fsanitize=undefined)
 endif()
 
@@ -52,6 +57,13 @@ endif()
 if(MEW_TSAN)
     add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
     add_link_options(-fsanitize=thread)
+endif()
+
+# Bounds-check the standard library (operator[], front() on an empty container, ...)
+# in Debug builds, which the sanitizer builds are. Neither macro changes the ABI.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_definitions(_GLIBCXX_ASSERTIONS
+                            _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
 endif()
 
 # --- Python + nanobind --------------------------------------------------------
