@@ -41,11 +41,15 @@ if [[ ! -x "$VENV_PY" ]]; then
   exit 1
 fi
 
-# Give ASAN visibility into individual Python allocations.
-# Free-threaded Python requires mimalloc; retain it there, and respect any caller override.
+# Give ASAN visibility into individual Python allocations, with CPython's debug hooks on top:
+# they abort when an allocator is called without the GIL, as from a gil_scoped_release block.
+# Free-threaded Python requires mimalloc, so it keeps its allocator and only gains the hooks.
+# A caller's PYTHONMALLOC wins.
 if [[ "$sanitizer" == asan && -z "${PYTHONMALLOC+x}" ]]; then
   if "$VENV_PY" -c 'import sys, sysconfig; sys.exit(bool(sysconfig.get_config_var("Py_GIL_DISABLED")))'; then
-    export PYTHONMALLOC=malloc
+    export PYTHONMALLOC=malloc_debug
+  else
+    export PYTHONMALLOC=debug
   fi
 fi
 

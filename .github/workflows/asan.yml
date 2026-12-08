@@ -34,9 +34,12 @@ concurrency:
 
 jobs:
   asan:
-    name: asan · ubuntu
+    name: asan · debug CPython
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    env:
+      CPYTHON_REF: v3.14.7
+
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -44,19 +47,54 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.0
-        with:
-          python-version: "3.12"
+
+      - name: Set CPython build paths
+        run: |
+          echo "CPYTHON_SRC=$RUNNER_TEMP/cpython-src" >> "$GITHUB_ENV"
+          echo "CPYTHON_PREFIX=$RUNNER_TEMP/cpython-asan" >> "$GITHUB_ENV"
+
+      - name: Install CPython build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            make git \
+            libbz2-dev libffi-dev libgdbm-dev liblzma-dev libncursesw5-dev \
+            libreadline-dev libsqlite3-dev libssl-dev libz-dev uuid-dev
+
+      # An instrumented interpreter lets ASAN see the use-after-free a refcount
+      # bug in the bindings causes inside CPython, and the debug build checks
+      # refcounts itself.
+      - name: Build debug ASAN CPython
+        env:
+          CC: gcc
+          CXX: g++
+        run: |
+          git clone --depth 1 --branch "$CPYTHON_REF" \
+            https://github.com/python/cpython.git "$CPYTHON_SRC"
+          cd "$CPYTHON_SRC"
+          ./configure \
+            --prefix="$CPYTHON_PREFIX" \
+            --with-pydebug \
+            --with-address-sanitizer
+          make -j"$(nproc)"
+          make install
 
       - name: Build the ASAN editable install
         env:
           CC: gcc
           CXX: g++
-        run: MEW_ASAN=1 uv sync --group test --group duckdb --reinstall-package=mew-bench
+        run: |
+          MEW_ASAN=1 uv sync \
+            --python "$CPYTHON_PREFIX/bin/python3" \
+            --group test --group duckdb \
+            --reinstall-package=mew-bench
 
-      # libstdc++ must be preloaded alongside libasan.
+      # libstdc++ must be preloaded alongside libasan. malloc_debug hands every
+      # Python allocation to malloc, where ASAN tracks it, and aborts when one
+      # is made without the GIL.
       - name: Run tests under AddressSanitizer
         env:
-          PYTHONMALLOC: malloc
+          PYTHONMALLOC: malloc_debug
         run: |
           LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libstdc++.so)" \
           ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:detect_stack_use_after_return=1:strict_string_checks=1:log_path=$RUNNER_TEMP/asan-report" \
