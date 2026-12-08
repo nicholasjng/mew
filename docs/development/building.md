@@ -93,6 +93,7 @@ $ UV_PROJECT_ENVIRONMENT=.venv-ft uv run --no-sync pytest
 
 The sanitizer builds instrument the bindings and Google Benchmark in separate Debug builds, each under its own `build/` directory.
 Use one sanitizer environment switch at a time, and reinstall without it to return to the Release build.
+Debug builds also bounds-check the C++ standard library, with `_GLIBCXX_ASSERTIONS` for libstdc++ and libc++'s debug hardening mode, so out-of-range `operator[]` and similar misuse abort.
 
 ### AddressSanitizer
 
@@ -106,7 +107,7 @@ $ MEW_ASAN=1 uv sync --group test --group duckdb --reinstall-package=mew-bench
 `uv run pytest` alone does *not* preload the ASAN runtime, so you must preload it and `libstdc++` explicitly, invoking the venv's python directly rather than through `uv run`:
 
 ```bash
-PYTHONMALLOC=malloc \
+PYTHONMALLOC=malloc_debug \
     LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libstdc++.so)" \
     ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:detect_stack_use_after_return=1:strict_string_checks=1:log_path=$PWD/build/asan/report" \
     .venv/bin/python -m pytest --capture no
@@ -116,9 +117,11 @@ scripts/sanitizer-pytest.sh asan
 ```
 
 ASAN enables stack-use-after-return and strict C-string checks.
-On GIL builds, `PYTHONMALLOC=malloc` exposes individual Python allocations to ASAN.
+The build defines `_GLIBCXX_SANITIZE_VECTOR`, so ASAN also catches accesses past a libstdc++ `std::vector`'s size but within its capacity, as it does for libc++ by default.
+On GIL builds, `PYTHONMALLOC=malloc_debug` exposes individual Python allocations to ASAN, and CPython's debug hooks abort when an allocator is called without the GIL, as from inside a `gil_scoped_release` block.
 The macOS wrapper selects this allocator unless the caller already set `PYTHONMALLOC`.
-It keeps the required mimalloc allocator on free-threaded Python.
+Free-threaded Python requires mimalloc, so there the wrapper selects `debug`, which keeps mimalloc and adds the hooks.
+`.github/workflows/asan.yml` runs the suite on a debug CPython built with ASAN, so ASAN also sees the use-after-free a refcount bug in the bindings causes inside the interpreter.
 Linux reports are saved as `build/asan/report.<pid>`.
 The macOS wrapper prints its reports when pytest exits.
 
@@ -141,6 +144,7 @@ $ MEW_UBSAN=1 uv sync --group test --group duckdb --reinstall-package=mew-bench
 ```
 
 The UBSAN build exits on its first finding.
+It compiles with `-O1`, since some checks, such as GCC's object-size check, need the optimizer, and keeps the Debug build's assertions.
 
 On Linux, preserve diagnostics outside benchmark stderr capture:
 
