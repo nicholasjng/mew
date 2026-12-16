@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import lru_cache, wraps
 from pathlib import Path
 from types import FrameType
-from typing import Any, Unpack, overload
+from typing import Any, TypeVar, Unpack, overload
 
 from mew._core import State
 from mew._options import normalize_options
@@ -22,6 +22,9 @@ from mew._results import encode_param
 from mew.typing import BenchmarkFn, BenchmarkOptions
 
 __all__ = ["benchmark", "grid", "parametrize"]
+
+# The decorators return the function itself, so it keeps its own type.
+F = TypeVar("F", bound=BenchmarkFn)
 
 
 def _format_id_value(value: Any) -> str:
@@ -162,14 +165,14 @@ def _normalize_tags(tags: Iterable[str] | str | None) -> frozenset[str]:
 
 
 def _register(
-    target: BenchmarkFn,
+    target: F,
     *,
     name: str | None,
     options: BenchmarkOptions,
     tags: frozenset[str],
     version: str | None,
     family: Family | None = None,
-) -> BenchmarkFn:
+) -> F:
     """Add ``target`` to the registry, versioned by its source unless ``version``."""
     try:
         file = inspect.getsourcefile(target)
@@ -190,7 +193,7 @@ def _register(
 
 
 @overload
-def benchmark(fn: BenchmarkFn, /) -> BenchmarkFn: ...
+def benchmark(fn: F, /) -> F: ...
 @overload
 def benchmark(
     *,
@@ -198,18 +201,18 @@ def benchmark(
     tags: Iterable[str] | str | None = None,
     version: str | None = None,
     **options: Unpack[BenchmarkOptions],
-) -> Callable[[BenchmarkFn], BenchmarkFn]: ...
+) -> Callable[[F], F]: ...
 
 
 def benchmark(
-    fn: BenchmarkFn | None = None,
+    fn: F | None = None,
     /,
     *,
     name: str | None = None,
     tags: Iterable[str] | str | None = None,
     version: str | None = None,
     **options: Unpack[BenchmarkOptions],
-) -> BenchmarkFn | Callable[[BenchmarkFn], BenchmarkFn]:
+) -> F | Callable[[F], F]:
     """Register a function as a benchmark.
 
     Use :func:`parametrize` for a family of cases, with :func:`grid` for combinations.
@@ -264,7 +267,7 @@ def benchmark(
         _check_version(version)
     norm_tags = _normalize_tags(tags)
 
-    def deco(target: BenchmarkFn) -> BenchmarkFn:
+    def deco(target: F) -> F:
         return _register(target, name=name, options=norm_options, tags=norm_tags, version=version)
 
     if fn is not None:
@@ -275,7 +278,7 @@ def benchmark(
 
 
 def _register_family(
-    target: BenchmarkFn,
+    target: F,
     cases: list[dict[str, Any]],
     *,
     name: str | None,
@@ -283,7 +286,7 @@ def _register_family(
     options: BenchmarkOptions,
     tags: frozenset[str],
     version: str | None,
-) -> BenchmarkFn:
+) -> F:
     # `cases` holds fresh dicts from parametrize, only ever unpacked
     # by the trampoline.
     if ids is not None:
@@ -338,7 +341,7 @@ def parametrize(
     tags: Iterable[str] | str | None = None,
     version: str | None = None,
     **options: Unpack[BenchmarkOptions],
-) -> Callable[[BenchmarkFn], BenchmarkFn]:
+) -> Callable[[F], F]:
     """Register a family of benchmark cases, one per parameter dict.
 
     Each case calls the function with its dict as keyword arguments, and is
