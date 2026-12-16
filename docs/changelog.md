@@ -24,6 +24,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
   The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
 - `mew.api`, `mew.machine`, `mew.reporter` and `mew.runner` are private. Import their public names from `mew`, such as `mew.RichReporter`.
 - Every public module lists its public names in `__all__`, and `mew.memory.Frame` is private.
+- `mew report -o` takes only an `.html` file.
+  Given the archive's path, it overwrote the results with the page.
 
 ### Added
 
