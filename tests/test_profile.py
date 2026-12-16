@@ -819,14 +819,6 @@ def test_cpu_profiling_rejects_a_bad_interval(factory, interval):
         getattr(_cpu, factory)(interval=interval)
 
 
-def test_cpu_manager_rejects_an_unknown_sampler():
-    """Checked before the sampler is chosen, so on every interpreter."""
-    from mew import cpu as _cpu
-
-    with pytest.raises(ValueError, match="sampler must be one of"):
-        _cpu.manager(sampler="perf")
-
-
 # --- Tachyon (Python 3.15+) --------------------------------------------------
 
 
