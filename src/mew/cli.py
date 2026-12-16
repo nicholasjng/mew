@@ -305,7 +305,7 @@ def _build_reporters(
     return reps
 
 
-class _Failures:
+class _Failures(Reporter):
     """A reporter that keeps the names of the benchmarks that failed."""
 
     def __init__(self) -> None:

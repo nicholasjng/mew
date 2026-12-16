@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import mew
 from mew._console import Terminal
 from mew._registry import Entry, Family
 
@@ -26,7 +27,7 @@ class Console(Terminal):
         return self._buf.getvalue()
 
 
-class Capture:
+class Capture(mew.Reporter):
     """Minimal reporter that records context, rows, and the finalize call."""
 
     def __init__(self) -> None:

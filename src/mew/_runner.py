@@ -25,6 +25,7 @@ from mew._console import discard, plural
 from mew._machine import machine_context, vcs_context
 from mew._options import (
     check_count,
+    check_instance,
     check_run_name,
     check_strict,
     is_threaded,
@@ -180,7 +181,8 @@ def run(
     Raises
     ------
     TypeError
-        If a run option has the wrong type.
+        If a run option has the wrong type, such as a reporter that doesn't
+        subclass :class:`mew.Reporter`.
     ValueError
         If a run option is out of range, or ``run_name`` is empty.
     RuntimeError
@@ -221,10 +223,12 @@ def run(
             name_width=longest_row_name(selected),
         )
     elif isinstance(reporter, Reporter):
-        # Anything with the reporter callbacks is a single reporter, even if iterable.
-        rep = reporter
+        rep = reporter  # even if iterable
     else:
-        reps = list(reporter)
+        # Not iterable: a single reporter, of the wrong type.
+        reps = list(reporter) if isinstance(reporter, Iterable) else [reporter]
+        for r in reps:
+            check_instance(r, Reporter, "reporter")
         rep = reps[0] if len(reps) == 1 else _Fanout(reps)  # an empty one reports nothing
 
     from mew import __version__  # deferred: mew imports this module

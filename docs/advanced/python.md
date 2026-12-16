@@ -80,14 +80,15 @@ When the code under test lives in another checkout, record its commit with `{"vc
 
 ## Receiving results
 
-A reporter is any object with `report_context()` and `report_results()` methods.
+A reporter subclasses {class}`mew.Reporter` and defines `report_context()` and `report_results()`.
 This one keeps the results in memory:
 
 ```python
+import mew
 from mew.typing import BenchmarkResult
 
 
-class Collector:
+class Collector(mew.Reporter):
     def __init__(self):
         self.rows: list[BenchmarkResult] = []
 
