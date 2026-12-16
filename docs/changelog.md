@@ -20,6 +20,7 @@ Until 1.0, minor releases may break the API.
   The SQL ships as `mew/results.sql`, which the DuckDB CLI can `.read`. mew doesn't depend on DuckDB.
 - `mew run --dry-run` (`-n`) and `mew.run(dry_run=True)` run each benchmark once, for one iteration, to check that a suite runs.
   The command saves no results.
+- `mew.config.Preset`, the type of the profiler presets in `Config.profilers`, is public.
 
 ### Changed
 
