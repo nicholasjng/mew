@@ -53,6 +53,8 @@ Result files are read with `mew.results`, compared with `mew.compare`, regressio
    JSONReporter
    JSONLReporter
    Terminal
+   MemoryManager
+   ProfilerManager
    CounterFlags
    CounterOneK
    Registry

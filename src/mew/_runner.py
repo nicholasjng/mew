@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, BinaryIO
 
 from mew import _core
+from mew._bases import MemoryManager, ProfilerManager
 from mew._console import discard, plural
 from mew._machine import machine_context, vcs_context
 from mew._options import (
@@ -35,7 +36,6 @@ from mew._options import (
 from mew._registry import REGISTRY, Entry, longest_row_name, selected_cases
 from mew._reporter import Reporter, RichReporter, _Fanout
 from mew._results import encode_context
-from mew.typing import MemoryManager, ProfilerManager
 
 __all__ = ["run"]
 

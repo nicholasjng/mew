@@ -3,6 +3,7 @@
 import atexit
 
 from mew._api import benchmark, grid, parametrize
+from mew._bases import MemoryManager, ProfilerManager
 from mew._console import Terminal
 from mew._core import (
     BENCHMARK_COMMIT,
@@ -41,6 +42,8 @@ __all__ = [
     "Entry",
     "JSONLReporter",
     "JSONReporter",
+    "MemoryManager",
+    "ProfilerManager",
     "Registry",
     "Reporter",
     "RichReporter",

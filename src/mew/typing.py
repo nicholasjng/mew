@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from pathlib import Path
 from typing import (
     Any,
     Literal,
@@ -21,10 +20,8 @@ __all__ = [
     "BenchmarkFn",
     "BenchmarkOptions",
     "BenchmarkResult",
-    "MemoryManager",
     "MemoryMetrics",
     "PauseScope",
-    "ProfilerManager",
     "ProfilerSummary",
     "RunInfo",
     "SkipInfo",
@@ -190,7 +187,7 @@ class MemoryMetrics(TypedDict):
 
 # Mapping, so a TypedDict such as mew.cpu.CpuProfile matches; at runtime, a dict.
 ProfilerSummary: TypeAlias = Mapping[str, Any]
-"""The summary a :class:`ProfilerManager` returns from ``get_result()``.
+"""The summary :meth:`mew.ProfilerManager.get_result` returns.
 
 It lands in each row's ``cpu_profile`` block, an empty one included. It must be a
 ``dict``, a TypedDict such as :class:`mew.cpu.CpuProfile` included: another mapping
@@ -198,123 +195,6 @@ fails the run with ``TypeError``. Keys are strings and values anything
 :func:`json.dumps` accepts, ``None`` included. A value it rejects, such as a NumPy
 integer, fails the run with ``TypeError``.
 """
-
-
-@runtime_checkable
-class MemoryManager(Protocol):
-    """Protocol for measuring the memory a benchmark body allocates.
-
-    :func:`mew.run` calls ``start()`` and ``stop()`` around the timing loop of an
-    extra, untimed pass per benchmark and repetition, and stores the figures in
-    the row's ``memory`` block. A subclass may override :meth:`write_outputs`
-    to write files after the run.
-    """
-
-    def start(self) -> None:
-        """Start measuring.
-
-        Called at the first step of the memory pass's timing loop.
-        """
-        ...
-
-    def stop(self) -> MemoryMetrics | None:
-        """Stop measuring and return the figures.
-
-        Called after the pass's last loop step. A dict with a missing required
-        key or a value that isn't an int fails the run with ``TypeError``.
-        Other keys are ignored.
-
-        Returns
-        -------
-        MemoryMetrics or None
-            The figures, or ``None`` when nothing was measured, which leaves the
-            row's ``memory`` block ``None``.
-        """
-        ...
-
-    def write_outputs(self, directory: Path) -> None:
-        """Write the manager's files, such as an HTML report, to ``directory``.
-
-        Call it once the run is over. Only for files: the row's figures come
-        from :meth:`stop`. Does nothing unless a subclass overrides it.
-
-        Parameters
-        ----------
-        directory : Path
-            Where to write. It may not exist yet.
-        """
-        return
-
-
-@runtime_checkable
-class ProfilerManager(Protocol):
-    """Protocol for profiling a benchmark body.
-
-    :func:`mew.run` starts and stops the profiler around the timing loop of an
-    extra, untimed pass per benchmark and repetition. Beyond starting and
-    stopping, each hook does nothing unless a subclass overrides it: a
-    profiler that summarizes its passes overrides :meth:`get_result`, one that
-    can pause overrides :meth:`pause` and :meth:`resume`, and one that writes
-    files overrides :meth:`write_outputs`.
-    """
-
-    def after_setup_start(self) -> None:
-        """Start profiling.
-
-        Called at the first step of the profiling pass's timing loop.
-        """
-        ...
-
-    def before_teardown_stop(self) -> None:
-        """Stop profiling.
-
-        Called after the pass's last loop step.
-        """
-        ...
-
-    def get_result(self) -> ProfilerSummary | None:
-        """Summarize the pass that just ended.
-
-        Called after each pass. The summary goes into the row's ``cpu_profile``
-        block. Returns ``None`` unless a subclass overrides it.
-
-        Returns
-        -------
-        ProfilerSummary or None
-            The summary, an empty dict included, or ``None`` to leave the row's
-            ``cpu_profile`` block ``None``.
-        """
-        return None
-
-    def pause(self) -> None:
-        """Suspend profiling during a ``state.pause()`` scope.
-
-        Calls come from the profiling thread only, and in pairs: every
-        ``pause()`` is followed by a ``resume()`` before
-        ``before_teardown_stop()``. Does nothing unless a subclass overrides
-        it, so the paused region is profiled.
-        """
-        return
-
-    def resume(self) -> None:
-        """Resume profiling when a ``state.pause()`` scope exits.
-
-        Does nothing unless a subclass overrides it.
-        """
-        return
-
-    def write_outputs(self, directory: Path) -> None:
-        """Write the manager's files, such as an HTML report, to ``directory``.
-
-        Call it once the run is over. Only for files: the row's figures come
-        from :meth:`get_result`. Does nothing unless a subclass overrides it.
-
-        Parameters
-        ----------
-        directory : Path
-            Where to write. It may not exist yet.
-        """
-        return
 
 
 @runtime_checkable

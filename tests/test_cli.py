@@ -601,7 +601,7 @@ def test_run_profile_dir_needs_a_profiler(mew_cli, benchdir, tmp_path):
 
 
 _USER_MEMORY_MANAGER = """
-from mew.typing import MemoryManager
+from mew import MemoryManager
 
 class Fixed(MemoryManager):
     def __init__(self, peak, *, tag):
@@ -645,7 +645,7 @@ def test_run_profiles_with_a_user_preset(mew_cli, benchdir, tmp_path):
 
 
 def test_run_profile_dir_skips_a_manager_without_write_outputs(mew_cli, benchdir, tmp_path):
-    """A manager needn't subclass the protocol: without write_outputs, `--profile-dir` writes
+    """A manager needn't subclass mew's: without write_outputs, `--profile-dir` writes
     nothing for it and the run still succeeds."""
     (tmp_path / "prof.py").write_text(
         "class Prof:\n"
