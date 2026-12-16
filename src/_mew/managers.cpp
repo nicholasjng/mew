@@ -49,11 +49,6 @@ class PyManager {
         }
     }
 
-    // For optional hooks, returns None if the manager has no such hook.
-    nb::object call_optional(const char* name) {
-        return nb::hasattr(py_, name) ? call(name) : nb::none();
-    }
-
    private:
     nb::object py_;
 };
@@ -125,7 +120,7 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         nb::gil_scoped_acquire gil;
         // Resume a pause scope held open past the end of the loop, so the manager always sees
         // pause() and resume() in pairs.
-        if (paused_) call_optional("resume");
+        if (paused_) call("resume");
         paused_ = false;
         active_ = false;
         call("before_teardown_stop");
@@ -136,18 +131,18 @@ class PyProfilerManager final : public benchmark::ProfilerManager, public PyMana
         if (!active_) return;
         nb::gil_scoped_acquire gil;
         paused_ = true;
-        call_optional("pause");
+        call("pause");
     }
     void Resume() {
         if (!active_) return;
         nb::gil_scoped_acquire gil;
         paused_ = false;
-        call_optional("resume");
+        call("resume");
     }
 
     void GetResult(Result& out) override {
         nb::gil_scoped_acquire gil;
-        nb::object r = call_optional("get_result");
+        nb::object r = call("get_result");
         if (r.is_none()) return;
         if (!nb::isinstance<nb::dict>(r))
             return abort_with_type_error("profiler manager get_result(): expected a dict or None" +
@@ -204,7 +199,6 @@ void register_managers(nb::module_& m) {
         },
         "manager"_a,
         "Register `manager` as Google Benchmark's memory manager, replacing any other.\n"
-        "Requires `start()` and `stop()`. `stop()` returns memory metrics or None.\n"
         "Pair with `unregister_memory_manager`.");
     m.def("unregister_memory_manager", [] {
         benchmark::RegisterMemoryManager(nullptr);
@@ -222,8 +216,6 @@ void register_managers(nb::module_& m) {
         },
         "manager"_a,
         "Register `manager` as Google Benchmark's profiler manager, replacing any other.\n"
-        "Requires `after_setup_start()` and `before_teardown_stop()`. Supports optional\n"
-        "`get_result()`, `pause()`, and `resume()` hooks.\n"
         "Pair with `unregister_profiler_manager`.");
     m.def("unregister_profiler_manager", [] {
         benchmark::RegisterProfilerManager(nullptr);

@@ -68,16 +68,6 @@ class FakeProfilerManager(mew.ProfilerManager):
         return self.result
 
 
-class _RequiredHooksOnly:
-    """A profiler manager that doesn't subclass mew's, and has no optional hooks."""
-
-    def after_setup_start(self) -> None:
-        pass
-
-    def before_teardown_stop(self) -> None:
-        pass
-
-
 class _BareProfiler(mew.ProfilerManager):
     """A profiler manager with only the hooks its class requires."""
 
@@ -232,11 +222,11 @@ def test_profiler_manager_result_keeps_its_json_types():
 
 @pytest.mark.parametrize(
     "manager",
-    [FakeProfilerManager(None), _RequiredHooksOnly(), _BareProfiler()],
-    ids=["returns-none", "duck-typed", "subclass"],
+    [FakeProfilerManager(None), _BareProfiler()],
+    ids=["returns-none", "required-hooks-only"],
 )
 def test_profiler_manager_without_a_result_leaves_row_unannotated(manager):
-    """A profiler manager that returns `None` or has no `get_result()` leaves `cpu_profile` null."""
+    """A profiler manager without a result, or without `get_result()`, leaves `cpu_profile` null."""
 
     @mew.benchmark(iterations=2)
     def bench_paused(state):
