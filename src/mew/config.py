@@ -12,6 +12,8 @@ from mew._managers import Preset, parse_presets
 from mew._registry import project_root
 from mew.regressions import AllowRule, CounterConfig, CounterRule, RegressionConfig
 
+__all__ = ["Config", "Preset", "load"]
+
 # `[tool.mew]` keys.
 _KEYS = (
     "benchpaths",
