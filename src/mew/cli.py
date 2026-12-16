@@ -774,6 +774,7 @@ def _add_filter_args(p: argparse.ArgumentParser, *, verb: str) -> None:
 
 def _add_where_arg(p: argparse.ArgumentParser, *, verb: str) -> None:
     p.add_argument(
+        "-w",
         "--where",
         dest="where_args",
         action="append",
@@ -860,7 +861,11 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         help="Warm up each benchmark for at least <time>.",
     )
     p.add_argument(
-        "--repetitions", type=_positive_int, metavar="<n>", help="Repeat each benchmark <n> times."
+        "-r",
+        "--repetitions",
+        type=_positive_int,
+        metavar="<n>",
+        help="Repeat each benchmark <n> times.",
     )
     p.add_argument(
         "--random-interleaving",

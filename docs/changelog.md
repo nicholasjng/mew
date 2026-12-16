@@ -29,6 +29,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
 - `mew run --dry-run` (`-n`) and `mew.run(dry_run=True)` run each benchmark once, for one iteration, to check that a suite runs.
   The command saves no results.
 - `python -m mew` runs the `mew` command.
+- `-r` is short for `mew run --repetitions`, and `-w` for `--where` in `mew compare`, `show`, `log` and `report`.
 - `mew.config.Preset`, the type of the profiler presets in `Config.profilers`, is public.
 - `mew.typing.PauseScope` and `BatchIter` name what `state.pause()` and `state.batches()` return.
 

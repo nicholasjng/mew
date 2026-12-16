@@ -312,7 +312,7 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
                     pass
         """)
     )
-    args = ("run", "--min-time", "1x", "--repetitions", "2", "bench_f.py")
+    args = ("run", "--min-time", "1x", "-r", "2", "bench_f.py")
     res = mew_cli(*args, "-o", "out.json", cwd=tmp_path)
     assert res.returncode == 4
     assert res.stderr.splitlines()[-1] == (
@@ -865,11 +865,12 @@ def _commits(tmp_path):
     return p
 
 
+@pytest.mark.parametrize("flag", ["-w", "--where"])
 @pytest.mark.parametrize("command", ["log", "show"])
-def test_where_narrows_log_and_show_to_matching_runs(mew_cli, tmp_path, command):
+def test_where_narrows_log_and_show_to_matching_runs(mew_cli, tmp_path, command, flag):
     """`--where` keeps the rows whose value at a path matches a glob."""
     p = _commits(tmp_path)
-    res = mew_cli(command, str(p), "--where", "context.vcs.commit=def*", cwd=tmp_path)
+    res = mew_cli(command, str(p), flag, "context.vcs.commit=def*", cwd=tmp_path)
     assert res.returncode == 0, res.stderr
     assert ("after" if command == "log" else "200.00 ns") in res.stdout
     assert ("before" if command == "log" else "100.00 ns") not in res.stdout
