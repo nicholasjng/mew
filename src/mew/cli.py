@@ -1000,7 +1000,7 @@ def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
         type=Path,
         default=Path("report.html"),
         metavar="<file>",
-        help="Write the report to <file>. The default is report.html.",
+        help="Write the report to <file>, which must end in .html. The default is report.html.",
     )
     p.add_argument(
         "-r",

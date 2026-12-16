@@ -363,6 +363,19 @@ def test_report_names_an_unwritable_output(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().err == f"mew: error: no such file or directory: {out}\n"
 
 
+def test_report_writes_only_an_html_file(tmp_path, monkeypatch, capsys):
+    """So that -o can't overwrite the archive."""
+    write_jsonl(tmp_path / "h.jsonl", _history([100] * 3))
+    before = (tmp_path / "h.jsonl").read_bytes()
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        main(["report", "h.jsonl", "-o", "./h.jsonl"])
+    assert e.value.code == 2
+    assert capsys.readouterr().err == "mew: error: h.jsonl: not an .html file\n"
+    assert (tmp_path / "h.jsonl").read_bytes() == before
+    assert main(["report", "h.jsonl", "-o", "R.HTML"]) == 0
+
+
 @pytest.mark.usefixtures("_isolated_git")
 def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, capsys):
     write_jsonl(tmp_path / "h.jsonl", _history([100]))

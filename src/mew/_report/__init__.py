@@ -752,6 +752,9 @@ def write(
     one given explicitly raises ``ValueError`` outside a repository or for a
     commit the repository lacks, as does ``baseline``.
     """
+    # No result file ends in .html, so -o can't overwrite the archive.
+    if not output.name.lower().endswith(".html"):
+        raise ValueError(f"{output}: not an .html file")
     repo = Repo.find(cfg.project_root)
     if revision is not None and repo is None:
         raise ValueError("--revision: not in a git repository")
