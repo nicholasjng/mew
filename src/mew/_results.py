@@ -320,13 +320,13 @@ def load_column(
     path: Path,
     metric: str,
     where: Where | None = None,
-) -> tuple[dict[str, Sample], dict[str, Any], dict[str, str]]:
+) -> tuple[dict[str, Sample], dict[str, Any], dict[str, dict[str, Any]]]:
     """Load one comparison column from a result file: every run in it, reduced.
 
     Returns the samples by name, the provenance of the newest measured row, and
-    the benchmarks the file has only as skipped, by name, with their reasons, so
-    a caller can tell a skipped benchmark from a missing one. Only the rows
-    ``where`` matches count, and only their runs pool.
+    the benchmarks the file has only as skipped, by name, with their ``skip``
+    blocks, so a caller can tell a skipped benchmark from a failed or missing one.
+    Only the rows ``where`` matches count, and only their runs pool.
     """
     # Every run in the file pools into one sample.
     selected = read_rows(path, where)
@@ -348,7 +348,7 @@ def load_column(
         shown = ", ".join(mixed[:5])
         warn(f"{path}: pooled runs differ in version for {shown}{overflow(len(mixed), 5)}")
     skipped = {
-        r["name"]: r["skip"].get("message") or r["skip"].get("reason", "skipped")
+        r["name"]: r["skip"]
         for r in selected
         if isinstance(r.get("skip"), dict) and r["name"] not in groups
     }

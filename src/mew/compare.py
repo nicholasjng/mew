@@ -146,7 +146,8 @@ def _warn_absent(columns: list[_Column], names: set[str]) -> None:
     for c in columns:
         skipped = sorted(names & c.skipped.keys() - c.samples.keys())
         if skipped:
-            shown = ", ".join(f"{n} ({c.skipped[n]})" for n in skipped[:5])
+            why = {n: c.skipped[n].get("message") or c.skipped[n].get("reason") for n in skipped}
+            shown = ", ".join(f"{n} ({why[n] or 'skipped'})" for n in skipped[:5])
             warn(f"skipped in {c.source}: {shown}{overflow(len(skipped), 5)}")
         missing = sorted(names - c.samples.keys() - c.skipped.keys())
         if missing:
@@ -253,14 +254,14 @@ class _Column:
 
     ``source``, its path, identifies the column in warnings. ``label`` heads its
     table column. ``skipped`` maps the benchmarks the file has only as skipped
-    to their reasons.
+    to their ``skip`` blocks.
     """
 
     source: str
     label: str
     samples: dict[str, Sample]
     context: dict[str, Any]
-    skipped: dict[str, str] = field(default_factory=dict)
+    skipped: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def _file_and_run(spec: str | Path) -> tuple[Path, str | None]:
@@ -338,12 +339,14 @@ def _regression_panel(
     -------
     (text, exit_code) : tuple[str, int]
         Panel body (empty if nothing to report) and the exit code.
-        ``exit_code`` is 3 if any verdict is :attr:`Verdict.REGRESSED`, else 0.
+        ``exit_code`` is 3 if any verdict is :attr:`Verdict.REGRESSED` or
+        :attr:`Verdict.FAILED`, else 0.
     """
     regressed = [v for v in verdicts if v.verdict is Verdict.REGRESSED]
     allowed_over = [v for v in verdicts if v.verdict is Verdict.ALLOWED_OVER]
     changed = [v for v in verdicts if v.verdict is Verdict.CHANGED]
-    if not (regressed or allowed_over or changed):
+    failed = [v for v in verdicts if v.verdict is Verdict.FAILED]
+    if not (regressed or allowed_over or changed or failed):
         return "", 0
 
     lines = [f"Regressions (threshold +{default_threshold:.1f}%):"]
@@ -353,6 +356,7 @@ def _regression_panel(
             # A stricter rule failed it, not the threshold in the heading.
             line += f"   (rule: {v.rule.threshold:.1f}% threshold, {v.rule.reason})"
         lines.append(line)
+    lines += [f"  ❌ {v.name}   failed" for v in failed]
     for v in allowed_over:
         assert v.rule is not None
         t = v.rule.threshold
@@ -365,10 +369,12 @@ def _regression_panel(
     summary = f"{plural(len(regressed), 'regression')}, {len(allowed_over)} over-but-allowed."
     if changed:
         summary = f"{summary[:-1]}, {len(changed)} changed."
+    if failed:
+        summary = f"{summary[:-1]}, {len(failed)} failed."
     lines.append("")
     lines.append(summary)
     # 3 keeps a failed gate apart from 1 (nothing to compare) and 2 (usage errors).
-    return "\n".join(lines), (3 if regressed else 0)
+    return "\n".join(lines), (3 if regressed or failed else 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,6 +442,21 @@ def _verdicts(
             verdicts.append(
                 regressions.evaluate(r.name, delta_pct, higher_is_better=bool(higher_is_better))
             )
+    return verdicts
+
+
+def _failures(
+    base: _Column, other: _Column, names: set[str], regressions: RegressionConfig
+) -> list[BenchmarkVerdict]:
+    """A verdict on each benchmark in ``names`` that ``base`` measured and that failed in
+    ``other``, unless a rule exempts it."""
+    verdicts = []
+    for name in sorted(names & base.samples.keys() & other.skipped.keys()):
+        if other.skipped[name].get("reason") != "error":  # skipped on purpose
+            continue
+        rule = regressions.find_rule(name)
+        if rule is None or not math.isinf(rule.threshold):
+            verdicts.append(BenchmarkVerdict(name, math.nan, Verdict.FAILED, rule))
     return verdicts
 
 
@@ -641,6 +662,7 @@ def _render(
 
     if regressions is not None:
         verdicts = _verdicts(rows, regressions, higher_is_better=higher_is_better)
+        verdicts += _failures(columns[0], columns[1], all_names, regressions)
         text, code = _regression_panel(verdicts, default_threshold=regressions.default_threshold)
         if text:
             print(text, file=sys.stderr)
@@ -693,6 +715,8 @@ def compare(
         Match ``pattern`` as plain text, e.g. to keep a ``name[label]``'s brackets.
     regressions : RegressionConfig, optional
         Gate the second file against the baseline, and print a regression panel.
+        A benchmark that the baseline measured and that failed in the second file
+        fails the gate. One skipped on purpose or missing only warns.
     counters : CounterConfig, optional
         Which direction is an improvement per counter, as ``[[tool.mew.counters]]``
         configures it. Without it, only ``items_per_second`` and

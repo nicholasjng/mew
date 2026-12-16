@@ -36,6 +36,10 @@ class Verdict(Enum):
     """The benchmark's ``version`` differs from the baseline's, so its delta
     compares different code. Listed, but not gated."""
 
+    FAILED = "failed"
+    """The baseline measured the benchmark, but it raised or called
+    ``state.skip_with_error()`` in the file under test. Fails the gate (exit code 3)."""
+
 
 def _matches(name: str, pattern: str) -> bool:
     """Case-sensitive ``fnmatch``, with brackets matched literally, as in a case's ``[label]``."""
@@ -180,7 +184,7 @@ class BenchmarkVerdict:
     name : str
         The full benchmark name.
     delta_pct : float
-        Signed percent change against the baseline.
+        Signed percent change against the baseline, NaN for a failed benchmark.
     verdict : Verdict
         How the gate classified ``delta_pct``.
     rule : AllowRule or None

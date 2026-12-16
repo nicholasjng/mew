@@ -19,6 +19,8 @@ It ignores significance markers and noise warnings.
 Check those when a gate fails, as described in [trusting the numbers](../basics/reliability.md).
 :::
 
+The gate also fails if a benchmark that the baseline measured raised or called `state.skip_with_error()` in the candidate.
+
 A benchmark whose [version](../basics/comparing.md#benchmark-versions) changed isn't gated.
 The verdicts list it as `CHANGED`, and it doesn't affect the exit code.
 
@@ -44,7 +46,7 @@ reason = "Network timing is tracked separately."
 
 Patterns match benchmark names with `*` and `?` wildcards, and brackets match literally.
 Every rule needs a `threshold` in percent and a `reason`.
-A threshold of `inf` exempts the matching benchmarks.
+A threshold of `inf` exempts the matching benchmarks, also when they fail.
 
 | Verdict | Meaning |
 | --- | --- |
@@ -52,9 +54,10 @@ A threshold of `inf` exempts the matching benchmarks.
 | `REGRESSED` | Over the threshold, which fails the gate |
 | `ALLOWED_OVER` | Over the default threshold, but within a rule's |
 | `CHANGED` | Its version changed, so it isn't gated |
+| `FAILED` | It raised or skipped with an error, which fails the gate |
 
 :::{warning}
-Only benchmarks present in both files are gated.
+A benchmark missing from the candidate, or skipped with `state.skip_with_message()`, only prints a warning.
 A passing gate doesn't prove that every benchmark ran.
 :::
 

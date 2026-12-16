@@ -270,6 +270,43 @@ def test_dry_run_runs_each_benchmark_once_and_exits_4_if_one_fails(mew_cli, tmp_
     assert res.returncode == 0
 
 
+def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
+    """A failed benchmark, named once for all its repetitions, sets the exit code only after
+    the rest have run and the results are saved. A deliberate skip doesn't."""
+    (tmp_path / "bench_f.py").write_text(
+        textwrap.dedent("""\
+            import mew
+
+            @mew.benchmark
+            def bench_raises(state):
+                raise ValueError("broken")
+
+            @mew.benchmark
+            def bench_errors(state):
+                state.skip_with_error("broken")
+
+            @mew.benchmark
+            def bench_skips(state):
+                state.skip_with_message("no GPU")
+
+            @mew.benchmark
+            def bench_ok(state):
+                for _ in state:
+                    pass
+        """)
+    )
+    args = ("run", "--min-time", "1x", "--repetitions", "2", "bench_f.py")
+    res = mew_cli(*args, "-o", "out.json", cwd=tmp_path)
+    assert res.returncode == 4
+    assert res.stderr.splitlines()[-1] == (
+        "mew: error: 2 benchmarks failed: bench_f.py::bench_raises, bench_f.py::bench_errors"
+    )
+    rows = json.loads((tmp_path / "out.json").read_text())["benchmarks"]
+    assert [r["name"] for r in rows if r["skip"] is None] == ["bench_f.py::bench_ok"] * 2
+
+    assert mew_cli(*args, "-k", "ok|skips", cwd=tmp_path).returncode == 0
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [

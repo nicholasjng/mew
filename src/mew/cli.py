@@ -61,7 +61,7 @@ from mew.typing import BenchmarkResult
 
 _VERSION = f"mew {_mew_version} (Google Benchmark {BENCHMARK_VERSION})"
 
-#: A benchmark raised or failed in a dry run.
+#: A benchmark raised or called skip_with_error().
 _FAILED_EXIT = 4
 #: 128 + SIGPIPE (13), as a shell reports a process that SIGPIPE ends.
 _SIGPIPE_EXIT = 141
@@ -308,13 +308,18 @@ class _Failures:
     """A reporter that keeps the names of the benchmarks that failed."""
 
     def __init__(self) -> None:
-        self.names: list[str] = []
+        self._names: dict[str, None] = {}  # an ordered set: repetitions share a name
+
+    @property
+    def names(self) -> list[str]:
+        return list(self._names)
 
     def report_context(self, context: dict[str, Any]) -> None:
         pass
 
     def report_results(self, results: list[BenchmarkResult]) -> None:
-        self.names += [r["name"] for r in results if r["skip"] and r["skip"]["reason"] == "error"]
+        failed = [r["name"] for r in results if r["skip"] and r["skip"]["reason"] == "error"]
+        self._names.update(dict.fromkeys(failed))
 
 
 def run(
@@ -400,8 +405,7 @@ def run(
             )
 
         failures = _Failures()
-        if dry_run:
-            reporters.append(failures)
+        reporters.append(failures)
         _run(
             entries,
             reporter=reporters,
@@ -917,8 +921,7 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         "-n",
         "--dry-run",
         action="store_true",
-        help="Run each benchmark once, to check that the suite runs, and exit 4 if one fails. "
-        "Saves nothing.",
+        help="Run each benchmark once, to check that the suite runs. Saves nothing.",
     )
     p.set_defaults(_func=run)
 
@@ -945,7 +948,7 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
         type=_percent,
         metavar="<n%>",
         help="Print a verdict on each benchmark, and exit 3 if one regressed by more than "
-        "<n%%>, or [tool.mew.regressions]' threshold, 5%% by default.",
+        "<n%%>, or [tool.mew.regressions]' threshold, 5%% by default, or newly failed.",
     )
     p.add_argument(
         "--show-context",
