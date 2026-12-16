@@ -83,10 +83,17 @@ def test_run_reports_rows_and_the_run_context():
         ({"min_warmup_time": -1}, ValueError, "min_warmup_time: expected a duration"),
         ({"run_name": 1}, TypeError, "run_name must be a string"),
         ({"run_name": ""}, ValueError, "run_name must not be empty"),
+        ({"reporter": object()}, TypeError, "reporter must be a mew.Reporter, got object"),
+        ({"reporter": [object()]}, TypeError, "reporter must be a mew.Reporter, got object"),
     ],
 )
 def test_run_rejects_invalid_options(kwargs, error, message):
     """`mew.run` rejects invalid option types and values with a message naming the option."""
+
+    @mew.benchmark
+    def bench_never(state):
+        pytest.fail("ran")
+
     with pytest.raises(error, match=message):
         mew.run(**kwargs)
 
@@ -280,6 +287,26 @@ def test_run_multiple_reporters_fan_out():
     assert len(a.runs) == 1
     assert (a.runs, a.context) == (b.runs, b.context)
     assert a.finalized and b.finalized
+
+
+def test_a_reporter_needs_only_its_two_callbacks():
+    """`finalize()` is optional. A subclass that misspells a callback fails when it is
+    created, instead of dropping the results."""
+
+    class Rows(mew.Reporter):
+        def report_context(self, context): ...
+        def report_results(self, results):
+            assert [r["skip"] for r in results] == [None]
+
+    @mew.benchmark(iterations=1)
+    def bench_x(state):
+        for _ in state:
+            pass
+
+    misspelled = {"report_context": Rows.report_context, "report_result": Rows.report_results}
+    assert mew.run(reporter=Rows()) == mew.run(reporter=[Rows(), Rows()]) == 1
+    with pytest.raises(TypeError, match=r"abstract method '?report_results"):
+        type("Misspelled", (mew.Reporter,), misspelled)()
 
 
 def test_manual_time_replaces_the_measured_real_time():

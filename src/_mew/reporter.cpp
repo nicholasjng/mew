@@ -163,7 +163,7 @@ class PyReporter : public BenchmarkReporter {
             // Left suspended.
             // The run is over and the caller closes the capture.
             suspend_capture();
-            if (nb::hasattr(py_, "finalize")) py_.attr("finalize")();
+            py_.attr("finalize")();
         } catch (...) {
             set_pending_abort(std::current_exception());
         }

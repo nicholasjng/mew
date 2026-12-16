@@ -1,4 +1,4 @@
-"""Reporter protocol and built-in reporters."""
+"""The abstract class of reporters, and the built-in ones."""
 
 from __future__ import annotations
 
@@ -8,9 +8,10 @@ import math
 import statistics
 import sys
 import textwrap
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol, TextIO, runtime_checkable
+from typing import Any, TextIO
 
 from mew._console import (
     COL_SEP,
@@ -28,16 +29,15 @@ from mew._results import ROW_STAMP_FIELDS, SCHEMA, open_text
 from mew.typing import BenchmarkResult
 
 
-@runtime_checkable
-class Reporter(Protocol):
-    """Protocol for receiving benchmark results during a run.
+class Reporter(ABC):
+    """Receives benchmark results during a run.
 
-    All callbacks run on the main thread. One that raises aborts the remaining
-    benchmarks, and the exception propagates out of :func:`mew.run`. A reporter
-    may also define ``finalize()``, which is called once after the last result,
-    also when the run aborts.
+    A subclass must define :meth:`report_context` and :meth:`report_results`. All
+    callbacks run on the main thread. One that raises aborts the remaining
+    benchmarks, and the exception propagates out of :func:`mew.run`.
     """
 
+    @abstractmethod
     def report_context(self, context: dict[str, Any], /) -> None:
         """Receive the run's provenance.
 
@@ -49,8 +49,8 @@ class Reporter(Protocol):
             The run's ``run`` block, a :class:`mew.typing.RunInfo`, and its
             ``context`` block.
         """
-        ...
 
+    @abstractmethod
     def report_results(self, results: list[BenchmarkResult], /) -> None:
         """Receive result rows.
 
@@ -61,7 +61,14 @@ class Reporter(Protocol):
         results : list[BenchmarkResult]
             The new result rows.
         """
-        ...
+
+    def finalize(self) -> None:
+        """Finish the report, such as by closing a file.
+
+        Called once after the last result, also when the run aborts. Does nothing
+        unless overridden.
+        """
+        return
 
 
 def _fmt_profile(cpu: Mapping[str, Any] | None) -> list[str]:
@@ -422,13 +429,11 @@ class _Fanout(Reporter):
             r.report_results(results)
 
     def finalize(self) -> None:
-        """Finalize the reporters that define ``finalize()``, in order, even if one raises."""
+        """Finalize the reporters in order, even if one raises."""
         # ExitStack unwinds LIFO, so register in reverse to finalize in call order.
         with contextlib.ExitStack() as stack:
             for r in reversed(self._reporters):
-                fn = getattr(r, "finalize", None)
-                if callable(fn):
-                    stack.callback(fn)
+                stack.callback(r.finalize)
 
 
 __all__ = [

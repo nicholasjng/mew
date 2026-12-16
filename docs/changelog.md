@@ -17,6 +17,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
 - `mew.MemoryManager` and `mew.ProfilerManager` are abstract classes instead of protocols.
   A subclass without the methods that start and stop it fails when it is created.
   A class that doesn't subclass them still runs, but no longer type-checks.
+- `mew.Reporter` is an abstract class, and `mew.run()` only takes reporters that subclass it.
+  A subclass without `report_context()` or `report_results()` fails when it is created, where it dropped the results.
 - `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
   The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
 - `mew.api`, `mew.machine`, `mew.reporter` and `mew.runner` are private. Import their public names from `mew`, such as `mew.RichReporter`.

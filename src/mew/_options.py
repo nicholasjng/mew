@@ -85,6 +85,12 @@ def check_count(value: object, name: str) -> None:
         raise ValueError(f"{name} must be >= 1, got {value!r}")
 
 
+def check_instance(value: object, cls: type, name: str) -> None:
+    """Reject a value that isn't an instance of one of mew's classes, ``cls``."""
+    if not isinstance(value, cls):
+        raise TypeError(f"{name} must be a mew.{cls.__name__}, got {type(value).__name__}")
+
+
 def check_run_name(name: object) -> None:
     """Reject a run name that isn't a non-empty string."""
     if not isinstance(name, str):

@@ -1,6 +1,6 @@
 # Reporters
 
-A reporter implements `report_context(context)` and `report_results(results)`, with an optional `finalize()`.
+A reporter subclasses {class}`mew.Reporter` and defines `report_context(context)` and `report_results(results)`, with an optional `finalize()`.
 Callbacks arrive on the main thread.
 Pass a list to `run(reporter=[...])` to use several, which are called in order.
 `run()` finalizes every reporter when it ends, and a callback exception stops the run.
@@ -15,7 +15,7 @@ Its width comes from `COLUMNS`, else the terminal, else 80 columns.
 .. currentmodule:: mew
 
 .. autoclass:: Reporter
-   :no-members:
+   :members:
 
 .. autoclass:: RichReporter
    :members:
