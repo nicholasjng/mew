@@ -64,12 +64,17 @@ def parse_min_time(value: str | float) -> str:
     return f"{seconds}s"
 
 
-def check_min_warmup_time(value: object) -> None:
-    """Reject warm-up seconds that aren't a finite number >= 0."""
-    if not is_number(value):
-        raise TypeError(f"min_warmup_time must be a number of seconds, got {value!r}")
-    if not isfinite(value) or value < 0:
-        raise ValueError(f"min_warmup_time must be a finite number >= 0, got {value!r}")
+def parse_min_warmup_time(value: str | float) -> float:
+    """Convert a warm-up time, a duration that :func:`parse_seconds` reads, to seconds."""
+    if not (isinstance(value, str) or is_number(value)):
+        raise TypeError(f"min_warmup_time: expected a duration, got {value!r}")
+    try:
+        seconds = parse_seconds(str(value))
+    except ValueError:
+        seconds = float("nan")
+    if not isfinite(seconds) or seconds < 0:
+        raise ValueError(f"min_warmup_time: expected a duration, got {value!r}")
+    return seconds
 
 
 def check_count(value: object, name: str) -> None:
@@ -141,8 +146,8 @@ def _normalize_threads(value: Any) -> tuple[int, ...]:
 def normalize_options(options: Mapping[str, Any]) -> BenchmarkOptions:
     """Validate benchmark options and normalize them.
 
-    Unset (``None``) options are dropped, ``min_time`` becomes seconds, or
-    ``iterations`` for ``"Nx"``, and ``threads`` becomes a tuple.
+    Unset (``None``) options are dropped, times become seconds, or
+    ``iterations`` for a ``min_time`` of ``"Nx"``, and ``threads`` becomes a tuple.
     """
     extra = set(options) - _OPTION_KEYS
     if extra:
@@ -154,7 +159,7 @@ def normalize_options(options: Mapping[str, Any]) -> BenchmarkOptions:
         if key in opts:
             check_count(opts[key], key)
     if "min_warmup_time" in opts:
-        check_min_warmup_time(opts["min_warmup_time"])
+        opts["min_warmup_time"] = parse_min_warmup_time(opts["min_warmup_time"])
     for key in ("use_real_time", "use_manual_time", "measure_process_cpu_time"):
         if key in opts and not isinstance(opts[key], bool):
             raise TypeError(f"{key} must be a bool, got {opts[key]!r}")

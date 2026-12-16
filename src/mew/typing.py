@@ -144,9 +144,10 @@ class BenchmarkOptions(TypedDict, total=False):
     All keys are optional. Omit one to fall back to Google Benchmark's default.
     ``min_time`` takes seconds (``0.5``, ``"0.5s"``, ``"500ms"``, ``"1m"``) or,
     as for :func:`mew.run`, a fixed iteration count (``"100x"``), the same as
-    ``iterations=100``. A fixed iteration count cannot be combined with
-    ``min_time`` in seconds or ``min_warmup_time``. ``use_real_time`` cannot be
-    combined with ``use_manual_time``.
+    ``iterations=100``. ``min_warmup_time`` takes a time, but no count. A fixed
+    iteration count cannot be combined with ``min_time`` in seconds or
+    ``min_warmup_time``. ``use_real_time`` cannot be combined with
+    ``use_manual_time``.
 
     ``threads`` requires a free-threaded interpreter. On a GIL build,
     :func:`mew.run` skips threaded benchmarks unless ``strict=True``. An
@@ -154,7 +155,7 @@ class BenchmarkOptions(TypedDict, total=False):
     """
 
     min_time: float | str
-    min_warmup_time: float
+    min_warmup_time: float | str
     iterations: int
     repetitions: int
     use_real_time: bool

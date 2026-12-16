@@ -80,7 +80,7 @@ def test_run_reports_rows_and_the_run_context():
     [
         ({"repetitions": 0}, ValueError, "repetitions must be >= 1"),
         ({"min_time": "forever"}, ValueError, "min_time: expected a positive duration"),
-        ({"min_warmup_time": -1}, ValueError, "min_warmup_time must be a finite"),
+        ({"min_warmup_time": -1}, ValueError, "min_warmup_time: expected a duration"),
         ({"run_name": 1}, TypeError, "run_name must be a string"),
         ({"run_name": ""}, ValueError, "run_name must not be empty"),
     ],
@@ -121,6 +121,17 @@ def test_a_benchmarks_own_warmup_needs_no_min_time_of_its_own():
     start = time.perf_counter()
     mew.run(min_time="0.01s", reporter=Capture())
     assert time.perf_counter() - start >= 0.2
+
+
+@pytest.mark.parametrize(
+    ("value", "flag"), [(None, "0"), (0, "0.0"), (0.5, "0.5"), ("200ms", "0.2"), ("1m", "60.0")]
+)
+def test_run_takes_a_warmup_as_seconds_or_a_duration(value, flag):
+    """`min_warmup_time` takes the same times as `min_time`, and reaches Google Benchmark as
+    seconds."""
+    from mew._runner import _gb_argv
+
+    assert f"--benchmark_min_warmup_time={flag}" in _gb_argv(None, value, None, False, False)
 
 
 def test_gb_flags_do_not_leak_across_runs():
