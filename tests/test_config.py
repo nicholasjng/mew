@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from mew.config import Config, load
-from mew.regressions import CounterConfig, CounterRule, RegressionConfig
+from mew.regressions import CounterRule, RegressionConfig
 
 
 def _write(root: Path, body: str) -> None:
@@ -50,9 +50,7 @@ def test_load_reads_every_setting(tmp_path: Path):
         python_files=["bench_*.py", "*_perf.py"],
         setup="benchmarks/conf.py",
         regressions=RegressionConfig(default_threshold=7.5),
-        counters=CounterConfig(
-            rules=(CounterRule("*_misses", False), CounterRule("*_per_second", True))
-        ),
+        counters=(CounterRule("*_misses", False), CounterRule("*_per_second", True)),
         project_root=tmp_path.resolve(),
     )
 

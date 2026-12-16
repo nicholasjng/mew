@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import fnmatch
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 
@@ -20,7 +21,6 @@ from mew._options import is_number
 __all__ = [
     "AllowRule",
     "BenchmarkVerdict",
-    "CounterConfig",
     "CounterRule",
     "RegressionConfig",
     "Verdict",
@@ -151,37 +151,14 @@ class CounterRule:
         return _matches(name, self.pattern)
 
 
-@dataclass(frozen=True, slots=True)
-class CounterConfig:
-    """Which direction is an improvement for which counter, for :func:`mew.compare.compare`.
+def _counter_direction(rules: Iterable[CounterRule], name: str) -> bool | None:
+    """Whether a larger value of the counter ``name`` is an improvement.
 
-    ``[[tool.mew.counters]]`` configures it, as :attr:`mew.config.Config.counters`.
-
-    Attributes
-    ----------
-    rules : tuple[CounterRule, ...]
-        Rules in file order. The first match wins.
+    The first matching rule decides. Without one, a throughput Google Benchmark
+    computes is better when larger, and any other counter has no direction.
     """
-
-    rules: tuple[CounterRule, ...] = ()
-
-    def direction(self, name: str) -> bool | None:
-        """Whether a larger value of the counter ``name`` is an improvement.
-
-        Parameters
-        ----------
-        name : str
-            A counter's name, e.g. ``"items_per_second"``.
-
-        Returns
-        -------
-        bool or None
-            The first matching rule's ``higher_is_better``. Without a match,
-            ``True`` for ``items_per_second`` and ``bytes_per_second``, else
-            ``None``.
-        """
-        default = True if name in _THROUGHPUTS else None
-        return next((r.higher_is_better for r in self.rules if r.matches(name)), default)
+    default = True if name in _THROUGHPUTS else None
+    return next((r.higher_is_better for r in rules if r.matches(name)), default)
 
 
 @dataclass(frozen=True, slots=True)
