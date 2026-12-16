@@ -65,7 +65,7 @@ $ mew run --min-time 1s --min-warmup-time 200ms --repetitions 10
 
 - `--min-time` sets the minimum measurement time, as `0.5`, `500ms`, or `1m`, or a fixed iteration count, as `100x`.
 - `--min-warmup-time` runs the benchmark unmeasured for the given time first.
-- `--repetitions` repeats the whole measurement to show how much it varies.
+- `--repetitions`, or `-r`, repeats the whole measurement to show how much it varies.
 
 A longer measurement reduces sampling error, but not drift in clock speed or load.
 Repetitions show that drift, as explained in [trusting the numbers](reliability.md).

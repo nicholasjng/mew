@@ -63,7 +63,7 @@ Values passed with `--context` take precedence over it.
 
 ## Selecting rows
 
-`mew log`, `mew show`, and `mew compare` take `--where <path>=<glob>` to keep only the rows whose value at a path matches:
+`mew log`, `mew show`, and `mew compare` take `--where <path>=<glob>`, or `-w`, to keep only the rows whose value at a path matches:
 
 ```console
 $ mew log history.jsonl --where run.name=nightly
