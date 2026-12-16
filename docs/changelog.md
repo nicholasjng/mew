@@ -41,6 +41,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
   A profiler result that `json` can't serialize keeps `json`'s error as its cause.
 - A benchmark that leaves its loop early skips with `benchmark loop not completed`, and `state.pause()` errors are shorter, such as `state.pause(): outside the benchmark loop`.
 - mew's bindings register their types in their own nanobind domain, apart from other nanobind extensions that bind Google Benchmark, such as `google_benchmark`.
+- `JSONReporter` and `JSONLReporter` take `output` as a string too.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

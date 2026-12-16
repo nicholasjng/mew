@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import math
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -108,6 +109,17 @@ def test_json_reporter_closes_its_file_if_finalizing_the_document_fails(tmp_path
     assert failed.closed
     _feed(reporter, _fake_row("a::one"))
     assert next_run.closed
+
+
+@pytest.mark.parametrize(
+    ("reporter", "suffix"), [(JSONReporter, ".json"), (JSONLReporter, ".jsonl")]
+)
+@pytest.mark.parametrize("path_type", [str, Path])
+def test_file_reporter_takes_a_path_or_a_string(tmp_path, reporter, suffix, path_type):
+    """`output` may be a `str` or a `Path`."""
+    out = tmp_path / f"results{suffix}"
+    _feed(reporter(output=path_type(out)), _fake_row("a::one"))
+    assert len(read_results(out)) == 1
 
 
 @pytest.mark.parametrize(
