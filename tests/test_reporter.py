@@ -61,7 +61,7 @@ def test_json_reporter_writes_the_documented_shape(tmp_path):
     _run_one(JSONReporter(output=out))
 
     doc = json.loads(out.read_text())
-    assert list(doc) == ["benchmarks"]  # no header: the rows carry the run themselves
+    assert list(doc) == ["benchmarks"]  # no header, as the rows carry the run themselves
     (bench,) = doc["benchmarks"]
     assert list(bench) == [
         "schema",
@@ -139,8 +139,7 @@ def test_file_reporter_can_be_reused(tmp_path, reporter, suffix):
 def test_file_reporters_write_each_row_as_it_arrives(tmp_path, reporter):
     """JSON and JSONL reporters write each row to disk in `report_results()`, before
     `finalize()`."""
-    # On disk before the run ends, not buffered; JSONL is the format that
-    # survives an interruption.
+    # On disk before the run ends, as JSONL is the format that survives an interruption.
     out = tmp_path / "results"
     rep = reporter(output=out)
     rep.report_context({})
@@ -183,7 +182,7 @@ def test_rich_reporter_prints_banner_and_header_before_the_first_row():
     ("name_width", "column"),
     [
         (25, 25),  # the longest name to come
-        (None, 159),  # unknown: all the width the numbers leave
+        (None, 159),  # unknown, so all the width the numbers leave
         (500, 159),  # never past the terminal
         (5, 20),  # never below the floor
     ],
@@ -256,7 +255,7 @@ def test_rich_reporter_wraps_a_skip_message_without_losing_any_of_it():
     rep.report_results([row])
     lines = buf.getvalue().splitlines()[3:]
     assert all(len(line) <= 60 for line in lines)
-    # The reason fills the timing columns: past the 20-column name and the separator.
+    # The reason fills the timing columns, past the 20-column name and the separator.
     body = [line[23:] for line in lines]
     assert body[0] == "Traceback (most recent call last):"
     assert body[1].startswith('  File "/a/very')  # the traceback's own indent stays
@@ -268,7 +267,7 @@ def test_rich_reporter_wraps_a_skip_message_without_losing_any_of_it():
     ("top", "shown"),
     [
         ({"function": "f", "file": "b.py", "line": 6, "self_time": 0.1}, "f (b.py:6)"),
-        # pyinstrument knows no hottest line, a synthetic frame no file.
+        # pyinstrument knows no hottest line, and a synthetic frame has no file.
         ({"function": "f", "file": "b.py", "line": None, "self_time": 0.1}, "f (b.py)"),
         ({"function": "<GC>", "file": None, "line": None, "self_time": 0.1}, "<GC>"),
         # A custom profiler's free-form summary.
@@ -298,8 +297,8 @@ def test_family_rows_are_named_by_their_case_not_their_label():
     """A family's rows carry `name[case]` in `name`, shared by repetitions, and the case's
     `params`; `set_label()` sets only `label`."""
 
-    # `name` is the addressable `name[label]` (repetitions share it), and
-    # `set_label()` only sets `label`: cases that set the same one stay apart.
+    # `name` is the addressable `name[label]`, which repetitions share.
+    # `set_label()` only sets `label`, so cases that set the same one stay apart.
     @mew.parametrize([{"n": 1}, {"n": 2}], iterations=1, repetitions=2)
     def bench_fam(state, n):
         state.set_label("same for every case")
@@ -347,9 +346,9 @@ def test_rich_reporter_sums_up_repetitions_at_the_end_like_mew_compare():
     """`finalize()` prints a `Median of repetitions` table, in the order the benchmarks first
     reported, for benchmarks with more than one repetition."""
     buf, rep = _rich()
-    # Random interleaving reports benchmarks as they finish: here b before a.
+    # Random interleaving reports benchmarks as they finish, so here b comes before a.
     rep.report_results(_repetitions("bench.py::bench_b", (20.0, 30.0)))
-    rep.report_results([_fake_row("bench.py::bench_once")])  # one run: nothing to sum up
+    rep.report_results([_fake_row("bench.py::bench_once")])  # one run has nothing to sum up
     rep.report_results(_repetitions("bench.py::bench_a", (10.0, 11.0, 15.0)))
     assert "Median of repetitions" not in buf.getvalue()
     rep.finalize()
@@ -368,7 +367,7 @@ def test_rich_reporter_can_leave_repetitions_to_the_summary():
     """With `show_repetitions=False`, repeated rows appear only in the summary; single runs still
     stream."""
     buf, rep = _rich(show_repetitions=False)
-    # No header yet: every row may end up in the summary, leaving an empty table.
+    # No header yet, as every row may end up in the summary, leaving an empty table.
     assert "Benchmark" not in buf.getvalue()
     rep.report_results(_repetitions("bench.py::bench_a", (10.0, 14.0, 12.0)))
     assert "bench_a" not in buf.getvalue()

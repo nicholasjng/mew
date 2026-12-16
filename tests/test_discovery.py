@@ -114,7 +114,7 @@ def test_discovered_unloads_only_what_it_added(tmp_path):
         assert module in sys.modules and parent in sys.path
 
     assert module not in sys.modules and parent not in sys.path
-    # Sibling modules stay: pruning sys.modules wholesale is risky.
+    # Sibling modules stay, as pruning sys.modules wholesale is risky.
     assert "_bench_fixtures" in sys.modules
 
 
@@ -136,7 +136,7 @@ def test_select_entries_is_independent_of_discovery(tmp_path, name_filter, expec
     changing the entry."""
     from mew._registry import compile_name_filter
 
-    # These paths do not exist: selection uses already-resolved lexical paths.
+    # These paths don't exist, as selection uses already-resolved lexical paths.
     source = tmp_path / "suite" / "bench_example.py"
     entry = family("f", ["n=1", "n=10"])
     pattern = compile_name_filter(name_filter, literal=True) if name_filter else None

@@ -28,11 +28,11 @@ _EXEMPT = AllowRule(pattern="b*", reason="flaky", threshold=math.inf)
 @pytest.mark.parametrize(
     ("rule", "delta_pct", "higher_is_better", "verdict"),
     [
-        # No rule: the 5% default gates on strict `>`.
+        # Without a rule, the 5% default gates on strict `>`.
         (None, 5.0, False, Verdict.OK),
         (None, 5.001, False, Verdict.REGRESSED),
-        # A rule raising the bar to 20%: over the default but within the rule warns,
-        # over the rule fails; the allowance is not an unlimited escape hatch.
+        # A rule raises the bar to 20%.
+        # A delta within it only warns, but one past it fails, so the allowance has a limit.
         (_NOISY, 5.0, False, Verdict.OK),
         (_NOISY, 20.0, False, Verdict.ALLOWED_OVER),
         (_NOISY, 20.001, False, Verdict.REGRESSED),
@@ -130,7 +130,7 @@ _ALLOW = '[[tool.mew.regressions.allow]]\npattern = "b*"\n'
 )
 def test_load_rejects_invalid_regressions_config(tmp_path: Path, body: str, match: str) -> None:
     """An invalid regressions config raises a `ValueError` prefixed with the config file path."""
-    # Every row names its error: a TOML syntax error is a ValueError too.
+    # Every row names its error, as a TOML syntax error is a ValueError too.
     source = tmp_path / "pyproject.toml"
     source.write_text(body + "\n")
     with pytest.raises(ValueError, match=re.escape(match)) as exc:
@@ -199,7 +199,7 @@ _COUNTER_RULES = [
         ("tlb_misses", False),
         ("cache_hits", True),
         ("items_per_second", True),  # a throughput, without a rule
-        ("input_size", None),  # no rule: no direction
+        ("input_size", None),  # no rule, so no direction
     ],
 )
 def test_counter_rules_apply_in_order(name: str, expected: bool | None) -> None:
@@ -220,7 +220,7 @@ def test_regression_panel_names_the_stricter_rule_a_regression_failed() -> None:
     ("head", "rules", "code"),
     [
         ([_row("b", 0.0, skip={"reason": "error", "message": "boom"})], (), 3),
-        # A threshold tolerates a delta, not a failure; only an exemption covers it.
+        # A threshold tolerates a delta but not a failure, which only an exemption covers.
         (
             [_row("b", 0.0, skip={"reason": "error", "message": "boom"})],
             (AllowRule(pattern="b", reason="noisy", threshold=50.0),),

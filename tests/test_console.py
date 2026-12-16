@@ -16,7 +16,7 @@ from mew._console import Table, Terminal, _terminal_width, fill, truncate_left, 
     [
         (truncate_left, 6, "abcdef"),
         (truncate_left, 4, "…def"),
-        (truncate_left, 1, "a"),  # too narrow for an ellipsis: a bare slice
+        (truncate_left, 1, "a"),  # too narrow for an ellipsis, so a bare slice
         (truncate_right, 6, "abcdef"),
         (truncate_right, 4, "abc…"),
         (truncate_right, 1, "a"),
@@ -38,8 +38,8 @@ def test_table_narrows_the_flex_column_keeping_its_tail() -> None:
 
 def test_table_too_narrow_keeps_fixed_columns_whole_and_a_floor_of_the_name() -> None:
     """Fixed columns stay whole and the flex column keeps 20 characters, even if rows overflow."""
-    # Only the flex column gives way, and it keeps 20 columns rather than
-    # vanishing, even if the table then overflows.
+    # Only the flex column gives way.
+    # It keeps 20 columns rather than vanish, even if the table then overflows.
     table = Table()
     table.add_column("Benchmark", flex=True)
     table.add_column("Variant")
@@ -54,7 +54,7 @@ def test_fill_lays_out_whole_parts_within_the_width() -> None:
     parts = ["alpha=1", "beta=22", "gamma=333", "delta=4444"]
     lines = fill(parts, 24, indent="  ", hang="    ", sep=" · ")
     assert lines == ["  alpha=1 · beta=22", "    gamma=333", "    delta=4444"]
-    # A part too long for a line of its own is cut; nothing at all is no lines.
+    # A part too long for a line of its own is cut, and no parts give no lines.
     assert fill(["x" * 30], 12, indent="", hang="  ", sep=" ") == ["xxxxxxxxxxx…"]
     assert fill([], 80, indent="  ", hang="    ", sep=" · ") == []
 
@@ -77,7 +77,7 @@ def test_terminal_prints_a_table_line_by_line() -> None:
     [
         ({1: 120, 2: 132}, 120),  # COLUMNS, else stdout, comes first
         ({2: 132, 99: 140}, 132),  # stdout piped (`| tee`), stderr still the terminal
-        ({99: 140}, 140),  # both redirected: the controlling terminal, opened as fd 99
+        ({99: 140}, 140),  # both redirected, so the controlling terminal, opened as fd 99
         ({}, 80),  # no terminal at all, as in CI
     ],
 )

@@ -133,7 +133,7 @@ def test_preset_constructs_the_class_with_its_options_and_enters_it(root):
     assert loaded.manager.entered is False
     assert loaded.slot == "memory"
     assert loaded.manager.peak == 7
-    # A path spec as written: its module is a hashed internal name.
+    # A path spec as written, as its module is a hashed internal name.
     assert loaded.record == {"preset": "mine", "class": "managers.py:Mem", "options": {"peak": 7}}
 
 

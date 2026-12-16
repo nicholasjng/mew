@@ -19,7 +19,7 @@ from mew._results import _EXACT_MAX, _u_counts, mannwhitney_p
     ("a", "b"),
     [
         ([10.0, 11.0, 9.0, 10.5, 9.5], [10.0, 11.0, 9.0, 10.5, 9.5]),  # identical
-        ([5.0, 5.0], [5.0, 5.0]),  # all tied: no rank spread at all
+        ([5.0, 5.0], [5.0, 5.0]),  # all tied, so no rank spread at all
     ],
 )
 def test_mannwhitney_without_evidence_is_one(a: list[float], b: list[float]) -> None:
@@ -31,7 +31,7 @@ def test_mannwhitney_clearly_separated_groups_is_significant() -> None:
     """Well-separated groups give SciPy's exact p-value, the same in either argument order."""
     a, b = [1.0, 1.1, 0.9, 1.05, 0.95], [10.0, 10.1, 9.9, 10.05, 9.95]
     p = mannwhitney_p(a, b)
-    assert p == pytest.approx(2 / comb(10, 5))  # 0.0079; the approximation gives 0.0122
+    assert p == pytest.approx(2 / comb(10, 5))  # 0.0079, where the approximation gives 0.0122
     assert mannwhitney_p(b, a) == p
 
 

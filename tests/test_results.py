@@ -41,8 +41,8 @@ def full(tmp_path):
     """An archive with a family, a rate counter, a NaN counter and memory figures."""
     REGISTRY.clear()
 
-    # Manual time: a rate over CPU time is infinite (stored as null) where one empty
-    # iteration takes no measurable CPU time, as on Windows.
+    # Manual time, as a rate over CPU time can be infinite, which is stored as null.
+    # One empty iteration may take no measurable CPU time, as on Windows.
     @mew.parametrize([{"n": 1}, {"n": 10}], use_manual_time=True)
     def bench_fam(state, n):
         for _ in state:

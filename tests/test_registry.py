@@ -39,14 +39,14 @@ def _names(entries: list[Entry]) -> list[str]:
 def test_narrow_entry(entry, pattern, cases):
     """`narrow_entry` returns a copy limited to the matching cases, the whole entry, or `None`."""
     narrowed = narrow_entry(entry, [compile_name_filter(pattern)])
-    # No case left drops the entry; every case keeps it whole (`_cases=None`).
+    # An entry without cases left is dropped, and one with every case stays whole.
     assert narrowed == (None if cases == [] else dataclasses.replace(entry, _cases=cases))
     assert entry._cases is None  # a narrowed view is a copy
 
 
 def test_narrow_entry_ors_its_filters_and_narrows_views_further():
     """One `narrow_entry` call ORs its filters; narrowing a view again keeps cases both select."""
-    # One call ORs its filters: cases 0 and 2.
+    # One call ORs its filters, which selects cases 0 and 2.
     view = narrow_entry(_family(), [compile_name_filter("n=1]"), compile_name_filter("n=100]")])
     assert view is not None and view._cases == [0, 2]
     # Narrowing the view again keeps only cases both select, as `-k` and a

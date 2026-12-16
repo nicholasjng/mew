@@ -98,9 +98,6 @@ def _register_noop(**options: Any) -> None:
     mew.benchmark(**options)(bench_noop)
 
 
-# --- manager registration and the Run stamp ----------------------------------
-
-
 def test_registered_managers_are_released_before_interpreter_teardown():
     """Low-level registrations are released at exit, even without a mew.run() call."""
     result = subprocess.run(
@@ -175,7 +172,7 @@ def test_registering_a_manager_replaces_the_previous_one():
         (_MEMORY, {**_MEMORY, "iterations": 1, "allocations_per_iteration": 5.0}),
         # Optional keys the manager leaves out stay out of the row.
         (_REQUIRED_MEMORY, {**_REQUIRED_MEMORY, "iterations": 1, "allocations_per_iteration": 5.0}),
-        # Nothing measured: no block rather than one of zeros.
+        # Nothing measured gives no block rather than one of zeros.
         (None, None),
     ],
     ids=["all-keys", "required-keys", "none"],
@@ -274,8 +271,8 @@ def test_nested_pauses_toggle_the_profiler_only_at_the_outer_scope(reuse_scope):
                 mgr.calls.append("inner done")
 
     mew.run(reporter=Capture(), profiler_manager=mgr)
-    # The timed run's pauses never reach the manager: there it would suspend
-    # nothing, and worker threads would race on its state.
+    # The timed run's pauses never reach the manager.
+    # It would suspend nothing there, and worker threads would race on its state.
     timed, profiled = ["inner done"] * 2, ["pause", "inner done", "resume"] * 2
     assert mgr.calls == [*timed, "start", *profiled, "stop"]
 
@@ -304,7 +301,7 @@ def test_managers_do_not_leak_into_a_later_run():
     rep = Capture()
     mew.run(reporter=rep)
 
-    # GB's manager registration is process-global; the run must unregister both.
+    # GB's manager registration is process-global, so the run must unregister both.
     assert mem.calls == prof.calls == ["start", "stop"]
     assert rep.runs[0]["memory"] is rep.runs[0]["cpu_profile"] is None
 
@@ -461,7 +458,7 @@ def test_manager_passes_run_a_single_thread():
         memory_manager=FakeMemoryManager({"peak_bytes": 0, "total_allocations": 10}),
         profiler_manager=prof,
     )
-    # Timed run: both threads see 2. Each pass: thread 0 alone sees 1.
+    # In the timed run both threads see 2, and in each pass thread 0 alone sees 1.
     assert sorted(seen[:2]) == [(0, 2), (1, 2)]
     assert seen[2:] == [(0, 1), (0, 1)]
     assert prof.calls == ["start", "stop"]
@@ -529,10 +526,8 @@ def test_failed_timed_runs_skip_the_manager_passes():
     assert ok["memory"] is not None and ok["cpu_profile"] is not None
 
 
-# --- the real backends -------------------------------------------------------
-
-# For tests that need samples from sub-millisecond bodies: a sampler starved by a
-# loaded machine can collect nothing in a shorter pass.
+# For tests that need samples from sub-millisecond bodies.
+# A sampler starved by a loaded machine can collect nothing in a shorter pass.
 _SAMPLED_ITERATIONS = "200x"
 
 needs_tachyon = pytest.mark.skipif(
@@ -585,7 +580,7 @@ def test_memray_captures_the_loop_and_roots_its_flame_graph_at_the_body(tmp_path
 
     @mew.benchmark
     def bench_rooted(state):
-        fixture = bytearray(setup_bytes)  # setup: outside the capture window
+        fixture = bytearray(setup_bytes)  # setup, outside the capture window
         for _ in state:
             nested = nested_alloc_helper()
             inline = bytearray(400_000)  # allocated directly in the body frame
@@ -602,7 +597,7 @@ def test_memray_captures_the_loop_and_roots_its_flame_graph_at_the_body(tmp_path
     assert "total_bytes" not in mem  # read from the capture's metadata alone
     # Named and rooted after the user's benchmark, not a mew internal.
     html = (tmp_path / "0-bench_rooted.html").read_text()
-    # The full name, escaped: a nested function's qualname holds `<locals>`.
+    # The full name is escaped, as a nested function's qualname holds `<locals>`.
     from html import escape
 
     assert escape(rep.runs[0]["name"]) in html
@@ -637,7 +632,7 @@ def test_flamegraphs_are_one_file_per_benchmark(tmp_path):
     # The index links every report by the case's full name, in run order.
     index = (tmp_path / "index.html").read_text()
     assert index.index('href="0-bench_buf.html"') < index.index('href="1-bench_buf.html"')
-    # Names are escaped: a nested function's qualname holds `<locals>`.
+    # Names are escaped, as a nested function's qualname holds `<locals>`.
     assert "&lt;locals&gt;.bench_buf[n=100000]</a>" in index
     # With each case's peak memory, which holds its buffer, and its allocations.
     assert len(re.findall(r"</a></td><td>[\d.]+ [KM]?B</td><td>[\d,]+</td>", index)) == 2
@@ -791,7 +786,7 @@ def test_hottest_frame_excludes_pyinstrument_internals(tmp_path):
         "line": None,
         "self_time": 0.1,
     }
-    # Nothing but pyinstrument's own frames: no hottest frame to name.
+    # Nothing but pyinstrument's own frames, so there is no hottest frame to name.
     assert _hottest_frame(cast("Any", Frame("_start_sampling", sampler.file_path, 1.0))) is None
 
 
@@ -817,9 +812,6 @@ def test_cpu_profiling_rejects_a_bad_interval(factory, interval):
 
     with pytest.raises(ValueError, match="interval must be a positive finite number"):
         getattr(_cpu, factory)(interval=interval)
-
-
-# --- Tachyon (Python 3.15+) --------------------------------------------------
 
 
 @needs_tachyon
@@ -881,9 +873,6 @@ def test_tachyon_flame_graph_has_a_root_per_benchmark(tmp_path):
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "bench_first" in html and "bench_second" in html
     assert "runner.py" not in html
-
-
-# --- The cpu_profile contract --------------------------------------------------
 
 
 @pytest.mark.parametrize("sampler", _SAMPLERS)
@@ -992,7 +981,7 @@ def test_memray_captures_go_with_the_manager_quietly():
     mew.run(reporter=Capture(), memory_manager=manager)
     captures = manager._dir
     assert any(captures.iterdir())
-    # Recorded, not raised: a warning from a finalizer would only be printed.
+    # Recorded rather than raised, as a warning from a finalizer would only be printed.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         del manager
@@ -1016,6 +1005,6 @@ def test_memray_counts_python_objects(tmp_path):
     rep = Capture()
     mew.run(reporter=rep, memory_manager=_memory.MemrayManager())
     memory = rep.runs[0]["memory"]
-    # 5,000 dicts and strings are well over 500 KiB; untraced, the peak was ~40 KiB.
+    # 5,000 dicts and strings are well over 500 KiB, but untraced the peak was ~40 KiB.
     assert memory["peak_bytes"] > 500 * 1024
     assert memory["allocations_per_iteration"] > 5_000
