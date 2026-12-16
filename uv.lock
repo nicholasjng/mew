@@ -715,6 +715,7 @@ build = [
     { name = "ty" },
 ]
 docs = [
+    { name = "duckdb" },
     { name = "furo" },
     { name = "myst-parser" },
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -747,6 +748,7 @@ build = [
     { name = "ty", specifier = ">=1.0.0" },
 ]
 docs = [
+    { name = "duckdb", specifier = ">=1.5" },
     { name = "furo", specifier = ">=2024.8" },
     { name = "myst-parser", specifier = ">=4" },
     { name = "sphinx", specifier = ">=8" },
