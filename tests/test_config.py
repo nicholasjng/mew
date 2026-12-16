@@ -23,7 +23,7 @@ def test_load_defaults_from_the_nearest_pyproject(tmp_path: Path, body: str):
     _write(tmp_path, body)
     nested = tmp_path / "src" / "pkg"
     nested.mkdir(parents=True)
-    # Defaults live only on the dataclass; the loader just records the root.
+    # Defaults live only on the dataclass, and the loader just records the root.
     assert load(nested) == Config(project_root=tmp_path.resolve())
 
 
@@ -70,11 +70,11 @@ def test_load_reads_every_setting(tmp_path: Path):
             'python_files = "*.py"',
             "unknown key 'python_files' in [tool.mew]\nhint: did you mean 'python-files'?",
         ),
-        # Not TOML at all: tomllib words the error; mew's part is the file prefix.
+        # Not TOML at all, where mew only adds the file to tomllib's error.
         ("benchpaths = ", "pyproject.toml: "),
         ("[tool.mew.counters]\n", "[tool.mew] counters must be an array of tables"),
         ("[[tool.mew.counters]]\nhigher-is-better = true", "counter rule missing 'pattern'"),
-        # A rule's purpose is the direction.
+        # The direction is a rule's whole purpose.
         (
             '[[tool.mew.counters]]\npattern = "hits"',
             "counter rule 'hits': missing 'higher-is-better'",

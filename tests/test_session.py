@@ -26,7 +26,7 @@ from mew.results import read_results, run_summaries
 def _isolated_vcs(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
     """Keep the developer's git and jj config (signing, hooks, auto-track) and an
     enclosing repo's GIT_* variables out of the test repos."""
-    # Outside tmp_path: jj would snapshot a config file in the work tree as an edit.
+    # Outside tmp_path, as jj would snapshot a config file in the work tree as an edit.
     jj_config = tmp_path_factory.mktemp("jj") / "config.toml"
     jj_config.touch()
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
@@ -89,10 +89,10 @@ def test_vcs_context_in_a_git_repo(tmp_path: Path):
     assert vcs_context(cwd=tmp_path) is None
     git("add", "tracked.txt")
     git("commit", "-q", "-m", "x")
-    # Untracked files are not a change to what was benchmarked: a results file or
-    # build artifact in the tree must not mark every run dirty.
+    # Untracked files don't change what was benchmarked.
+    # A results file or build artifact in the tree must not mark every run dirty.
     (tmp_path / "results.jsonl").write_text("{}")
-    # The full commit id: an abbreviation can collide as history grows.
+    # The full commit ID, as an abbreviation can collide as history grows.
     head = git("rev-parse", "HEAD")
     expected = {
         "backend": "git",
@@ -128,7 +128,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
         )
         return proc.stdout.strip()
 
-    # Colocated with one commit, git has a HEAD too: only the order picks jj.
+    # Colocated with one commit, git has a HEAD too, so only the order picks jj.
     jj("git", "init", "--colocate")
     jj("commit", "-m", "x")
     head = subprocess.run(
@@ -143,7 +143,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
         "dirty": False,
     }
 
-    # Not yet snapshotted: only a fresh snapshot shows the edit.
+    # Not yet snapshotted, so only a fresh snapshot shows the edit.
     (tmp_path / "f.txt").write_text("x")
     info = vcs_context(cwd=tmp_path)
     own_change = jj("log", "--no-graph", "-r", "@", "-T", "change_id.short(12)")

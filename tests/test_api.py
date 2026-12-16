@@ -42,7 +42,7 @@ def test_called_decorator_captures_options():
         for _ in state:
             pass
 
-    # A parametrized family is one entry; its options apply to every case.
+    # A parametrized family is one entry, and its options apply to every case.
     @mew.parametrize([{"n": 1}, {"n": 2}], min_time=0.25, use_real_time=True)
     def bench_family(state, n):
         for _ in state:
@@ -69,7 +69,7 @@ def test_min_time_takes_run_syntax_and_nx_fixes_the_iteration_count():
     def bench_b(state, n):
         pass
 
-    # Google Benchmark has no per-benchmark "Nx"; its equivalent is iterations.
+    # Google Benchmark has no per-benchmark "Nx", so it becomes iterations.
     @mew.parametrize(mew.grid(n=[1]), min_time="7x")
     def bench_c(state, n):
         pass
@@ -229,7 +229,7 @@ def test_threads_accepts_a_sequence_of_counts():
             pass
 
     (entry,) = REGISTRY.all()
-    # Snapshotted (the generator is consumed once) and de-duplicated in order.
+    # The generator is read once, and duplicates are dropped in order.
     assert entry.options["threads"] == (1, 2, 4)
 
 
@@ -255,8 +255,8 @@ def test_benchmark_rejects_structurally_confusing_names(bad):
     assert REGISTRY.all() == []  # nothing half-registered
 
 
-# A label derived from a value ("s=x[1]") is checked too; ids= is the escape
-# hatch for values that collide with case addressing.
+# A label derived from a value, such as "s=x[1]", is checked too.
+# ids= is the way out for values that collide with case addressing.
 @pytest.mark.parametrize("ids", [["a::b"], None])
 def test_parametrize_rejects_structurally_confusing_case_labels(ids):
     """`@mew.parametrize` rejects case labels with `::` or brackets, from `ids` or from values."""
@@ -385,7 +385,7 @@ def _entry_version(directory, source: str) -> str | None:
         _BASE.replace("list(range(10))", "list(\n        range(10),\n    )"),
         # A comment and a docstring.
         _BASE.replace("    data =", '    """Sort ten numbers."""\n    # warm\n    data ='),
-        # Its decorator: options, and for a family, its cases, which rows hold as params.
+        # Its decorator's options, and a family's cases, which rows hold as params.
         _BASE.replace("@mew.benchmark", "@mew.benchmark(min_time=0.5)"),
     ],
 )

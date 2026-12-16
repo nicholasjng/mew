@@ -91,9 +91,6 @@ def _steps(data: dict, name: str = "b", machine: int = 0) -> list[list]:
     return data["machines"][machine]["bench"][name]["real_time"]["steps"]
 
 
-# ---- steps ----------------------------------------------------------------------------------
-
-
 def test_a_step_is_found_at_its_point_and_names_the_point_before(tmp_path):
     """+20% from point 15 on: one step, at 15, after 14, with the delta and p."""
     values = _noisy(15, 100, 0.005) + _noisy(15, 120, 0.005, seed=2)
@@ -184,9 +181,6 @@ def test_allowlist_marks_a_worse_step_allowed_and_a_stricter_rule_finds_smaller_
     assert _steps(data, "plain") == []
 
 
-# ---- points ---------------------------------------------------------------------------------
-
-
 def test_machines_are_separate_views_largest_first(tmp_path):
     rows = [*_history([100] * 3, host="small"), *_history([100] * 5, host="big")]
     labels = [m["label"] for m in _build(tmp_path, rows)["machines"]]
@@ -235,7 +229,7 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
     git("checkout", "-q", "main")
     git("merge", "-q", "--no-ff", "-m", "merge feature", "feature", at=3000)
     merge = git("rev-parse", "HEAD")
-    # Recorded in this order: the newest first, then a backfill, then the branch.
+    # Recorded newest first, then a backfill, then the branch.
     rows = [
         *_run_rows(0, 100, commit=merge),
         *_run_rows(1, 100, commit=main_commits[0]),
@@ -250,7 +244,7 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
     assert [p["off"] for p in points] == [False, True, False, False, False]
     assert [s for _, s in data["chain"]] == ["main 0", "main 1", "main 2", "merge feature"]
     assert points[0]["s"] == "main 0"
-    # Commit dates are the repository's: 1_700_000_000 and 500 s later, in UTC.
+    # Commit dates are the repository's, 1_700_000_000 and 500 s later, in UTC.
     assert [p["t"] for p in points[:2]] == ["2023-11-14 22:13", "2023-11-14 22:21"]
     assert points[4]["t"] is None
 
@@ -268,9 +262,6 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
 def test_forge_links_from_the_project_urls(tmp_path, url, commit):
     (tmp_path / "pyproject.toml").write_text(f'[project]\nurls = {{ "Source Code" = "{url}" }}\n')
     assert _report.forge_links(tmp_path, None)[0] == commit
-
-
-# ---- the command ----------------------------------------------------------------------------
 
 
 def _page_data(page: str) -> dict:
@@ -333,7 +324,7 @@ def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkey
     for i in range(4):
         git("commit", "-q", "--allow-empty", "-m", f"c{i}")
         commits.append(git("rev-parse", "HEAD"))
-    # No run at commit 2: the baseline is the first point at or after it, commit 3's.
+    # No run at commit 2, so the baseline is the first point at or after it, commit 3's.
     rows = [
         r for n, v in ((0, 100), (1, 110), (3, 121)) for r in _run_rows(n, v, commit=commits[n])
     ]
@@ -388,7 +379,7 @@ def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, c
     ("context", "label"),
     [
         ({"cpu_model": "Apple M2", "arch": "arm64", "num_cpus": 8}, "Apple M2 · 8 CPUs · Python"),
-        # Linux on Arm names no CPU: the architecture keeps it apart from other machines.
+        # Linux on Arm names no CPU, so the architecture keeps it apart from other machines.
         ({"cpu_model": None, "arch": "aarch64", "num_cpus": 4}, "aarch64 CPU · 4 CPUs · Python"),
         ({"num_cpus": 4}, "unknown CPU · 4 CPUs · Python"),
     ],

@@ -70,8 +70,8 @@ def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str])
     """Invoke `mew.cli.main` in-process; returns a subprocess-shaped result."""
     from mew.cli import main
 
-    # Output assertions expect plain text unless a test opts into color, and a
-    # fixed width rather than that of the terminal pytest runs in.
+    # Output assertions expect plain text, unless a test opts into color.
+    # They also expect a fixed width rather than that of pytest's terminal.
     for var in ("FORCE_COLOR", "NO_COLOR", "PYTHON_COLORS"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("COLUMNS", "200")
@@ -86,8 +86,8 @@ def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str])
             if e.code is None or isinstance(e.code, int):
                 code = e.code or 0
             else:
-                # What the interpreter does with SystemExit("message"): print
-                # it to stderr and exit 1.
+                # For SystemExit("message"), the interpreter prints the message to stderr and exits
+                # 1.
                 print(e.code, file=sys.stderr)
                 code = 1
         captured = capsys.readouterr()
@@ -103,10 +103,10 @@ def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str])
         ((), ["bench_one", "bench_two[n=1]", "bench_two[n=2]", "bench_untagged"]),
         (("-k", "bench_(one|untagged)"), ["bench_one", "bench_untagged"]),
         (("-k", "n=2"), ["bench_two[n=2]"]),  # a case-only match narrows the family
-        # A displayed name, brackets and all, needs -F: a regex reads them as a class.
+        # A displayed name needs -F, as a regex reads its brackets as a class.
         (("-k", "bench_two[n=2]", "-F"), ["bench_two[n=2]"]),
         (("-k", "bench_two[n=2]"), []),
-        # Tags are OR, and the untagged benchmark matches none; -k narrows them.
+        # Tags are ORed and the untagged benchmark matches none, while -k narrows them.
         (("-t", "io", "-t", "cpu"), ["bench_one", "bench_two[n=1]", "bench_two[n=2]"]),
         (("-k", "bench_(one|two)", "-t", "cpu"), ["bench_two[n=1]", "bench_two[n=2]"]),
     ],
@@ -161,7 +161,7 @@ def test_run_summary_only_leaves_the_repetitions_to_files(mew_cli, benchdir, tmp
         cwd=tmp_path,
     )
     assert res.returncode == 0, res.stderr
-    # The console sums up the four benchmarks; the file keeps each repetition.
+    # The console sums up the four benchmarks, and the file keeps each repetition.
     assert "Iters" not in res.stdout
     assert "Median of repetitions" in res.stdout
     assert len(out.read_text().splitlines()) == 4 * 2
@@ -180,7 +180,7 @@ def test_help_is_plain_terminal_text(mew_cli, tmp_path, monkeypatch, args):
 
 def test_help_honors_force_color(mew_cli, tmp_path, monkeypatch):
     """`FORCE_COLOR` colors `-h` output with mew's own flag styling."""
-    # Like the reporters and tables: FORCE_COLOR colors even redirected output.
+    # FORCE_COLOR colors even redirected output, as in the reporters and tables.
     from mew._console import sgr
 
     monkeypatch.setenv("FORCE_COLOR", "1")
@@ -230,7 +230,7 @@ def test_list_without_the_default_benchpath_finds_nothing(mew_cli, tmp_path):
 
 def test_bench_file_that_fails_to_import_exits_2(mew_cli, tmp_path):
     """A bench file that raises on import exits 2 with its traceback and a `cannot import` line."""
-    # Its traceback says what is wrong; the exit code is 2, not "nothing matched".
+    # Its traceback says what is wrong, and the exit code is 2, not "nothing matched".
     (tmp_path / "bench_bad.py").write_text(
         "import mew\n\n@mew.benchmark(repetitions=0)\ndef bench_x(state):\n    pass\n"
     )
@@ -340,16 +340,16 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
         # A value outside a fixed set, as git words it, with the closest one if any.
         (("rnu",), "mew: error: invalid command: 'rnu'\nhint: did you mean 'run'?\n"),
         (("run", "--format", "jsn"), "--format: invalid value 'jsn'\nhint: did you mean 'json'?"),
-        # `--flag:` names the flag in argparse's error line; the usage line above
-        # it lists every flag.
+        # `--flag:` names the flag in argparse's error line.
+        # The usage line above it lists every flag.
         (
             ("run", "--min-time", "0x"),
             "--min-time: expected a positive duration or Nx iterations, got '0x'",
         ),
         (("run", "--min-warmup-time", "-1"), "--min-warmup-time: expected a duration, got '-1'"),
         (("run", "--repetitions", "0"), "--repetitions: expected a positive integer"),
-        # Checked before reading the result files, which don't exist here. The
-        # `=` keeps argparse from taking `-1%` for an option.
+        # Checked before reading the result files, which don't exist here.
+        # The `=` keeps argparse from taking `-1%` for an option.
         (("compare", "a.json", "b.json", "--gate=5"), "expected <n>%, got '5'"),
         (("compare", "a.json", "b.json", "--gate=-1%"), "got '-1%'"),
         (("compare", "a.json", "b.json", "--gate=nan%"), "got 'nan%'"),
@@ -371,8 +371,8 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
 )
 def test_usage_errors_exit_2(mew_cli, benchdir, args, message):
     """Invalid arguments to `list`, `run`, `compare` and `log` exit 2 with a message."""
-    # 2, not the "nothing matched" code 1. Run from the project root, so the
-    # sink checks after discovering benchmarks/ are reached too.
+    # 2, not the "nothing matched" code 1.
+    # Run from the project root, so the sink checks after discovery are reached too.
     res = mew_cli(*args, cwd=benchdir.parent)
     assert res.returncode == 2
     assert message in res.stderr
@@ -402,8 +402,8 @@ def test_config_errors_exit_2(mew_cli, tmp_path, config, args, message):
 
 def test_run_promoted_gb_flags_accepted(mew_cli, benchdir, tmp_path):
     """`run`'s promoted Google Benchmark flags reach GB as valid flags and take effect."""
-    # The promoted global knobs translate to GB flags GB actually accepts —
-    # a bad flag would make benchmark::Initialize exit() before any run.
+    # The options become GB flags, and a bad one would make benchmark::Initialize exit before any
+    # run.
     out = tmp_path / "results.json"
     res = mew_cli(
         "run",
@@ -426,7 +426,7 @@ def test_run_promoted_gb_flags_accepted(mew_cli, benchdir, tmp_path):
 
 def test_run_stdin_selects_one_case_literally(mew_cli, benchdir):
     """A `name[label]` line from `mew list` on `mew run -` runs exactly that case."""
-    # Matched literally — no -F, no bracket escaping — so exactly that one case runs.
+    # Matched literally, without -F or escaped brackets, so exactly that one case runs.
     listing = mew_cli("list", ".", "-k", "n=2", cwd=benchdir)
     res = mew_cli(
         "run", "-", "--min-time", "1x", "--format", "json", stdin=listing.stdout, cwd=benchdir
@@ -438,7 +438,7 @@ def test_run_stdin_selects_one_case_literally(mew_cli, benchdir):
 
 def test_run_stdin_empty_runs_nothing(mew_cli, benchdir):
     """`mew run -` with empty input selects nothing and exits 1 instead of using benchpaths."""
-    # Empty stdin selects nothing — it does not fall back to benchpaths.
+    # Empty stdin selects nothing and doesn't fall back to benchpaths.
     res = mew_cli("run", "-", "--min-time", "1x", stdin="", cwd=benchdir)
     assert res.returncode == 1
     assert "no benchmarks found" in res.stderr
@@ -479,8 +479,8 @@ def test_run_prints_the_table_beside_an_output_file(mew_cli, benchdir, tmp_path)
 def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, flag, captured):
     """Benchmark output is captured and printed after the run by default; `--no-capture` shows
     it live."""
-    # `main()` directly, not `mew_cli`: uncaptured, the body writes to the real
-    # fd 2, which only capfd sees (and capfd cannot share a test with capsys).
+    # `main()` directly, as the uncaptured body writes to the real fd 2, which only capfd sees.
+    # `mew_cli` uses capsys, which can't share a test with capfd.
     from mew.cli import main
 
     (tmp_path / "bench_noisy.py").write_text(
@@ -505,8 +505,8 @@ def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, 
     assert "from the benchmark" in err
 
 
-# Each body holds only what its profiler measures: a buffer next to `spin` would
-# compete with it for CPU self time on a loaded machine.
+# Each body holds only what its profiler measures.
+# A buffer next to `spin` would compete with it for CPU self time on a loaded machine.
 _SAMPLED = """
     import mew
 
@@ -560,7 +560,7 @@ def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path
         cwd=tmp_path,
     )
     assert res.returncode == 0, res.stderr
-    # Numbered in run order, named after the function; the header names the benchmark.
+    # Numbered in run order and named after the function, with the benchmark in the header.
     assert "bench_profiled.py::bench_hot" in (reports / "memory" / "0-bench_hot.html").read_text()
     assert not (reports / "cpu").exists()
     # The row carries the profile, and the console table shows it.
@@ -745,9 +745,6 @@ def test_run_samples_with_pyinstrument_on_python_3_15(mew_cli, tmp_path):
     assert row["cpu_profile"]["profiler"] == "pyinstrument"
 
 
-# --- mew compare: --gate ---
-
-
 @pytest.mark.parametrize(
     ("flags", "code"),
     [
@@ -762,7 +759,7 @@ def test_run_samples_with_pyinstrument_on_python_3_15(mew_cli, tmp_path):
 def test_compare_gate_exits_3_on_a_regression(mew_cli, tmp_path, flags, code):
     """A regression exits 3 with `--gate`, which gates at the default threshold without a
     percent, and prints its verdicts to stderr."""
-    # +20%, well over both the 5% threshold and the 5% default:
+    # +20% is well over both the 5% threshold and the 5% default.
     other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
     res = mew_cli("compare", str(base), str(other), *flags, cwd=tmp_path)
     assert res.returncode == code, res.stderr
@@ -771,7 +768,7 @@ def test_compare_gate_exits_3_on_a_regression(mew_cli, tmp_path, flags, code):
 
 def test_compare_gate_threshold_wins_over_the_configured_default(mew_cli, tmp_path):
     """`--gate=<n>%` overrides `default-threshold` from `[tool.mew.regressions]`."""
-    # +20%: within the file's 50% default, over the flag's 5%.
+    # +20% is within the file's 50% default but over the flag's 5%.
     other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
     (tmp_path / "pyproject.toml").write_text("[tool.mew.regressions]\ndefault-threshold = 50.0\n")
     args = ("compare", str(base), str(other))
@@ -783,7 +780,7 @@ def test_compare_gate_threshold_wins_over_the_configured_default(mew_cli, tmp_pa
 @pytest.mark.parametrize(
     ("pyproject", "code", "message"),
     [
-        # No rule, no direction: a usage error.
+        # Without a rule there is no direction, which is a usage error.
         ("", 2, "no direction to gate on"),
         ('[[tool.mew.counters]]\npattern = "*_misses"\nhigher-is-better = false\n', 3, "❌"),
     ],
@@ -960,7 +957,7 @@ def test_show_prints_the_newest_run_as_mew_run_printed_it(mew_cli, tmp_path):
     res = mew_cli("show", "r.json", "-k", "new", cwd=tmp_path)
     assert res.stdout.count("mew · ") == 1
     assert "old" not in res.stdout and "broken" not in res.stdout
-    # The newest run with a match, not the newest run.
+    # The newest run with a match, which isn't the newest run.
     res = mew_cli("show", "r.json", "-k", "old", cwd=tmp_path)
     assert "old" in res.stdout and "new" not in res.stdout
     res = mew_cli("show", "r.json", "--where", "run.id=*", cwd=tmp_path)
@@ -1037,8 +1034,8 @@ def test_completions_generate(mew_cli, shell, marker, tmp_path):
 def test_completions_zsh_repeatable_options_star_form(mew_cli, tmp_path):
     """zsh completions let `-t/--tag` repeat; other multi-flag options keep exclusion groups."""
     zsh = mew_cli("completions", "zsh", cwd=tmp_path).stdout
-    # Repeatable -t/--tag: `*` prefix and braces outside the quotes; no
-    # self-exclusion that would stop zsh offering it a second time.
+    # Repeatable -t/--tag gets a `*` prefix and braces outside the quotes.
+    # An exclusion list would stop zsh from offering it a second time.
     assert "'*'{-t,--tag}'" in zsh
     assert "(-t --tag)" not in zsh
     # Non-repeatable multi-flag options keep the exclusion group.
@@ -1105,7 +1102,7 @@ def test_context_option_adds_to_and_overrides_the_hook(mew_cli, benchdir, tmp_pa
     context = json.loads(out.read_text())["benchmarks"][0]["context"]
     assert context["engine"] == "alpha 1.5.3"
     assert context["team"] == "perf"
-    assert context["n"] == "16"  # a string: --context doesn't guess types
+    assert context["n"] == "16"  # a string, as --context doesn't guess types
     assert context["expr"] == "a=b"
     assert context["ci"] == {"job": "42"}
     assert context["jax"] == {"version": "0.4", "backend": "gpu"}
@@ -1197,9 +1194,6 @@ def test_directory_selectors_keep_filters_scoped_with_global_pattern(mew_cli, tm
         "b/nested/bench_fixture.py::bench_two[n=1]",
         "b/nested/bench_fixture.py::bench_two[n=2]",
     ]
-
-
-# --- end-to-end: the real entry point in a subprocess -------------------------
 
 
 def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
@@ -1325,17 +1319,17 @@ _BASH = _bash()
 def test_bash_completion_keeps_file_names_with_spaces_whole(mew_cli, tmp_path):
     """File completion splits on newlines only, while choice lists still split on spaces."""
     script = tmp_path / "mew.bash"
-    # "\n" line ends on every platform: bash reads a "\r" as part of the line.
+    # "\n" line ends on every platform, as bash reads a "\r" as part of the line.
     script.write_text(mew_cli("completions", "bash", cwd=tmp_path).stdout, newline="\n")
     (tmp_path / "my benches").mkdir()
     probe = (
-        # Relative, as bash runs in tmp_path: a Windows path's backslashes are escapes.
+        # Relative, as bash runs in tmp_path and a Windows path's backslashes are escapes.
         "source ./mew.bash\n"
         't() { COMP_WORDS=("$@"); COMP_CWORD=$(( ${#COMP_WORDS[@]} - 1 )); COMPREPLY=(); _mew; '
         'printf "[%s]" "${COMPREPLY[@]}"; echo; }\n'
         't mew run my\nt mew run --format ""\n'
     )
-    assert _BASH is not None  # for the type checker; skipped otherwise
+    assert _BASH is not None  # for the type checker, as the test is skipped without bash
     res = subprocess.run([_BASH, "-c", probe], cwd=tmp_path, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
     assert res.stdout.splitlines() == ["[my benches]", "[rich][json][jsonl]"]
@@ -1344,7 +1338,7 @@ def test_bash_completion_keeps_file_names_with_spaces_whole(mew_cli, tmp_path):
 def test_completions_offer_top_level_options_and_choices(mew_cli, tmp_path):
     """All three shells offer `-h/--version` before a command, and `mew completions`' shells."""
     bash = mew_cli("completions", "bash", cwd=tmp_path).stdout
-    # The command-less branch: subcommands and top-level options in one word list.
+    # Without a command, subcommands and top-level options share one word list.
     top = next(line for line in bash.splitlines() if 'compgen -W "list' in line)
     assert "--version" in top and "-h" in top
     assert 'compgen -W "bash zsh fish"' in bash

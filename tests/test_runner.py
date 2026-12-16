@@ -58,12 +58,12 @@ def test_run_reports_rows_and_the_run_context():
     (row,) = cap.runs
     assert row["iterations"] == 3
     assert cap.finalized
-    # The context is what mew assembled; Google Benchmark's own adds nothing.
+    # The context is what mew assembled, as Google Benchmark's own adds nothing.
     assert cap.context is not None
     assert set(cap.context) == {"run", "context"}
     # Rows from several interpreters or mew releases stay apart in one archive.
     assert cap.context["context"]["mew"] == mew.__version__
-    # UTC with milliseconds and a "Z": fixed width, so dates sort as strings.
+    # UTC with milliseconds and a "Z" has a fixed width, so dates sort as strings.
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", cap.context["run"]["date"])
     assert cap.context["context"]["python"] == {
         "version": platform.python_version(),
@@ -73,8 +73,8 @@ def test_run_reports_rows_and_the_run_context():
     }
 
 
-# The validators are shared with the decorators, whose tests cover their cases;
-# one case per option shows that run() calls them.
+# The validators are shared with the decorators, whose tests cover their cases.
+# One case per option shows that run() calls them.
 @pytest.mark.parametrize(
     ("kwargs", "error", "message"),
     [
@@ -177,7 +177,7 @@ def test_set_counter_values_reach_rows_with_their_format():
 
     cap = Capture()
     mew.run(reporter=cap)
-    # Values are normalized by their flags (x4, /4); one_k only affects display.
+    # Values are normalized by their flags (x4, /4), and one_k only affects display.
     assert cap.runs[0]["counters"] == [
         {"name": "bytes", "value": 1024, "format": {"one_k": 1024}},
         {"name": "mean", "value": 2},
@@ -256,8 +256,8 @@ def test_thread_counts_run_each_requested_count(monkeypatch):
     """A real threaded run on a free-threaded build; a failure here is a hang."""
     from mew import _core
 
-    # mew warms up free threading before GB starts its workers. Skipping that
-    # doesn't always deadlock, so the run alone can't show it happened.
+    # mew warms up free threading before GB starts its workers.
+    # Skipping that doesn't always deadlock, so the run alone can't show it happened.
     warmups: list[None] = []
     warmup = _core.warmup_free_threading
 
@@ -327,7 +327,7 @@ def test_manual_time_replaces_the_measured_real_time():
     mew.run(reporter=cap)
     (row,) = cap.runs
     assert row["iterations"] == 4
-    # 4 x 0.5 s reported over 4 iterations; the empty body's wall time plays no part.
+    # 4 x 0.5 s reported over 4 iterations, as the empty body's wall time plays no part.
     assert row["real_time"] == 0.5e9
 
 
@@ -438,7 +438,7 @@ def test_nested_state_pause_keeps_the_outer_scope_paused(reuse_scope):
     mew.run(reporter=cap)
     row = cap.runs[0]
     assert row["skip"] is None
-    # A fresh inner scope does nothing; re-entering the outer one raises.
+    # A fresh inner scope does nothing, and re-entering the outer one raises.
     reentry = "pause scope already active"
     assert errors == ([reentry] if reuse_scope else [])
     # A resumed timer counts the whole burn, >= 0.2 s.
@@ -454,7 +454,7 @@ def test_a_pause_held_over_the_loop_end_is_not_timed():
     def bench_held(state):
         with contextlib.ExitStack() as stack:
             for _ in state:
-                stack.enter_context(state.pause())  # the second is nested: a no-op
+                stack.enter_context(state.pause())  # nested in the first, so a no-op
                 _burn(0.1)
 
     cap = Capture()
@@ -476,8 +476,8 @@ def test_nested_state_pauses_are_independent_between_workers():
     def bench_nested(state):
         for _ in state:
             with state.pause(), state.pause():
-                # Both workers hold their pause at once; a pause shared between
-                # them would leave one worker's timer running through the burn.
+                # Both workers hold their pause at once.
+                # A shared one would leave one worker's timer running through the burn.
                 barrier.wait(timeout=5)
                 _burn(0.2)
 
@@ -486,15 +486,15 @@ def test_nested_state_pauses_are_independent_between_workers():
     (row,) = cap.runs
     assert row["skip"] is None
     assert row["iterations"] == 2
-    # CPU time sums both workers' timers: one timed burn is >= 0.2 s over 2 iterations.
+    # CPU time sums both workers' timers, and one timed burn is >= 0.2 s over 2 iterations.
     assert row["cpu_time"] < 0.05e9
 
 
 def test_leaving_the_loop_early_marks_the_run_as_incomplete():
     """A `break` or `return` out of the benchmark loop skips the row as an incomplete loop."""
 
-    # One iteration makes the first the final one, whose iteration count is
-    # already complete: only the running timer shows the loop was left.
+    # The only iteration is also the final one, so its iteration count is already complete.
+    # Only the running timer shows that the loop was left.
     @mew.benchmark(iterations=1)
     def bench_breaks(state):
         for _ in state:
@@ -537,9 +537,8 @@ def test_state_skip_inside_pause_does_not_resume_timing():
     """A skip inside a `state.pause()` scope skips the row with its message. The bug it guards,
     timing resumed after the skip, only fails Debug builds (the ASAN job), see below."""
 
-    # A resume after the skip trips the assert in Google Benchmark's
-    # ResumeTiming(), which only Debug builds (the ASAN job) compile in; a
-    # release build reads no timer for a skipped row, so this passes either way.
+    # A resume after the skip trips the assert in Google Benchmark's ResumeTiming().
+    # Only Debug builds (the ASAN job) compile it in, so release builds pass either way.
     @mew.benchmark(iterations=1)
     def bench_x(state):
         for _ in state:
@@ -562,7 +561,7 @@ def test_state_batches_yields_n_and_counts_the_overshoot():
 
     cap = Capture()
     mew.run(reporter=cap)
-    # Three batches of 4 cover the 10 iterations; GB reports all 12 that ran.
+    # Three batches of 4 cover the 10 iterations, and GB reports all 12 that ran.
     assert yielded == [4, 4, 4]
     assert cap.runs[0]["iterations"] == 12
 
@@ -570,7 +569,7 @@ def test_state_batches_yields_n_and_counts_the_overshoot():
 def test_state_rejects_a_batch_size_below_one():
     """`state.batches(0)` raises and skips the row."""
 
-    # GB's own guard is an assert, compiled out in Release: a batch of 0 never ends the loop.
+    # Release builds drop GB's own assert, so a batch of 0 would never end the loop.
     @mew.benchmark(iterations=1)
     def bench_batches(state):
         state.batches(0)
@@ -606,7 +605,7 @@ def test_keyboard_interrupt_stops_run_and_propagates():
     # Benchmarks skipped by the abort must not reach result files as rows.
     assert all(r["skip"] is None or r["skip"]["message"] != "aborted" for r in cap.runs)
 
-    # The interrupt is consumed: a follow-up run starts clean and completes.
+    # The interrupt is consumed, so a follow-up run starts clean and completes.
     cap = Capture()
     assert mew.run(mew.REGISTRY.filter("bench_b"), reporter=cap) == 1
     assert [r["skip"] for r in cap.runs] == [None]
@@ -654,9 +653,8 @@ def test_report_context_return_value_is_ignored():
     assert rep.runs, "rows must flow: the return value carries no meaning"
 
 
-# --- output capture -----------------------------------------------------------
-# Writes go through os.write: under pytest, print() targets pytest's own
-# sys.stdout replacement, while native libraries write to the descriptors.
+# These write through os.write, as native libraries write to the descriptors.
+# Under pytest, print() targets pytest's own sys.stdout replacement.
 
 
 def test_benchmark_output_is_printed_to_stderr_after_the_run(capfd):

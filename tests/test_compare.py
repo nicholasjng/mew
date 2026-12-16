@@ -71,7 +71,7 @@ def test_compare_speedup_signs(tmp_path: Path) -> None:
     assert "100.00 ns" in out
     assert "80.00 ns" in out
     assert "75.00 ns" in out
-    # A time metric's ratio is a speedup (memory's is a neutral "ratio").
+    # A time metric's ratio is a speedup, while memory's is a neutral "ratio".
     assert "speedup" in out and "ratio" not in out
 
 
@@ -382,7 +382,7 @@ def test_compare_memory_metric(tmp_path: Path) -> None:
     out = console.export_text()
     assert "1.0 MB" in out  # byte-formatted baseline
     assert "+100.00%" in out
-    # Memory isn't a speedup: the ratio column is neutrally labelled.
+    # Memory isn't a speedup, so its ratio column has a neutral label.
     assert "ratio" in out
     assert "speedup" not in out
 
@@ -395,13 +395,13 @@ def test_compare_memory_metric(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("counter", "rules", "base", "other", "code"),
     [
-        # More is better, e.g. a GPU transfer rate: falling is the regression.
+        # More is better, e.g. for a GPU transfer rate, so falling is the regression.
         ("work", [CounterRule("w*", True)], 200, 100, 3),
         ("work", [CounterRule("w*", True)], 100, 200, 0),
-        # Less is better, e.g. TLB misses: rising is the regression.
+        # Less is better, e.g. for TLB misses, so rising is the regression.
         ("work", [CounterRule("w*", False)], 100, 200, 3),
         ("work", [CounterRule("w*", False)], 200, 100, 0),
-        # Throughputs are higher-is-better without a rule, and a rule overrides that.
+        # Throughputs are higher-is-better by default, and a rule overrides that.
         ("items_per_second", [], 200, 100, 3),
         ("items_per_second", [CounterRule("items_per_second", False)], 200, 100, 0),
     ],
@@ -489,7 +489,7 @@ def test_compare_memory_metric_without_data_hints_profile_flag(
 @pytest.mark.parametrize(
     ("other", "base", "markers"),
     [
-        # Baseline reps scatter wildly (CV >> 25%): stdev([40,100,160])/mean = 60/100.
+        # The baseline scatters wildly, as stdev([40, 100, 160]) / mean is 60%.
         ((99.0, 100.0, 101.0), (40.0, 100.0, 160.0), ["±60% (!)"]),
         # Both sides steady.
         ((49.0, 50.0, 51.0), (99.0, 100.0, 101.0), []),
@@ -513,9 +513,9 @@ def test_compare_marks_only_high_cv_rows(
 @pytest.mark.parametrize(
     ("other", "base", "significant"),
     [
-        # Both sides scatter over the same range; the ~2% delta shouldn't read as real.
+        # Both sides scatter over the same range, so the ~2% delta shouldn't read as real.
         ((99.0, 100.0, 101.0, 100.0), (101.0, 99.0, 103.0, 98.0), False),
-        # n=3 per side cannot reach p < 0.05 even at total separation; use 5 reps.
+        # 3 repetitions per side can't reach p < 0.05 even when fully apart, so use 5.
         ((9.0, 10.0, 11.0, 9.5, 10.5), (99.0, 100.0, 101.0, 99.5, 100.5), True),
     ],
 )
@@ -533,14 +533,14 @@ def test_compare_marks_only_significant_deltas(
 
 def test_fmt_delta_colors_by_improvement_direction() -> None:
     """`_fmt_delta` colors a delta by improvement direction and shows an infinite one as `+∞%`."""
-    assert _fmt_delta(0.2) == ("+20.00%", "red")  # slower time: bad
+    assert _fmt_delta(0.2) == ("+20.00%", "red")  # a slower time is bad
     assert _fmt_delta(-0.2) == ("-20.00%", "green")
     # Where up is better, as for a throughput counter, a rise is an improvement.
     assert _fmt_delta(0.2, higher_is_better=True)[1] == "green"
     assert _fmt_delta(-0.2, higher_is_better=True)[1] == "red"
     assert _fmt_delta(0.0) == ("+0.00%", "")
     assert _fmt_delta(0.0, higher_is_better=True) == ("+0.00%", "")
-    # A counter without a direction: neither good nor bad.
+    # A counter without a direction is neither good nor bad.
     assert _fmt_delta(0.2, higher_is_better=None) == ("+20.00%", "")
     # A zero baseline against a nonzero contender must not read as +0.00%.
     assert _fmt_delta(math.inf) == ("+∞%", "red")
@@ -573,7 +573,7 @@ def test_rows_are_the_benchmarks_candidate_and_baseline_share(
     _write_json(history, [_row("ok", 100), _row("gone", 100)])
     _write_json(baseline, [_row("slow", 100), _row("ok", 100), _row("gone", 100)])
     console = Console(width=200)
-    files = [baseline, head, history]  # the baseline first; the second file is gated
+    files = [baseline, head, history]  # the baseline, then the gated file
     assert compare(files, regressions=gate, terminal=console) == code
     lines = console.export_text().splitlines()
     assert [line.split("│")[0].strip() for line in lines if "│" in line][1:] == ["ok", "slow"]
@@ -614,7 +614,7 @@ def test_counter_delta_keeps_its_sign_at_or_below_zero(base, other, delta, text,
     assert _fmt_delta(r.delta, higher_is_better=True) == (text, style)
     regressed = RegressionConfig().evaluate("x", r.delta * 100, higher_is_better=True).verdict
     assert (regressed.name == "REGRESSED") == (style == "red")
-    # A ratio of a negative counter means nothing; zero alone keeps one.
+    # A ratio of a negative counter means nothing, but zero alone keeps one.
     assert (r.speedup is None) == (base < 0 or other < 0)
 
 
@@ -725,7 +725,7 @@ def test_compare_shortens_the_file_in_the_title_to_fit(tmp_path: Path, width, ti
 @pytest.mark.parametrize(
     ("other", "metric", "summary"),
     [
-        # 200 -> 400 for `slow`, unchanged `ok`, 5 repetitions a side: one significant change.
+        # `slow` doubles and `ok` stays, so at 5 repetitions a side there is one significant change.
         (
             {"slow": 400.0, "ok": 100.0},
             "real_time",
