@@ -17,7 +17,7 @@ from typing import Any, Unpack, overload
 
 from mew._core import State
 from mew._options import normalize_options
-from mew._registry import REGISTRY, Entry, project_root
+from mew._registry import REGISTRY, Entry, Family, project_root
 from mew._results import encode_param
 from mew.typing import BenchmarkFn, BenchmarkOptions
 
@@ -161,16 +161,14 @@ def _normalize_tags(tags: Iterable[str] | str | None) -> frozenset[str]:
 
 def _register(
     target: BenchmarkFn,
-    fn: BenchmarkFn,
     *,
     name: str | None,
     options: BenchmarkOptions,
     tags: frozenset[str],
     version: str | None,
-    case_labels: list[str] | None = None,
-    case_params: list[dict[str, Any]] | None = None,
+    family: Family | None = None,
 ) -> BenchmarkFn:
-    """Add ``target`` to the registry as ``fn``, versioned by its source unless ``version``."""
+    """Add ``target`` to the registry, versioned by its source unless ``version``."""
     try:
         file = inspect.getsourcefile(target)
     except TypeError:
@@ -178,13 +176,12 @@ def _register(
     REGISTRY.add(
         Entry(
             name=name or _qualified_name(target, file),
-            fn=fn,
+            fn=target,
             file=file,
             options=options,
             tags=tags,
             version=version if version is not None else _source_version(target),
-            case_labels=case_labels,
-            case_params=case_params,
+            _family=family,
         )
     )
     return target
@@ -266,9 +263,7 @@ def benchmark(
     norm_tags = _normalize_tags(tags)
 
     def deco(target: BenchmarkFn) -> BenchmarkFn:
-        return _register(
-            target, target, name=name, options=norm_options, tags=norm_tags, version=version
-        )
+        return _register(target, name=name, options=norm_options, tags=norm_tags, version=version)
 
     if fn is not None:
         if not callable(fn):  # e.g. @mew.benchmark("name")
@@ -325,13 +320,11 @@ def _register_family(
     params = [{k: encode_param(v) for k, v in case.items()} for case in cases]
     return _register(
         target,
-        trampoline,
         name=name,
         options=options,
         tags=tags,
         version=version,
-        case_labels=labels,
-        case_params=params,
+        family=Family(labels, params, trampoline),
     )
 
 

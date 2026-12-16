@@ -13,6 +13,8 @@ Until 1.0, minor releases may break the API.
   `BenchmarkOptions` is there too.
 - `mew run` exits 4 if a benchmark raised or called `state.skip_with_error()`, after running the rest and saving the results. Only `--dry-run` did.
 - `mew compare --gate` fails if a benchmark that the baseline measured failed in the candidate. It only warned.
+- `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
+  The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
 
 ### Added
 

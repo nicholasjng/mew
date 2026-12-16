@@ -14,7 +14,7 @@ import time
 import weakref
 
 import pytest
-from _helpers import Capture
+from _helpers import Capture, family
 
 import mew
 
@@ -648,11 +648,11 @@ def test_longest_row_name_covers_cases_and_threads():
         return Entry(name=name, fn=lambda s: None, **kwargs)
 
     plain = entry("f.py::bench_a")
-    family = entry("f.py::bench_b", case_labels=["n=1", "n=1000"])
+    cases = family("f.py::bench_b", ["n=1", "n=1000"])
     assert longest_row_name([plain]) == len("f.py::bench_a")
-    assert longest_row_name([family]) == len("f.py::bench_b[n=1000]")
+    assert longest_row_name([cases]) == len("f.py::bench_b[n=1000]")
     # Only the selected cases, and `/threads:N` for the largest count.
-    narrowed = entry("f.py::bench_b", case_labels=["n=1", "n=1000"], cases=[0])
+    narrowed = family("f.py::bench_b", ["n=1", "n=1000"], _cases=[0])
     assert longest_row_name([narrowed]) == len("f.py::bench_b[n=1]")
     threaded = entry("f.py::bench_c", options={"threads": (1, 16)})
     assert longest_row_name([threaded]) == len("f.py::bench_c/threads:16")

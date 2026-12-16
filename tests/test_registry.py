@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
+from _helpers import family
 
 from mew._registry import Entry, Registry, compile_name_filter, narrow_entry
 
@@ -12,7 +13,10 @@ _LABELS = ["n=1", "n=10", "n=100"]
 
 
 def _family(name: str = "f.py::bench_fam") -> Entry:
-    return Entry(name=name, fn=lambda s: None, case_labels=_LABELS)
+    return family(name, _LABELS)
+
+
+_PLAIN = Entry(name="f.py::bench_fam", fn=lambda s: None)
 
 
 def _names(entries: list[Entry]) -> list[str]:
@@ -20,36 +24,35 @@ def _names(entries: list[Entry]) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("labels", "pattern", "cases"),
+    ("entry", "pattern", "cases"),
     [
         # A plain benchmark is all or nothing.
-        (None, "bench_fam", None),
-        (None, "nope", []),
+        (_PLAIN, "bench_fam", None),
+        (_PLAIN, "nope", []),
         # The family's own name, or a pattern every case matches, needn't narrow.
-        (_LABELS, "bench_fam", None),
-        (_LABELS, r"n=\d+\]", None),
+        (_family(), "bench_fam", None),
+        (_family(), r"n=\d+\]", None),
         # `name[label]` is addressable.
-        (_LABELS, r"bench_fam\[n=100\]", [2]),
+        (_family(), r"bench_fam\[n=100\]", [2]),
     ],
 )
-def test_narrow_entry(labels, pattern, cases):
+def test_narrow_entry(entry, pattern, cases):
     """`narrow_entry` returns a copy limited to the matching cases, the whole entry, or `None`."""
-    entry = Entry(name="f.py::bench_fam", fn=lambda s: None, case_labels=labels)
     narrowed = narrow_entry(entry, [compile_name_filter(pattern)])
-    # No case left drops the entry; every case keeps it whole (`cases=None`).
-    assert narrowed == (None if cases == [] else dataclasses.replace(entry, cases=cases))
-    assert entry.cases is None  # a narrowed view is a copy
+    # No case left drops the entry; every case keeps it whole (`_cases=None`).
+    assert narrowed == (None if cases == [] else dataclasses.replace(entry, _cases=cases))
+    assert entry._cases is None  # a narrowed view is a copy
 
 
 def test_narrow_entry_ors_its_filters_and_narrows_views_further():
     """One `narrow_entry` call ORs its filters; narrowing a view again keeps cases both select."""
     # One call ORs its filters: cases 0 and 2.
     view = narrow_entry(_family(), [compile_name_filter("n=1]"), compile_name_filter("n=100]")])
-    assert view is not None and view.cases == [0, 2]
+    assert view is not None and view._cases == [0, 2]
     # Narrowing the view again keeps only cases both select, as `-k` and a
     # `path::filter` do in the CLI.
     narrowed = narrow_entry(view, [compile_name_filter("n=10")])
-    assert narrowed is not None and narrowed.cases == [2]
+    assert narrowed is not None and narrowed._cases == [2]
 
 
 def test_filter_pattern_is_a_regex_unless_literal():
@@ -58,7 +61,7 @@ def test_filter_pattern_is_a_regex_unless_literal():
     r.add(_family())
     assert r.filter("bench_fam[n=10]") == []  # brackets are a character class
     (narrowed,) = r.filter("bench_fam[n=10]", literal=True)
-    assert narrowed.cases == [1]
+    assert narrowed._cases == [1]
     with pytest.raises(ValueError, match="invalid benchmark filter pattern"):
         r.filter("bench_fam[")
 

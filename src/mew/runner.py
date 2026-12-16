@@ -255,18 +255,17 @@ def run(
     params: dict[str, dict[str, Any]] = {}
     versions: dict[str, str | None] = {}
     for entry in selected:
-        if entry.case_labels is None:
+        if (family := entry._family) is None:
             _core.register_benchmark(entry.name, entry.fn, dict(entry.options), entry.file)
             versions[entry.name] = entry.version
             continue
-        # One benchmark per case, named `name[label]`, its index bound for the
-        # trampoline. A name filter may have narrowed the cases.
+        # One benchmark per case, named `name[label]`, its index bound. A name
+        # filter may have narrowed the cases.
         for i, case_name in selected_cases(entry):
-            fn = functools.partial(entry.fn, case=i)
+            fn = functools.partial(family.run_case, case=i)
             _core.register_benchmark(case_name, fn, dict(entry.options), entry.file)
             versions[case_name] = entry.version
-            if entry.case_params is not None:
-                params[case_name] = entry.case_params[i]
+            params[case_name] = family.params[i]
 
     # On free-threaded builds the first second-thread creation runs a
     # stop-the-world pass that deadlocks GB's attaching workers; trigger it here.
