@@ -27,7 +27,7 @@ from mew._runner import run
 
 __version__ = "0.5.0"
 
-# Registrations hold Python callables; release them while the interpreter is alive.
+# Registrations hold Python callables, which must be released while the interpreter is alive.
 atexit.register(_clear_registered_benchmarks)
 atexit.register(_unregister_memory_manager)
 atexit.register(_unregister_profiler_manager)

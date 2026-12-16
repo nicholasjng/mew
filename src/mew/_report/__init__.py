@@ -50,11 +50,11 @@ MEMORY_LABELS = {
 }
 MEMORY_FIELDS = sorted(m.partition(".")[2] for m in MEMORY_METRICS)
 
-# A step: the medians of WINDOW points each side differ by the threshold and
-# NOISE_K times the noise, with every point past every other (exact Mann-Whitney
-# p < ALPHA). Below 5 points a side p < 0.01 can't happen: 3 against 3 is at best
-# p = 0.1. Medians of 5 differ with a standard error of about 0.76 noise, so 2x the
-# noise is about 2.6 standard errors; 3x would ask 6% of a typical +-2% CI runner.
+# Medians of WINDOW points on each side differ by the threshold and NOISE_K times the noise.
+# Every point must also be past every other, with an exact Mann-Whitney p < ALPHA.
+# With fewer points p < 0.01 can't happen, as 3 against 3 is at best p = 0.1.
+# Medians of 5 differ with a standard error of about 0.76 noise, so 2x noise is about 2.6 errors.
+# 3x would only find steps of 6% on a typical +-2% CI runner.
 WINDOW, ALPHA, NOISE_K = 5, 0.01, 2
 
 
@@ -125,9 +125,6 @@ def _metric_meta(
     }
 
 
-# ---- the repository: subjects, the history, rewritten commits ------------------------------
-
-
 class Repo:
     """Read-only questions to git (and jj, for rewritten commits) about a project."""
 
@@ -191,7 +188,7 @@ class Repo:
         return [(h, int(t), s) for h, t, s in lines]
 
 
-# The forges whose commit and compare URLs mew knows, by host.
+# Hosts whose commit and compare URLs mew knows.
 _GITHUB_STYLE = ("/commit/{commit}", "/compare/{base}...{head}")
 _GITLAB_STYLE = ("/-/commit/{commit}", "/-/compare/{base}...{head}")
 
@@ -230,9 +227,6 @@ def forge_links(root: Path, repo: Repo | None) -> tuple[str | None, str | None]:
     return base + style[0], base + style[1]
 
 
-# ---- points: runs placed on the history, reruns of a commit pooled ------------------------
-
-
 @dataclass
 class _Run:
     """What placing a run needs: its commit as recorded and as the repository knows it now."""
@@ -247,10 +241,10 @@ class _Run:
     commit: str = ""
     subject: str = ""
     rewritten: bool = False
-    ci: int | None = None  # index in the history, None when off it or unknown
+    ci: int | None = None  # index in the history, None if off it or unknown
     off: bool = False  # a commit the repository has, but not in the history
     key: tuple = ()
-    committed: int | None = None  # the commit's time: the repository's, else as recorded
+    committed: int | None = None  # the repository's commit time, else the recorded one
 
 
 @dataclass
@@ -315,7 +309,7 @@ def _place(
         c = info.recorded
         info.commit = c if c in have else moved.get(info.change_id or "", c)
         info.rewritten = info.commit != c
-    # git log fails as a whole on one commit it lacks.
+    # git log fails as a whole if it lacks one of the commits.
     desc = repo.describe({i.commit for i in infos if i.commit in have or i.rewritten})
     since = min((t for t, _ in desc.values()), default=min(i.ts for i in infos))
     chain = repo.history(rev, since)
@@ -326,15 +320,15 @@ def _place(
         if info.commit in desc:
             info.committed = desc[info.commit][0]
         elif info.rewritten:
-            info.committed = None  # recorded for the commit as it was
+            info.committed = None  # recorded for the commit before its rewrite
         info.ci = index.get(info.commit)
-        # Unknown to the repository, as in a shallow clone, isn't off the history.
+        # A commit unknown to the repository, as in a shallow clone, isn't off the history.
         info.off = info.ci is None and info.commit in desc
         if info.ci is not None:
-            # In the history: by position there, reruns of a commit by date.
+            # In the history, commits sort by position and their reruns by date.
             info.key = (info.ci, 0, info.ts, n)
         else:
-            # Off it (a branch) or unknown: after the history's commit made just before it.
+            # Others, as on a branch, sort after the history's commit made just before them.
             t = desc[info.commit][0] if info.commit in desc else info.ts
             info.key = (bisect.bisect_right(times, t) - 1, 1, info.ts, n)
     cis = [i.ci for i in infos if i.ci is not None]
@@ -376,9 +370,6 @@ def _points(members: list[int], infos: list[_Run]) -> list[_Point]:
         if info.name and info.name not in pts[k].names:
             pts[k].names.append(info.name)
     return sorted(pts.values(), key=lambda p: p.key)
-
-
-# ---- noise, steps and the suite index ------------------------------------------------------
 
 
 def noise(meds: list[float | None], vers: list[Any], usable: list[bool]) -> float | None:
@@ -431,11 +422,11 @@ def find_steps(
             continue
         delta = statistics.median(b) / ml - 1
         if abs(delta) >= least and (p := mannwhitney_p(a, b)) < ALPHA:
-            # Rank by p, then by the gap between the windows' means: unlike the
-            # medians, a mean moves when a window holds a point from the other side.
+            # Ties in p go to the larger gap between the windows' means.
+            # Unlike a median, a mean moves when a window holds a point from the other side.
             score = (p, -abs(statistics.fmean(b) - statistics.fmean(a)) / ml, k)
             cands.append((k, p, score))
-    # A step shows in every window straddling it; keep the split that separates best.
+    # A step shows in every window straddling it, so keep the split that separates best.
     keep = [c for c in cands if all(c[2] <= o[2] for o in cands if abs(o[0] - c[0]) < WINDOW)]
     steps: dict[int, list[Any]] = {}
     for k, p, _ in keep:
@@ -443,7 +434,7 @@ def find_steps(
         vals = [m for j in seg if (m := meds[j]) is not None]
         s = min(range(1, len(vals)), key=lambda s: _sse(vals[:s]) + _sse(vals[s:]))
         delta = statistics.median(vals[s:]) / statistics.median(vals[:s]) - 1
-        # Two windows can place the same step; keep the first.
+        # Two windows can place the same step, so keep the first.
         steps.setdefault(seg[s], [seg[s], seg[s - 1], round(delta, 4), float(f"{p:.2g}")])
     return [steps[i] for i in sorted(steps)]
 
@@ -507,9 +498,6 @@ def suite_index(
         return levels, None
     ref, sign = cast("float", levels[base]), -1 if direction == "higher" else 1
     return [None if x is None else _sig(math.exp(sign * (x - ref))) for x in levels], base
-
-
-# ---- the page's data -----------------------------------------------------------------------
 
 
 @dataclass
@@ -596,7 +584,7 @@ def _series(
     """One benchmark's series of one metric, as the page draws it, and its point medians."""
     meds = [statistics.median(v) if v else None for v in vals]
     sd = noise(meds, vers, usable)
-    # A stricter allowlist rule finds smaller steps; a looser one marks them allowed.
+    # A stricter allowlist rule finds smaller steps, and a looser one marks them allowed.
     threshold = gate.default_threshold / 100
     rule = gate.find_rule(name)
     least = min(threshold, rule.threshold / 100) if rule else threshold
@@ -668,7 +656,7 @@ def build(
     machines = []
     for label, members in sorted(by_machine.items(), key=lambda kv: -len(kv[1])):
         points = _points(members, infos)
-        # Dirty or off the history (a branch): drawn, but not part of the history's steps.
+        # Dirty points and those off the history are drawn, but take no part in its steps.
         usable = [not p.dirty and not p.off for p in points]
         base = _base_point(points, usable, base_ci)
         raw, vers = _gather(points, runs, metrics, versions)
@@ -732,7 +720,7 @@ def render(data: Mapping[str, Any]) -> str:
         "JS": (files / "report.js").read_text(encoding="utf-8"),
         "DATA": encode(data),
     }
-    # One pass, so a placeholder-like string inside an inlined file stays as it is.
+    # Replaced in one pass, so a placeholder-like string inside an inlined file stays as it is.
     page = (files / "page.html").read_text(encoding="utf-8")
     return re.sub(r"__([A-Z_]+)__", lambda m: parts.get(m[1], m[0]), page)
 

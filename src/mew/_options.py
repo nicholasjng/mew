@@ -34,7 +34,7 @@ def parse_seconds(text: str) -> float:
     Raises :class:`ValueError` for any other text. Callers check the range.
     """
     text = text.strip()
-    if text.endswith("ms"):  # before "s" and "m": "500ms" is neither
+    if text.endswith("ms"):  # checked first, as "500ms" also ends in "s"
         return float(text[:-2]) / 1000
     if text.endswith("m"):
         return float(text[:-1]) * 60
@@ -50,8 +50,7 @@ def parse_min_time(value: str | float) -> str:
     if not (isinstance(value, str) or is_number(value)):
         raise TypeError(f"min_time: expected a duration or Nx iterations, got {value!r}")
     text = str(value).strip()
-    # isascii: isdigit alone takes other scripts' digits, which Google Benchmark
-    # would read as 0 iterations.
+    # isdigit alone takes other scripts' digits, which Google Benchmark would read as 0 iterations.
     count = text[:-1]
     if text.endswith("x") and count.isascii() and count.isdigit() and int(count) > 0:
         return text
@@ -159,8 +158,8 @@ def normalize_options(options: Mapping[str, Any]) -> BenchmarkOptions:
     if extra:
         raise TypeError(f"{plural(len(extra), 'unknown option')}: {', '.join(sorted(extra))}")
     opts = {k: v for k, v in options.items() if v is not None}
-    # Fail at decoration time: GB guards many of these with asserts compiled out
-    # of release builds, so bad values would misbehave silently.
+    # Fail at decoration time, as GB guards many of these only with asserts.
+    # Release builds compile those out, so bad values would misbehave silently.
     for key in ("iterations", "repetitions"):
         if key in opts:
             check_count(opts[key], key)
@@ -183,8 +182,8 @@ def normalize_options(options: Mapping[str, Any]) -> BenchmarkOptions:
             opts["iterations"] = int(min_time[:-1])
         else:
             opts["min_time"] = float(min_time[:-1])
-    # GB checks these combinations only in debug builds, which abort; release
-    # builds silently drop the time budget, or use_real_time for manual time.
+    # GB checks these combinations only in debug builds.
+    # Release builds silently drop the time budget, or use_real_time for manual time.
     if "iterations" in opts:
         for key in ("min_time", "min_warmup_time"):
             if key in opts:

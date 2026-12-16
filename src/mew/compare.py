@@ -48,13 +48,13 @@ from mew.regressions import (
 
 __all__ = ["compare"]
 
-# How `compare` lays out its table, widest first. "auto" picks the first that fits.
+# Widest first, as "auto" picks the first that fits.
 LAYOUTS = ("auto", "full", "compact", "long")
 
-# Longest a context value shows, past which it is cut with an ellipsis.
+# Longer context values are cut with an ellipsis.
 _CTX_VALUE_WIDTH = 40
 
-# Coefficient of variation above which measurements are flagged as noisy.
+# Measurements with a higher coefficient of variation are flagged as noisy.
 _CV_UNRELIABLE = 0.25
 
 
@@ -186,7 +186,7 @@ _SIGNIFICANCE_ALPHA = 0.05
 @dataclass(frozen=True, slots=True)
 class _Comparison:
     delta: float
-    #: None where a ratio means nothing: a counter that is negative on either side.
+    #: None where a ratio means nothing, as for a counter that is negative on either side.
     speedup: float | None
     p_value: float | None
 
@@ -201,14 +201,14 @@ def _compare_samples(base: Sample, other: Sample, higher_is_better: bool | None)
     """
     base_value, other_value = base.value, other.value
     if base_value:
-        # abs(): a counter can be negative, and -10 -> -5 is a rise, not a fall.
+        # A counter can be negative, and -10 -> -5 is a rise, not a fall.
         delta = (other_value - base_value) / abs(base_value)
     else:
         # A zero baseline must not mask a nonzero contender as unchanged.
         delta = math.copysign(math.inf, other_value) if other_value else 0.0
     lower = higher_is_better is False
     num, den = (base_value, other_value) if lower else (other_value, base_value)
-    # Mann-Whitney over raw repetitions; fewer than 2 per side leaves nothing to rank.
+    # Fewer than 2 repetitions per side leave the Mann-Whitney test nothing to rank.
     p_value: float | None = None
     if len(base.values) >= 2 and len(other.values) >= 2:
         p_value = mannwhitney_p(list(base.values), list(other.values))
@@ -227,9 +227,9 @@ def _fmt_delta(
 ) -> tuple[str, str]:
     pct = delta * 100.0
     text = f"{pct:+.{precision}f}%" if math.isfinite(pct) else "+∞%" if pct > 0 else "-∞%"
-    if higher_is_better is None:  # a counter without a direction: neither good nor bad
+    if higher_is_better is None:  # a counter without a direction is neither good nor bad
         return text, ""
-    # Color by improvement direction: +20% throughput is green, +20% time red.
+    # +20% throughput is green, +20% time is red.
     worse = -delta if higher_is_better else delta
     style = "green" if worse < 0 else "red" if worse > 0 else ""
     return text, style
@@ -384,9 +384,9 @@ class _Cmp:
 
     sample: Sample
     result: _Comparison
-    #: None without a significance test, at fewer than 2 repetitions a side.
+    #: None without a significance test, which needs 2 repetitions per side.
     significant: bool | None
-    #: Whether its version differs from the baseline's: the delta compares different code.
+    #: Whether its version differs from the baseline's, so the delta compares different code.
     new_code: bool = False
 
 
@@ -439,7 +439,7 @@ def _verdicts(
         delta_pct = r.first.result.delta * 100.0
         if r.first.new_code:  # a gate would judge the new code against the old
             verdicts.append(BenchmarkVerdict(r.name, delta_pct, Verdict.CHANGED, None))
-        else:  # compare() refuses a gate without a direction.
+        else:  # compare() refuses a gate without a direction
             verdicts.append(
                 regressions.evaluate(r.name, delta_pct, higher_is_better=bool(higher_is_better))
             )
@@ -609,8 +609,8 @@ def _render(
             error(f"no benchmarks match {pattern.pattern!r}")
             return 1
 
-    # The rows are what baseline and candidate share, gated or not: a benchmark
-    # missing from an extra column, such as an older run, shows dashes there.
+    # Rows are what the baseline and the candidate share, gated or not.
+    # A benchmark missing from an extra column, such as an older run, shows dashes there.
     shared = all_names.intersection(columns[0].samples, columns[1].samples)
     if not shared:
         what = "benchmarks" if metric in TIME_METRICS else f"benchmarks with {metric}"
@@ -630,14 +630,14 @@ def _render(
         _context_lines(columns, shown, term)
         term.print("")
 
-    # One file's benchmarks share its `path.py::` prefix: said once, in the title.
+    # Benchmarks from one file share its `path.py::` prefix, so only the title shows it.
     prefix = _shared_file_prefix(shared)
     labels = [c.label for c in columns]
     title = _title(prefix, metric, labels[0], term.width)
 
     rows = _compare_rows(columns, shared, prefix=prefix, higher_is_better=higher_is_better)
 
-    # Memory and counters: less isn't "faster".
+    # Less memory or a smaller counter isn't "faster".
     ratio_label = "ratio" if metric in MEMORY_METRICS or counter is not None else "speedup"
     hib = higher_is_better
     tables = {
@@ -650,7 +650,7 @@ def _render(
         ),
     }
     if layout == "auto":
-        # The widest layout that fits: long grows down, so it is the last resort.
+        # "long" grows down rather than across, so it is the last resort.
         table = next((t for t in tables.values() if t.min_width() <= term.width), tables["long"])
     else:
         table = tables[layout]
@@ -760,7 +760,7 @@ def compare(
         raise ValueError(
             f"unknown metric {metric!r}\nhint: use {', '.join(sorted(METRICS))} or counters.<name>"
         )
-    # Lower is better for times and memory; a counter goes the way `counters` says.
+    # Lower is better for times and memory.
     higher_is_better = False if counter is None else _counter_direction(counters, counter)
     if regressions is not None and higher_is_better is None:
         # A gate that skipped the counter would pass without checking anything.

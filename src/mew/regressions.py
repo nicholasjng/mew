@@ -240,12 +240,11 @@ class RegressionConfig:
             The verdict, with the matched rule attached (if any).
         """
         rule = self.find_rule(name)
-        # Magnitude in the "worse" direction: slower for time metrics, a fall
-        # (negative delta) for a counter where up is better.
+        # Positive is worse, which is slower for times and a fall for a counter where up is better.
         magnitude = -delta_pct if higher_is_better else delta_pct
         threshold = self.default_threshold if rule is None else rule.threshold
         if magnitude > threshold:
             return BenchmarkVerdict(name, delta_pct, Verdict.REGRESSED, rule)
-        # Past the default but within the threshold: only a looser rule allows that.
+        # Only a looser rule allows a delta past the default threshold.
         verdict = Verdict.ALLOWED_OVER if magnitude > self.default_threshold else Verdict.OK
         return BenchmarkVerdict(name, delta_pct, verdict, rule)

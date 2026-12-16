@@ -14,16 +14,16 @@ import sys
 from collections.abc import Mapping
 from typing import Any, TextIO
 
-# Style name -> ANSI SGR code (only the styles mew uses).
+# ANSI SGR codes of the styles mew uses.
 _SGR = {"bold": "1", "dim": "2", "red": "31", "green": "32", "yellow": "33", "cyan": "36"}
 
-# A styled run of text. ``style`` is a key of _SGR, or None for unstyled.
+# Text and its style, a key of _SGR or None.
 Span = tuple[str, str | None]
-# A table cell: plain text, or a sequence of differently-styled spans.
+# Plain text, or spans of different styles.
 Cell = str | list[Span]
 
 COL_SEP = " │ "
-# Fewest columns a narrowed name keeps: below that it no longer identifies anything.
+# A name narrowed below this no longer identifies anything.
 _FLEX_FLOOR = 20
 
 
@@ -194,7 +194,7 @@ def _format_cell(cell: Cell, width: int, justify: str, color: bool) -> str:
         text = truncate_left(cell, width)
         pad = width - len(text)
         body = text
-    else:  # styled spans: only ever in fixed columns, so never truncated
+    else:  # styled spans, only used in fixed columns and so never truncated
         body = "".join(sgr(t, s, enabled=color) for t, s in cell)
         pad = max(0, width - _visible_len(cell))
     return " " * pad + body if justify == "right" else body + " " * pad

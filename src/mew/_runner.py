@@ -206,7 +206,7 @@ def run(
     if strict:
         check_strict(selected)
     if skipped := threaded_on_gil(selected):
-        # Dropped without rows: they never ran, so they have nothing to report.
+        # Dropped without rows, as they never ran.
         warnings.warn(
             f"skipped {plural(len(skipped), 'threaded benchmark')} on a GIL build: "
             f"{names_of(skipped)}\n"
@@ -229,13 +229,13 @@ def run(
     elif isinstance(reporter, Reporter):
         rep = reporter  # even if iterable
     else:
-        # Not iterable: a single reporter, of the wrong type.
+        # A value that isn't iterable fails the check below as a single reporter of the wrong type.
         reps = list(reporter) if isinstance(reporter, Iterable) else [reporter]
         for r in reps:
             check_instance(r, Reporter, "reporter")
         rep = reps[0] if len(reps) == 1 else _Fanout(reps)  # an empty one reports nothing
 
-    from mew import __version__  # deferred: mew imports this module
+    from mew import __version__  # deferred, as mew imports this module
 
     run: dict[str, Any] = {
         "id": _new_run_id(),
@@ -244,9 +244,8 @@ def run(
     }
     if run_name is not None:
         run["name"] = run_name
-    # The mew that ran it, the machine and the commit first, so a suite's own
-    # values can override them. machine_context() also loads GB's CPU info,
-    # whose probes print to fd 2, silenced, before the run.
+    # The suite's own values come last, so they can override mew's.
+    # machine_context() also loads GB's CPU info before the run, with its probes' output silenced.
     provenance = {
         "mew": __version__,
         **machine_context(),
@@ -255,11 +254,9 @@ def run(
     }
     run_context = {"run": run, "context": provenance}
 
-    # Clear before registering so a second mew.run() in the same process
-    # doesn't double-register entries.
+    # Otherwise a second mew.run() in the same process would register the entries twice.
     _core.clear_registered_benchmarks()
-    # A family case's parameters by its registered name, for its rows' `params`,
-    # and every benchmark's version, for their `version`.
+    # By registered name, for the rows' `params` and `version`.
     params: dict[str, dict[str, Any]] = {}
     versions: dict[str, str | None] = {}
     for entry in selected:
@@ -267,21 +264,20 @@ def run(
             _core.register_benchmark(entry.name, entry.fn, dict(entry.options), entry.file)
             versions[entry.name] = entry.version
             continue
-        # One benchmark per case, named `name[label]`, its index bound. A name
-        # filter may have narrowed the cases.
+        # Each case is a benchmark of its own, with its index bound.
         for i, case_name in selected_cases(entry):
             fn = functools.partial(family.run_case, case=i)
             _core.register_benchmark(case_name, fn, dict(entry.options), entry.file)
             versions[case_name] = entry.version
             params[case_name] = family.params[i]
 
-    # On free-threaded builds the first second-thread creation runs a
-    # stop-the-world pass that deadlocks GB's attaching workers; trigger it here.
+    # On free-threaded builds, the first second-thread creation runs a stop-the-world pass.
+    # It would deadlock GB's attaching workers, so trigger it here.
     if threaded:
         _core.warmup_free_threading()
 
-    # GB keeps a raw pointer per manager, so each registration needs its pairing:
-    # one left registered would silently profile the next run() in this process.
+    # GB keeps a raw pointer to each manager.
+    # One left registered would silently profile the next run() in this process.
     with ExitStack() as stack:
         if memory_manager is not None:
             _core.register_memory_manager(memory_manager)
@@ -305,14 +301,14 @@ class _OutputCapture:
         self.resume()
 
     def resume(self) -> None:
-        # After a reporter's callback: a broken pipe ends the run.
+        # Runs after a reporter's callback, where a broken pipe ends the run.
         self._flush(reraise=True)
         os.dup2(self._file.fileno(), 1)
         os.dup2(self._file.fileno(), 2)
 
     def suspend(self) -> None:
-        # Before a callback, or the reporters' finalize(), which closes their files:
-        # a broken pipe here comes from a callback that raised it already.
+        # Runs before a callback, or before finalize() closes the reporters' files.
+        # A broken pipe here comes from a callback that already raised it.
         self._flush(reraise=False)
         os.dup2(self._saved[0], 1)
         os.dup2(self._saved[1], 2)
@@ -333,7 +329,7 @@ class _OutputCapture:
 
     def close(self) -> None:
         """Restore the streams, then print everything captured to stderr."""
-        # Suspending again when already suspended is a no-op.
+        # A no-op if already suspended.
         self.suspend()
         for fd in self._saved:
             os.close(fd)

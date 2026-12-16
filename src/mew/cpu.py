@@ -206,7 +206,7 @@ class PyinstrumentManager(ProfilerManager):
             The summary, or ``None`` if no pass started. A pass without samples
             gets one with ``sample_count`` 0 and no ``top_function``.
         """
-        # Taken, so a pass that skips before its loop can't report the last one's.
+        # Cleared, so a pass that skips before its loop can't report the last one's.
         session, self._session = self._session, None
         if session is None:
             return None
@@ -255,8 +255,7 @@ def _hottest_frame(root: Frame) -> TopFunction | None:
         path = Path(f.file_path) if f.file_path else None
         if f.is_synthetic or (path is not None and "pyinstrument" in path.parts):
             continue
-        # By full path, as Tachyon does; the def line keeps apart same-named
-        # functions in one file.
+        # The full path and the def line keep same-named functions apart.
         totals[f.function, f.file_path or None, f.line_no] += f.total_self_time
     if not totals:
         return None
@@ -267,7 +266,7 @@ def _hottest_frame(root: Frame) -> TopFunction | None:
 
 def _require_tachyon() -> None:
     """Raise :class:`RuntimeError` before Python 3.15, which has no Tachyon."""
-    # Not inlined: type checkers would take the code after the check as unreachable.
+    # A function of its own, as type checkers would take the code after the check as unreachable.
     if sys.version_info < (3, 15):
         raise RuntimeError("Tachyon needs Python 3.15 or newer")
 
@@ -288,9 +287,8 @@ def _unwinder(pid: int) -> Any:
         all_threads=True,
         gc=True,
         native=True,
-        # Bytecode instructions for the flame graph, on free-threaded builds only:
-        # a GIL build is sampled where the body hands over the GIL, so every
-        # sample would name a call or a loop jump.
+        # Bytecode instructions for the flame graph, on free-threaded builds only.
+        # A GIL build only takes samples at calls and loop jumps, where the body hands over the GIL.
         opcodes=sys.version_info >= (3, 15) and not _gil_enabled(),
         cache_frames=True,
     )
@@ -316,9 +314,8 @@ def _hottest_function(
         "function": func,
         "file": None if synthetic else Path(file).name,
         "line": None if synthetic else line,
-        # Scaled to the unpaused time, which also covers the stretch after the
-        # last sample. The share first: a function holding every sample must get
-        # exactly wall_time, not an ulp above.
+        # Scaled to the unpaused time, which also covers the stretch after the last sample.
+        # Dividing first gives a function with every sample exactly wall_time, not an ulp more.
         "self_time": wall_time * (hot / total),
     }
 
@@ -373,8 +370,8 @@ class TachyonManager(ProfilerManager):
         self._running = False
         self._paused = False
         self._error: BaseException | None = None
-        # The current pass: the body's thread and code, per stack its sample count
-        # and the seconds those samples stand for, its unpaused time.
+        # The current pass.
+        # Each stack has its sample count and the seconds those samples stand for.
         self._tid = 0
         self._body = ("", "")
         self._stacks: defaultdict[tuple[int, tuple[Any, ...]], list[float]] = _stack_totals()
@@ -390,8 +387,8 @@ class TachyonManager(ProfilerManager):
     def after_setup_start(self) -> None:
         from mew._api import _body_frame
 
-        # GB calls this from the first loop step, in the body or a helper it
-        # calls; samples are cut at the body.
+        # GB calls this from the first loop step, in the body or a helper it calls.
+        # Samples are cut at the body.
         body = _body_frame(sys._getframe(1))[0].f_code
         self._body = (body.co_filename, body.co_qualname)
         self._tid = threading.get_native_id()
@@ -417,15 +414,14 @@ class TachyonManager(ProfilerManager):
                     try:
                         interpreters = unwinder.get_stack_trace()
                     except (OSError, RuntimeError, UnicodeDecodeError, MemoryError):
-                        pass  # A read that raced a changing stack; Tachyon drops these too.
+                        pass  # a read that raced a changing stack, which Tachyon drops too
                     else:
                         for interpreter in interpreters:
                             for thread in interpreter.threads:
                                 if thread.thread_id == tid and thread.frame_info:
                                     totals = stacks[thread.status, tuple(thread.frame_info)]
                                     totals[0] += 1
-                                    # Since the last sample or resume. A failed read
-                                    # leaves `last`, so its time goes to the next one.
+                                    # A failed read leaves `last`, adding its time to the next.
                                     totals[1] += taken - max(last, self._since)
                                     last = taken
                 now = time.perf_counter()
@@ -473,7 +469,7 @@ class TachyonManager(ProfilerManager):
             The summary, or ``None`` if no pass started. A pass without samples
             gets one with ``sample_count`` 0 and no ``top_function``.
         """
-        # Taken, so a pass that skips before its loop can't report the last one's.
+        # Cleared, so a pass that skips before its loop can't report the last one's.
         result, self._result = self._result, None
         return result
 
@@ -486,14 +482,13 @@ class TachyonManager(ProfilerManager):
         lines: defaultdict[tuple[str, str, int], float] = defaultdict(float)
         for (status, frames), (n, seconds) in self._stacks.items():
             frames = self._cut_at_body(frames)
-            # The body thread inside this manager's hooks, e.g. starting the sampler.
+            # The body thread is inside this manager's own hooks, e.g. starting the sampler.
             if any(frame.filename == __file__ for frame in frames):
                 continue
             samples += int(n)
             leaf = frames[0]
             lines[leaf.filename, leaf.funcname, leaf.location[0] if leaf.location else 0] += seconds
-            # The flame graph draws a count times the interval as time, so it gets
-            # the seconds in intervals rather than the sample count.
+            # The flame graph multiplies counts by the interval, so pass the seconds as intervals.
             if intervals := round(seconds / self._interval):
                 thread = ThreadInfo((self._tid, status, list(frames)))
                 self.flamegraph.collect(
@@ -530,8 +525,7 @@ class TachyonManager(ProfilerManager):
             Where to write the report, created if missing.
         """
         directory.mkdir(parents=True, exist_ok=True)
-        # export() reports progress on stdout, which may carry a JSON result
-        # stream, and returns whether it wrote the file.
+        # export() reports progress on stdout, which may carry a JSON result stream.
         with contextlib.redirect_stdout(io.StringIO()):
             if not self.flamegraph.export(str(directory / "index.html")):
                 _warn_no_samples()
