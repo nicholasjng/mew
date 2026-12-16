@@ -112,11 +112,11 @@ def _finite(value: Any) -> Any:
 
 
 def _open_sink(
-    output: Path | TextIO | None, mode: str = "w"
+    output: str | Path | TextIO | None, mode: str = "w"
 ) -> contextlib.AbstractContextManager[TextIO]:
     """Close paths after the run, while leaving caller-owned streams open."""
-    if isinstance(output, Path):
-        return open_text(output, mode)
+    if isinstance(output, str | Path):
+        return open_text(Path(output), mode)
     return contextlib.nullcontext(sys.stdout if output is None else output)
 
 
@@ -130,12 +130,12 @@ class JSONReporter(Reporter):
 
     Parameters
     ----------
-    output : Path, TextIO, or None, optional
+    output : str, Path, TextIO, or None, optional
         A path is opened for the run and closed after it. A stream is written
         as is, and ``None`` writes to ``sys.stdout``.
     """
 
-    def __init__(self, *, output: Path | TextIO | None = None) -> None:
+    def __init__(self, *, output: str | Path | TextIO | None = None) -> None:
         self._output = output
         self._fh: TextIO | None = None
         self._stack = contextlib.ExitStack()
@@ -180,7 +180,7 @@ class JSONLReporter(Reporter):
 
     Parameters
     ----------
-    output : Path, TextIO, or None, optional
+    output : str, Path, TextIO, or None, optional
         A path is opened for the run and closed after it, gzip-compressed for
         ``.gz``. A stream is written as is, and ``None`` writes to ``sys.stdout``.
     append : bool, default False
@@ -191,7 +191,7 @@ class JSONLReporter(Reporter):
     def __init__(
         self,
         *,
-        output: Path | TextIO | None = None,
+        output: str | Path | TextIO | None = None,
         append: bool = False,
     ) -> None:
         self._output = output
