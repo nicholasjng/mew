@@ -6,20 +6,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
-from typing import Protocol, TypeVar, cast
+from typing import TYPE_CHECKING, cast
 
 from mew._paths import parse_where
 from mew._results import _group_by_run, _is_measurement_row, _run_block, read_rows
 from mew.typing import BenchmarkResult
 
+if TYPE_CHECKING:
+    from duckdb import DuckDBPyConnection
+
 __all__ = ["RunSummary", "load_macros", "read_results", "run_summaries"]
-
-
-class _Executes(Protocol):
-    def execute(self, query: str, /) -> object: ...
-
-
-_C = TypeVar("_C", bound=_Executes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +124,7 @@ def read_results(
     return cast("list[BenchmarkResult]", read_rows(path, parse_where(where)))
 
 
-def load_macros(con: _C) -> _C:
+def load_macros(con: DuckDBPyConnection) -> DuckDBPyConnection:
     """Define mew's table macros, ``mew_rows`` and ``mew_counters``, on a DuckDB connection.
 
     DuckDB infers a column's type from the values it reads, so an archive whose
@@ -151,8 +147,7 @@ def load_macros(con: _C) -> _C:
     Parameters
     ----------
     con : duckdb.DuckDBPyConnection
-        The connection to define the macros on, or anything with an
-        ``execute(str)`` method that runs DuckDB SQL.
+        The connection to define the macros on.
 
     Returns
     -------

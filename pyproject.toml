@@ -52,6 +52,8 @@ build = [
     "ty>=1.0.0",
 ]
 docs = [
+    # The type of load_macros()' connection, for autodoc and, in CI's lint job, ty.
+    { include-group = "duckdb" },
     "sphinx>=8",
     "furo>=2024.8",
     "myst-parser>=4",
