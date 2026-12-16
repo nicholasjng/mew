@@ -19,8 +19,10 @@ from mew.typing import MemoryManager, MemoryMetrics
 if TYPE_CHECKING:
     from memray import Tracker
 
+__all__ = ["MemrayManager"]
+
 # A memray stack frame: ``(function, filename, lineno)``.
-Frame = tuple[str, str, int]
+_Frame = tuple[str, str, int]
 
 _INDEX_CSS = (
     ":root{color-scheme:light dark}body{font:14px/1.45 system-ui,sans-serif;margin:24px}"
@@ -46,7 +48,7 @@ class _Capture(NamedTuple):
     """
 
     path: Path
-    root: Frame
+    root: _Frame
     benchmark: str
     peak_bytes: int
     allocations: int
@@ -66,9 +68,9 @@ class _RootedRecord:
     n_allocations: int
     tid: int
     thread_name: str
-    stack: tuple[Frame, ...]
+    stack: tuple[_Frame, ...]
 
-    def stack_trace(self) -> tuple[Frame, ...]:
+    def stack_trace(self) -> tuple[_Frame, ...]:
         # The flame graph calls this without arguments; `hybrid_stack_trace`
         # is only consulted under native_traces=True, which mew does not enable.
         return self.stack
@@ -119,7 +121,7 @@ class MemrayManager(MemoryManager):
         # calls. Read before entering the tracker.
         body, state = _body_frame(sys._getframe(1))
         code = body.f_code
-        self._root: Frame = (code.co_name, code.co_filename, body.f_lineno)
+        self._root: _Frame = (code.co_name, code.co_filename, body.f_lineno)
         self._benchmark: str = getattr(state, "name", None) or code.co_name
         # Python's own allocator (pymalloc, or mimalloc on free-threaded builds)
         # hands out objects from arenas it reuses, so the system allocator memray

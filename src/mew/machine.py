@@ -155,7 +155,7 @@ def machine_context() -> dict[str, Any]:
     }
 
 
-def command_output(
+def _command_output(
     cwd: Path | None, *args: str, stdin: str | None = None, timeout: float = 5
 ) -> str | None:
     """Stripped stdout of the command ``args``, ``""`` if it prints nothing, None on failure."""
@@ -179,7 +179,7 @@ _JJ_DATE = f'timestamp().utc().format("{_DATE_FORMAT}")'
 def _jj(cwd: Path | None) -> dict[str, Any] | None:
     # One process for all fields. jj snapshots the working copy first,
     # so uncommitted edits show up as dirty.
-    out = command_output(
+    out = _command_output(
         cwd,
         "jj",
         "log",
@@ -218,18 +218,18 @@ def _jj(cwd: Path | None) -> dict[str, Any] | None:
 
 
 def _git(cwd: Path | None) -> dict[str, Any] | None:
-    out = command_output(cwd, "git", "rev-parse", "HEAD", "--abbrev-ref", "HEAD")
+    out = _command_output(cwd, "git", "rev-parse", "HEAD", "--abbrev-ref", "HEAD")
     if not out:
         return None
     commit, _, branch = out.partition("\n")
     info: dict[str, Any] = {"backend": "git", "commit": commit}
-    date = command_output(cwd, "git", "log", "-1", "--format=%ct", commit)
+    date = _command_output(cwd, "git", "log", "-1", "--format=%ct", commit)
     if date and date.isdigit():
         info["commit_date"] = time.strftime(_DATE_FORMAT, time.gmtime(int(date)))
     # Tracked changes only: untracked results or build artifacts don't change what
     # was benchmarked. A failed status, e.g. a timeout, leaves the state unknown
     # rather than clean.
-    status = command_output(cwd, "git", "status", "--porcelain", "--untracked-files=no")
+    status = _command_output(cwd, "git", "status", "--porcelain", "--untracked-files=no")
     if status is not None:
         info["dirty"] = bool(status)
     # Detached HEAD reports the literal "HEAD", which names nothing.

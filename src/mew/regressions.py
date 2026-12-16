@@ -17,6 +17,15 @@ from enum import Enum
 
 from mew._options import is_number
 
+__all__ = [
+    "AllowRule",
+    "BenchmarkVerdict",
+    "CounterConfig",
+    "CounterRule",
+    "RegressionConfig",
+    "Verdict",
+]
+
 
 class Verdict(Enum):
     """A regression gate's classification of one benchmark's delta."""

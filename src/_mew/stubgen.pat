@@ -50,7 +50,7 @@ PauseScope\.__exit__:
     \from typing import Any
     \import mew.reporter
     \import mew.runner
-    def run_benchmarks(argv: Sequence[str], reporter: mew.reporter.Reporter, run_context: dict[str, Any] = {}, params: dict[str, dict[str, Any]] = {}, versions: dict[str, str | None] = {}, capture: mew.runner.OutputCapture | None = None) -> int:
+    def run_benchmarks(argv: Sequence[str], reporter: mew.reporter.Reporter, run_context: dict[str, Any] = {}, params: dict[str, dict[str, Any]] = {}, versions: dict[str, str | None] = {}, capture: mew.runner._OutputCapture | None = None) -> int:
         \doc
 
 \bregister_memory_manager$:

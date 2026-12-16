@@ -59,6 +59,8 @@ from mew._results import load_runs, result_format
 from mew.results import run_summaries
 from mew.typing import BenchmarkResult
 
+__all__ = ["main"]
+
 _VERSION = f"mew {_mew_version} (Google Benchmark {BENCHMARK_VERSION})"
 
 #: A benchmark raised or called skip_with_error().

@@ -27,14 +27,14 @@ def run_benchmarks(
     run_context: dict[str, Any] = {},
     params: dict[str, dict[str, Any]] = {},
     versions: dict[str, str | None] = {},
-    capture: mew.runner.OutputCapture | None = None,
+    capture: mew.runner._OutputCapture | None = None,
 ) -> int:
     """
     Initialize Google Benchmark with `argv` and run all registered benchmarks,
     reporting through `reporter`.
     `params` maps a registered name to its case's parameters, and `versions` to
     its version, both stamped on its rows.
-    `capture` (an active mew.runner.OutputCapture) is suspended around every
+    `capture` (an active mew.runner._OutputCapture) is suspended around every
     reporter callback, so reporters write to the real stdout/stderr.
     Returns the number of benchmarks run.
     """

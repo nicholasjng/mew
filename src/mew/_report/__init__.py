@@ -41,7 +41,7 @@ from mew._results import (
     run_key,
 )
 from mew.config import Config
-from mew.machine import command_output
+from mew.machine import _command_output
 from mew.regressions import CounterConfig, RegressionConfig, Verdict
 
 MEMORY_LABELS = {
@@ -140,7 +140,7 @@ class Repo:
         return repo if repo._run("git", "rev-parse", "--git-dir") is not None else None
 
     def _run(self, *args: str, stdin: str | None = None) -> str | None:
-        return command_output(self.path, *args, stdin=stdin, timeout=60)
+        return _command_output(self.path, *args, stdin=stdin, timeout=60)
 
     def resolve(self, rev: str) -> str | None:
         """The full hash of the commit ``rev`` names, or ``None``."""
