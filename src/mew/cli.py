@@ -48,11 +48,10 @@ from mew._console import (
     warn,
 )
 from mew._options import (
-    check_min_warmup_time,
     check_run_name,
     check_strict,
     parse_min_time,
-    parse_seconds,
+    parse_min_warmup_time,
 )
 from mew._registry import compile_name_filter, longest_row_name, selected_cases
 from mew._results import load_runs, result_format
@@ -716,13 +715,11 @@ def _where(conditions: list[tuple[str, str]]) -> dict[str, str]:
 def _warmup_seconds(value: str) -> float:
     """Parse a ``--min-warmup-time`` value, such as ``0.2``, ``200ms`` or ``1m``, into seconds."""
     try:
-        seconds = parse_seconds(value)
-        check_min_warmup_time(seconds)
+        return parse_min_warmup_time(value)
     except ValueError:
         # ArgumentTypeError gets argparse's usage-error exit (2); SystemExit
         # would exit 1, colliding with the "nothing matched" code.
         raise argparse.ArgumentTypeError(f"expected a duration, got {value!r}") from None
-    return seconds
 
 
 def _min_time(value: str) -> str:

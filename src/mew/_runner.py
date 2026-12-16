@@ -25,12 +25,12 @@ from mew._console import discard, plural
 from mew._machine import machine_context, vcs_context
 from mew._options import (
     check_count,
-    check_min_warmup_time,
     check_run_name,
     check_strict,
     is_threaded,
     names_of,
     parse_min_time,
+    parse_min_warmup_time,
     threaded_on_gil,
 )
 from mew._registry import REGISTRY, Entry, longest_row_name, selected_cases
@@ -74,7 +74,7 @@ _DEFAULT_MIN_TIME = "0.5s"
 
 def _gb_argv(
     min_time: str | float | None,
-    min_warmup_time: float | None,
+    min_warmup_time: str | float | None,
     repetitions: int | None,
     random_interleaving: bool,
     dry_run: bool,
@@ -88,13 +88,12 @@ def _gb_argv(
     """
     if repetitions is not None:
         check_count(repetitions, "repetitions")
-    if min_warmup_time is not None:
-        check_min_warmup_time(min_warmup_time)
+    warmup = parse_min_warmup_time(min_warmup_time) if min_warmup_time is not None else 0
     mt = parse_min_time(min_time) if min_time is not None else _DEFAULT_MIN_TIME
     return [
         "mew",
         f"--benchmark_min_time={mt}",
-        f"--benchmark_min_warmup_time={min_warmup_time if min_warmup_time is not None else 0}",
+        f"--benchmark_min_warmup_time={warmup}",
         f"--benchmark_repetitions={repetitions if repetitions is not None else 1}",
         f"--benchmark_enable_random_interleaving={'true' if random_interleaving else 'false'}",
         f"--benchmark_dry_run={'true' if dry_run else 'false'}",
@@ -106,7 +105,7 @@ def run(
     *,
     reporter: Reporter | Iterable[Reporter] | None = None,
     min_time: str | float | None = None,
-    min_warmup_time: float | None = None,
+    min_warmup_time: str | float | None = None,
     repetitions: int | None = None,
     random_interleaving: bool = False,
     run_name: str | None = None,
@@ -134,8 +133,9 @@ def run(
         Minimum time per benchmark (``0.5``, ``"0.5s"``, ``"500ms"``, ``"1m"``),
         or a fixed iteration count (``"100x"``). A benchmark's own
         ``iterations`` wins over both, its own ``min_time`` only over a time.
-    min_warmup_time : float, optional
-        Seconds each benchmark warms up before it is measured.
+    min_warmup_time : str or float, optional
+        How long each benchmark warms up before it is measured, as a time like
+        ``min_time``'s.
     repetitions : int, optional
         Runs per benchmark. Statistics across runs need at least 2.
     random_interleaving : bool, default False

@@ -74,7 +74,7 @@ def test_min_time_takes_run_syntax_and_nx_fixes_the_iteration_count():
     def bench_c(state, n):
         pass
 
-    @mew.benchmark(min_time="250ms")
+    @mew.benchmark(min_time="250ms", min_warmup_time="100ms")
     def bench_d(state):
         pass
 
@@ -82,7 +82,7 @@ def test_min_time_takes_run_syntax_and_nx_fixes_the_iteration_count():
         {"iterations": 3},
         {"min_time": 0.25},
         {"iterations": 7},
-        {"min_time": 0.25},
+        {"min_time": 0.25, "min_warmup_time": 0.1},
     ]
 
 
@@ -104,9 +104,11 @@ def test_min_time_takes_run_syntax_and_nx_fixes_the_iteration_count():
         ({"min_time": 0.0}, ValueError, "min_time: expected a positive duration"),
         ({"min_time": float("nan")}, ValueError, "min_time: expected a positive duration"),
         ({"min_time": "1.5x"}, ValueError, "min_time: expected a positive duration"),
-        ({"min_warmup_time": "0.1"}, TypeError, "min_warmup_time must be a number"),
-        ({"min_warmup_time": -0.1}, ValueError, "min_warmup_time must be a finite"),
-        ({"min_warmup_time": float("nan")}, ValueError, "min_warmup_time must be a finite"),
+        ({"min_warmup_time": True}, TypeError, "min_warmup_time: expected a duration"),
+        ({"min_warmup_time": -0.1}, ValueError, "min_warmup_time: expected a duration"),
+        ({"min_warmup_time": float("nan")}, ValueError, "min_warmup_time: expected a duration"),
+        # A fixed iteration count is for the measurement only.
+        ({"min_warmup_time": "5x"}, ValueError, "min_warmup_time: expected a duration"),
         # Times are always nanoseconds, so there is no unit to pick.
         ({"unit": "us"}, TypeError, "unknown option"),
         ({"use_real_time": 1}, TypeError, "use_real_time must be a bool"),
