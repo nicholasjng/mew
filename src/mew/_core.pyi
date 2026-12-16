@@ -276,7 +276,6 @@ def clear_registered_benchmarks() -> None:
 def register_memory_manager(manager: mew._bases.MemoryManager) -> None:
     """
     Register `manager` as Google Benchmark's memory manager, replacing any other.
-    Requires `start()` and `stop()`. `stop()` returns memory metrics or None.
     Pair with `unregister_memory_manager`.
     """
 
@@ -284,8 +283,6 @@ def unregister_memory_manager() -> None: ...
 def register_profiler_manager(manager: mew._bases.ProfilerManager) -> None:
     """
     Register `manager` as Google Benchmark's profiler manager, replacing any other.
-    Requires `after_setup_start()` and `before_teardown_stop()`. Supports optional
-    `get_result()`, `pause()`, and `resume()` hooks.
     Pair with `unregister_profiler_manager`.
     """
 

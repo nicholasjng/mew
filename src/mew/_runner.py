@@ -181,8 +181,8 @@ def run(
     Raises
     ------
     TypeError
-        If a run option has the wrong type, such as a reporter that doesn't
-        subclass :class:`mew.Reporter`.
+        If a run option has the wrong type, such as a reporter or manager that
+        doesn't subclass mew's class.
     ValueError
         If a run option is out of range, or ``run_name`` is empty.
     RuntimeError
@@ -195,6 +195,10 @@ def run(
         not isinstance(context, Mapping) or not all(isinstance(k, str) for k in context)
     ):
         raise TypeError(f"context must be a mapping with string keys, got {context!r}")
+    if memory_manager is not None:
+        check_instance(memory_manager, MemoryManager, "memory_manager")
+    if profiler_manager is not None:
+        check_instance(profiler_manager, ProfilerManager, "profiler_manager")
     selected = list(entries) if entries is not None else REGISTRY.all()
     if not selected:
         return 0

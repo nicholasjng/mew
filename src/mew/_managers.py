@@ -10,11 +10,8 @@ its defaults.
 The contract for the class:
 
 - mew calls ``cls(**options)``.
-- The instance has its slot's methods: ``after_setup_start`` and
-  ``before_teardown_stop`` for a CPU profiler (Google Benchmark's profiler
-  manager), ``start`` and ``stop`` for a memory profiler. They must be defined
-  on the class. Subclassing :class:`mew.MemoryManager` or
-  :class:`mew.ProfilerManager` is optional.
+- It subclasses its slot's class: :class:`mew.ProfilerManager` for a CPU
+  profiler, :class:`mew.MemoryManager` for a memory profiler.
 - If the instance is a context manager, mew enters it for the run and keeps
   the instance itself, not what ``__enter__`` returns.
 
@@ -35,14 +32,12 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
 from mew import _registry
+from mew._bases import MemoryManager, ProfilerManager
 
 Slot = Literal["cpu", "memory"]
 
-#: The methods a manager in each slot needs, the abstract ones of its class.
-_SLOTS: dict[Slot, tuple[str, ...]] = {
-    "cpu": ("after_setup_start", "before_teardown_stop"),
-    "memory": ("start", "stop"),
-}
+#: The class a manager in each slot must subclass.
+_SLOTS: dict[Slot, type] = {"cpu": ProfilerManager, "memory": MemoryManager}
 #: The ``mew run`` flag that fills each slot.
 FLAGS: dict[Slot, str] = {"cpu": "--cpu-profiler", "memory": "--memory-profiler"}
 #: Preset keys that name the manager rather than pass an option. ``func``
@@ -196,26 +191,13 @@ def _check_options(preset: Preset, target: Any) -> None:
 
 
 def _check_slot(preset: Preset, manager: Any, slot: Slot) -> None:
-    """Reject a manager without its slot's methods, naming the flag it fits if any."""
-
-    # getattr_static, as runtime_checkable isinstance does from 3.12: the same
-    # verdict on every supported interpreter, and a required method can't come
-    # from __getattr__.
-    def has(method: str) -> bool:
-        return callable(inspect.getattr_static(manager, method, None))
-
-    missing = [m for m in _SLOTS[slot] if not has(m)]
-    if not missing:
+    """Reject a manager that doesn't subclass its slot's class, naming the flag it fits if any."""
+    if isinstance(manager, _SLOTS[slot]):
         return
     name = type(manager).__name__
-    kind = "a CPU profiler" if slot == "cpu" else "a memory profiler"
     other: Slot = "memory" if slot == "cpu" else "cpu"
-    if all(map(has, _SLOTS[other])):
-        raise ValueError(f"{preset.label}: {name} is not {kind}\nhint: pass it to {FLAGS[other]}")
-    if len(missing) == 1:  # half a pair: name the other half
-        raise ValueError(f"{preset.label}: {name} has no {missing[0]}()")
-    first, second = _SLOTS[slot]
-    raise ValueError(f"{preset.label}: {name} is not {kind}: define {first}() and {second}()")
+    hint = f"\nhint: pass it to {FLAGS[other]}" if isinstance(manager, _SLOTS[other]) else ""
+    raise ValueError(f"{preset.label}: {name} is not a mew.{_SLOTS[slot].__name__}{hint}")
 
 
 def load(preset: Preset, slot: Slot, *, root: Path, stack: ExitStack) -> Loaded:
@@ -226,7 +208,7 @@ def load(preset: Preset, slot: Slot, *, root: Path, stack: ExitStack) -> Loaded:
     preset : Preset
         What to load, from :func:`resolve`.
     slot : {"cpu", "memory"}
-        The slot it fills, whose methods it must have.
+        The slot it fills, whose class it must subclass.
     root : Path
         The project root, against which ``path.py:Class`` specs resolve.
     stack : ExitStack
@@ -237,7 +219,7 @@ def load(preset: Preset, slot: Slot, *, root: Path, stack: ExitStack) -> Loaded:
     ValueError
         If the spec doesn't name a class (a function, for a built-in), an option
         is unknown, missing or of a type the constructor rejects with
-        ``TypeError``, or the manager lacks the slot's methods.
+        ``TypeError``, or the manager doesn't subclass the slot's class.
     ImportError
         If the spec's module can't be imported. The manager's other errors, such
         as a sampler that can't run here, propagate as they are.

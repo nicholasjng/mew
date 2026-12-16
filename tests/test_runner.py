@@ -85,6 +85,12 @@ def test_run_reports_rows_and_the_run_context():
         ({"run_name": ""}, ValueError, "run_name must not be empty"),
         ({"reporter": object()}, TypeError, "reporter must be a mew.Reporter, got object"),
         ({"reporter": [object()]}, TypeError, "reporter must be a mew.Reporter, got object"),
+        ({"memory_manager": object()}, TypeError, "memory_manager must be a mew.MemoryManager"),
+        (
+            {"profiler_manager": object()},
+            TypeError,
+            "profiler_manager must be a mew.ProfilerManager",
+        ),
     ],
 )
 def test_run_rejects_invalid_options(kwargs, error, message):

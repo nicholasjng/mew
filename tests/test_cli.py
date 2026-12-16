@@ -662,10 +662,10 @@ def test_run_profiles_with_a_user_preset(mew_cli, benchdir, tmp_path):
 
 
 def test_run_profile_dir_skips_a_manager_without_write_outputs(mew_cli, benchdir, tmp_path):
-    """A manager needn't subclass mew's: without write_outputs, `--profile-dir` writes
-    nothing for it and the run still succeeds."""
+    """Without its own `write_outputs()`, `--profile-dir` writes nothing for a manager."""
     (tmp_path / "prof.py").write_text(
-        "class Prof:\n"
+        "import mew\n\n"
+        "class Prof(mew.ProfilerManager):\n"
         "    def after_setup_start(self): ...\n"
         "    def before_teardown_stop(self): ...\n"
     )

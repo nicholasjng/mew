@@ -13,7 +13,7 @@ from mew import _managers
 from mew._managers import Preset
 
 _MANAGERS = '''
-from mew import MemoryManager
+from mew import MemoryManager, ProfilerManager
 
 class Mem(MemoryManager):
     """A context manager, so mew enters it for the run."""
@@ -31,20 +31,24 @@ class Mem(MemoryManager):
     def start(self): ...
     def stop(self): ...
 
-class Prof:
+class Prof(ProfilerManager):
     def after_setup_start(self): ...
     def before_teardown_stop(self): ...
 
-class Both(Mem):
+class Both(Mem, ProfilerManager):
     """Fits either slot."""
 
     def after_setup_start(self): ...
     def before_teardown_stop(self): ...
 
-class Half:
+class Half(MemoryManager):
     def start(self): ...
 
-class Nothing: ...
+class Duck:
+    """Has the methods, but not the class."""
+
+    def start(self): ...
+    def stop(self): ...
 
 class Needs(MemoryManager):
     def __init__(self, peak):
@@ -135,7 +139,7 @@ def test_preset_constructs_the_class_with_its_options_and_enters_it(root):
 
 def test_each_flag_fills_its_slot(root):
     """A run takes one manager per slot, each named by its flag; a slot without one stays empty.
-    A class with both slots' methods fits either."""
+    A subclass of both slots' classes fits either."""
     loaded = _load_all({"cpu": "managers.py:Both", "memory": "managers.py:Mem"}, root)
     assert {slot: type(m.manager).__name__ for slot, m in loaded.items()} == {
         "cpu": "Both",
@@ -149,7 +153,7 @@ def test_builtin_records_the_class_its_function_chose(root, monkeypatch):
     The function is stubbed: on free-threaded 3.14, `sample` has no sampler that can run."""
     import mew.cpu
 
-    class Chosen:
+    class Chosen(mew.ProfilerManager):
         def after_setup_start(self): ...
         def before_teardown_stop(self): ...
 
@@ -165,9 +169,9 @@ def test_builtin_records_the_class_its_function_chose(root, monkeypatch):
         ("managers.py:not_a_class", "is a function, not a class"),
         ("managers.py:Missing", "has no attribute 'Missing'"),
         ("nowhere.py:Mem", "no file nowhere.py"),
-        ("managers.py:Prof", "Prof is not a memory profiler\nhint: pass it to --cpu-profiler"),
-        ("managers.py:Half", "Half has no stop()"),
-        ("managers.py:Nothing", r"Nothing is not a memory profiler: define start\(\) and stop\(\)"),
+        ("managers.py:Prof", "Prof is not a mew.MemoryManager\nhint: pass it to --cpu-profiler"),
+        ("managers.py:Half", "managers.py:Half: .*abstract method '?stop"),
+        ("managers.py:Duck", "Duck is not a mew.MemoryManager$"),
         (
             "managers.py:Needs",
             "managers.py:Needs: .*missing 1 required positional argument: 'peak'",
@@ -192,6 +196,6 @@ def test_option_that_only_construction_rejects_fails_as_a_value_error(root):
 
 def test_a_memory_profiler_named_for_the_cpu_slot_points_to_its_flag(root):
     with pytest.raises(
-        ValueError, match="Mem is not a CPU profiler\nhint: pass it to --memory-profiler"
+        ValueError, match=r"Mem is not a mew\.ProfilerManager\nhint: pass it to --memory-profiler"
     ):
         _load("managers.py:Mem", root, slot="cpu")

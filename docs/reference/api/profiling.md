@@ -5,11 +5,10 @@ Google Benchmark drives an extra, untimed pass per benchmark repetition using th
 Their measurements become the `memory` and `cpu_profile` blocks of a {class}`mew.typing.BenchmarkResult`.
 
 `mew run --cpu-profiler` and `--memory-profiler` load a manager by preset or class spec (see [profiler presets](../../advanced/profiling.md#presets)), construct it with the preset's options as keyword arguments, and enter it for the run if it is a context manager.
-Each flag fills one of Google Benchmark's slots and checks that the class defines that slot's methods: `after_setup_start()` and `before_teardown_stop()` for `--cpu-profiler`, `start()` and `stop()` for `--memory-profiler`.
+Each flag fills one of Google Benchmark's slots and takes subclasses of that slot's class: {class}`mew.ProfilerManager` for `--cpu-profiler`, {class}`mew.MemoryManager` for `--memory-profiler`.
 From Python, pass managers to {func}`mew.run` as `profiler_manager=` and `memory_manager=`.
 
-Custom managers subclass {class}`mew.MemoryManager` or {class}`mew.ProfilerManager`.
-Only the methods that start and stop the manager are required.
+A custom manager only has to define the methods that start and stop it.
 The other hooks do nothing unless overridden.
 
 - A memory manager's `stop()` returns {class}`mew.typing.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`. A float, such as a sampler's estimate, is rounded up to an integer, and an optional figure set to `None` counts as omitted.

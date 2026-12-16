@@ -14,9 +14,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
   `BenchmarkOptions` is there too.
 - `mew run` exits 4 if a benchmark raised or called `state.skip_with_error()`, after running the rest and saving the results. Only `--dry-run` did.
 - `mew compare --gate` fails if a benchmark that the baseline measured failed in the candidate. It only warned.
-- `mew.MemoryManager` and `mew.ProfilerManager` are abstract classes instead of protocols.
+- `mew.MemoryManager` and `mew.ProfilerManager` are abstract classes instead of protocols, and mew only takes managers that subclass them.
   A subclass without the methods that start and stop it fails when it is created.
-  A class that doesn't subclass them still runs, but no longer type-checks.
 - `mew.Reporter` is an abstract class, and `mew.run()` only takes reporters that subclass it.
   A subclass without `report_context()` or `report_results()` fails when it is created, where it dropped the results.
 - `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
