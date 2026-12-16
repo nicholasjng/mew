@@ -68,8 +68,8 @@ def test_run_reports_rows_and_the_run_context():
     assert cap.context["context"]["python"] == {
         "version": platform.python_version(),
         "implementation": sys.implementation.name,
-        "free_threaded_build": mew.machine._is_free_threaded_build(),
-        "gil_enabled": mew.machine._gil_enabled(),
+        "free_threaded_build": mew._machine._is_free_threaded_build(),
+        "gil_enabled": mew._machine._gil_enabled(),
     }
 
 
@@ -225,7 +225,7 @@ def test_mixed_suite_skips_threaded_runs_rest_on_gil_build():
 
 
 @pytest.mark.skipif(
-    mew.machine._gil_enabled(),
+    mew._machine._gil_enabled(),
     reason="threaded mode requires a free-threaded interpreter",
 )
 def test_thread_counts_run_each_requested_count(monkeypatch):
@@ -421,7 +421,7 @@ def test_a_pause_held_over_the_loop_end_is_not_timed():
     assert row["cpu_time"] < 0.05e9
 
 
-@pytest.mark.skipif(mew.machine._gil_enabled(), reason="requires free-threaded Python")
+@pytest.mark.skipif(mew._machine._gil_enabled(), reason="requires free-threaded Python")
 def test_nested_state_pauses_are_independent_between_workers():
     """Threaded workers each hold their own nested pauses, and no worker's burn is timed."""
     from threading import Barrier

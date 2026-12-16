@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from mew._console import warn
+from mew._machine import _gil_enabled
 from mew._options import is_number
-from mew.machine import _gil_enabled
 from mew.typing import ProfilerManager
 
 if TYPE_CHECKING:
@@ -401,7 +401,7 @@ class TachyonManager(ProfilerManager):
         self.flamegraph = FlamegraphCollector(round(interval * 1e6))
 
     def after_setup_start(self) -> None:
-        from mew.api import _body_frame
+        from mew._api import _body_frame
 
         # GB calls this from the first loop step, in the body or a helper it
         # calls; samples are cut at the body.

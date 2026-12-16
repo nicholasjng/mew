@@ -5,8 +5,8 @@ import types
 from collections.abc import Callable, Sequence
 from typing import Any, Self
 
-import mew.reporter
-import mew.runner
+import mew._reporter
+import mew._runner
 import mew.typing
 
 BENCHMARK_COMMIT: str = "7a233d1c4d1525c91e81ec05b0928694b146585a"
@@ -23,18 +23,18 @@ def cpu_info() -> dict[str, int | bool]:
 
 def run_benchmarks(
     argv: Sequence[str],
-    reporter: mew.reporter.Reporter,
+    reporter: mew._reporter.Reporter,
     run_context: dict[str, Any] = {},
     params: dict[str, dict[str, Any]] = {},
     versions: dict[str, str | None] = {},
-    capture: mew.runner._OutputCapture | None = None,
+    capture: mew._runner._OutputCapture | None = None,
 ) -> int:
     """
     Initialize Google Benchmark with `argv` and run all registered benchmarks,
     reporting through `reporter`.
     `params` maps a registered name to its case's parameters, and `versions` to
     its version, both stamped on its rows.
-    `capture` (an active mew.runner._OutputCapture) is suspended around every
+    `capture` (an active mew._runner._OutputCapture) is suspended around every
     reporter callback, so reporters write to the real stdout/stderr.
     Returns the number of benchmarks run.
     """

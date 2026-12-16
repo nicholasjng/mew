@@ -10,7 +10,7 @@ import pytest
 from _helpers import Capture
 
 import mew
-from mew.reporter import JSONReporter
+from mew._reporter import JSONReporter
 
 
 def _bench() -> None:

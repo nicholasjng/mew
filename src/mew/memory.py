@@ -115,7 +115,7 @@ class MemrayManager(MemoryManager):
 
         self._dest = self._dir / f"capture-{self._i}.bin"
         self._i += 1
-        from mew.api import _body_frame
+        from mew._api import _body_frame
 
         # GB calls this from the first loop step, in the body or a helper it
         # calls. Read before entering the tracker.

@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 
 import mew
-from mew import runner
-from mew.machine import _cpuinfo_model, vcs_context
-from mew.reporter import JSONLReporter, JSONReporter
+from mew import _runner as runner
+from mew._machine import _cpuinfo_model, vcs_context
+from mew._reporter import JSONLReporter, JSONReporter
+from mew._runner import _new_run_id
 from mew.results import read_results, run_summaries
-from mew.runner import _new_run_id
 
 
 @pytest.fixture
@@ -250,7 +250,7 @@ def test_jsonl_append_keeps_both_runs(tmp_path: Path, suffix: str):
 def test_git_dirty_state_is_unknown_when_status_fails(monkeypatch):
     """A failed `git status`, e.g. a timeout, leaves `dirty` out rather than recording clean.
     Clean and dirty trees are covered with a real repository above."""
-    from mew import machine as vcs
+    from mew import _machine as vcs
 
     def fake_run(cwd, program, *args):
         if program == "jj":

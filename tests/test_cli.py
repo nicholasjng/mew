@@ -553,7 +553,7 @@ def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path
 
 
 @pytest.mark.skipif(
-    sys.version_info < (3, 15) and not mew.machine._gil_enabled(),
+    sys.version_info < (3, 15) and not mew._machine._gil_enabled(),
     reason="pyinstrument's native sampler enables the GIL",
 )
 def test_run_sample_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
@@ -704,7 +704,7 @@ def test_run_unusable_profiler_exits_2(
 
 @pytest.mark.skipif(sys.version_info < (3, 15), reason="pyinstrument is the default here")
 @pytest.mark.skipif(
-    not mew.machine._gil_enabled(),
+    not mew._machine._gil_enabled(),
     reason="pyinstrument's native sampler enables the GIL",
 )
 def test_run_samples_with_pyinstrument_on_python_3_15(mew_cli, tmp_path):

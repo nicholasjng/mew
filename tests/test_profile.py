@@ -408,7 +408,7 @@ def test_memory_pass_counts_batch_overshoot():
 
 
 @pytest.mark.skipif(
-    mew.machine._gil_enabled(),
+    mew._machine._gil_enabled(),
     reason="threaded mode requires a free-threaded interpreter",
 )
 def test_manager_passes_run_a_single_thread():
@@ -517,7 +517,7 @@ _SAMPLERS = [
     pytest.param(
         "pyinstrument",
         marks=pytest.mark.skipif(
-            not mew.machine._gil_enabled(),
+            not mew._machine._gil_enabled(),
             reason="pyinstrument's native sampler enables the GIL",
         ),
     ),
@@ -687,7 +687,7 @@ def test_pass_that_skips_before_its_loop_has_no_profile(sampler):
 
 
 @pytest.mark.skipif(
-    mew.machine._gil_enabled(), reason="needs a free-threaded build with the GIL disabled"
+    mew._machine._gil_enabled(), reason="needs a free-threaded build with the GIL disabled"
 )
 def test_pyinstrument_is_rejected_before_import_on_free_threaded():
     """Importing pyinstrument would enable the GIL, which the `_require_gil_disabled`
@@ -705,7 +705,7 @@ def test_pyinstrument_is_rejected_before_import_on_free_threaded():
             "cpu",
             lambda mod: mod.PyinstrumentManager(),
             marks=pytest.mark.skipif(
-                not mew.machine._gil_enabled(), reason="pyinstrument is rejected before the lookup"
+                not mew._machine._gil_enabled(), reason="pyinstrument is rejected before the lookup"
             ),
         ),
         ("memory", lambda mod: mod.MemrayManager()),
@@ -909,7 +909,7 @@ def test_body_frame_finds_the_benchmark_when_the_loop_is_in_a_helper():
     when mew's family wrapper calls the body."""
     import sys
 
-    from mew.api import _body_frame
+    from mew._api import _body_frame
 
     class Probe(MemoryManager):
         def __init__(self):

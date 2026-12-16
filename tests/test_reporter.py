@@ -12,7 +12,7 @@ from _helpers import Capture
 
 import mew
 from mew._console import Terminal, human_readable
-from mew.reporter import JSONLReporter, JSONReporter, RichReporter, _Fanout
+from mew._reporter import JSONLReporter, JSONReporter, RichReporter, _Fanout
 from mew.results import read_results
 from mew.typing import BenchmarkResult
 
@@ -97,7 +97,7 @@ def test_json_reporter_closes_its_file_if_finalizing_the_document_fails(tmp_path
     """A failed final write must still release the owned file, and allow another run."""
     failed, next_run = io.StringIO(), io.StringIO()
     open_sink = mock.Mock(side_effect=[failed, next_run])
-    monkeypatch.setattr("mew.reporter.open_text", open_sink)
+    monkeypatch.setattr("mew._reporter.open_text", open_sink)
     reporter = JSONReporter(output=tmp_path / "results.json")
     reporter.report_context({})
     with (
