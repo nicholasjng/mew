@@ -119,6 +119,23 @@ def test_list_selects_and_expands(mew_cli, benchdir, tmp_path, args, expected):
     assert [line.rsplit("::", 1)[-1] for line in res.stdout.splitlines()] == expected
 
 
+def test_python_m_mew_runs_the_cli(tmp_path):
+    """`python -m mew` is the `mew` command: the same output, and its exit code."""
+    (tmp_path / "bench_x.py").write_text(
+        "import mew\n\n@mew.benchmark\ndef bench_x(state):\n    for _ in state:\n        pass\n"
+    )
+
+    def python_m_mew(*args: str) -> subprocess.CompletedProcess[str]:
+        cmd = [sys.executable, "-m", "mew", *args]
+        return subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    res = python_m_mew("list", "bench_x.py")
+    assert (res.returncode, res.stdout) == (0, "bench_x.py::bench_x\n"), res.stderr
+    res = python_m_mew("rnu")
+    assert res.returncode == 2
+    assert "mew: error: invalid command: 'rnu'" in res.stderr
+
+
 def test_invalid_filter_fails_before_any_import(mew_cli, tmp_path):
     """An invalid `-k` regex exits 2 with an error before any bench file is imported."""
     (tmp_path / "bench_x.py").write_text("print('imported')\n")
