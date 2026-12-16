@@ -66,6 +66,7 @@ Add a fresh `## Version X.Y.Z (unreleased)` heading above the release you just c
 
 - Bump the minor for behaviour changes, the patch for fixes and docs.
   Pre-1.0, breaking changes go in a minor.
+  `docs/reference/stability.md` says what counts as breaking.
 - A `release` event runs the workflow file from the **tagged commit**.
   Changes to `release.yml` must be on master before you tag the release that should use them.
 - `jj git push` cannot push tags, which is why step 5 lets GitHub create it.
