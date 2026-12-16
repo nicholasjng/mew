@@ -1,7 +1,7 @@
 """Run registered benchmarks through Google Benchmark.
 
 Also captures what benchmarks print, native writes included, for the run's
-duration (:class:`OutputCapture`).
+duration (:class:`_OutputCapture`).
 """
 
 from __future__ import annotations
@@ -283,12 +283,12 @@ def run(
             stack.callback(_core.unregister_profiler_manager)
         capture = None
         if capture_output:
-            capture = OutputCapture(stack.enter_context(tempfile.TemporaryFile()))
+            capture = _OutputCapture(stack.enter_context(tempfile.TemporaryFile()))
             stack.callback(capture.close)
         return _core.run_benchmarks(cli, rep, run_context, params, versions, capture)
 
 
-class OutputCapture:
+class _OutputCapture:
     """Redirect fds 1 and 2 into ``file`` until :meth:`close`. The caller owns ``file``."""
 
     def __init__(self, file: BinaryIO) -> None:

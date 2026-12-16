@@ -21,6 +21,8 @@ from mew._registry import REGISTRY, Entry, Family, project_root
 from mew._results import encode_param
 from mew.typing import BenchmarkFn, BenchmarkOptions
 
+__all__ = ["benchmark", "grid", "parametrize"]
+
 
 def _format_id_value(value: Any) -> str:
     if isinstance(value, str):

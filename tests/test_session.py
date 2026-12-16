@@ -257,5 +257,5 @@ def test_git_dirty_state_is_unknown_when_status_fails(monkeypatch):
             return None
         return "abc123\nmain" if args[0] == "rev-parse" else None  # status failed
 
-    monkeypatch.setattr(vcs, "command_output", fake_run)
+    monkeypatch.setattr(vcs, "_command_output", fake_run)
     assert vcs.vcs_context() == {"backend": "git", "commit": "abc123", "branch": "main"}

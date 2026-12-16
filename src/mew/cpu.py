@@ -34,6 +34,15 @@ if TYPE_CHECKING:
     from pyinstrument.frame import Frame
     from pyinstrument.session import Session
 
+__all__ = [
+    "SAMPLERS",
+    "CpuProfile",
+    "PyinstrumentManager",
+    "TachyonManager",
+    "TopFunction",
+    "manager",
+]
+
 
 class TopFunction(TypedDict):
     """The function with the most self time.

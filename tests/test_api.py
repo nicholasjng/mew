@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
+
 import pytest
 
 import mew
@@ -439,3 +442,12 @@ def test_decorators_reject_a_bad_version(version, error):
 def test_source_version_is_pinned_across_python_versions(tmp_path):
     """The hash of a fixed function is a constant, so CI's every Python version agrees on it."""
     assert _entry_version(tmp_path / "a", _BASE) == "sha256:6b4727dc7970"
+
+
+def test_public_modules_declare_their_names():
+    """Every module without a leading underscore lists its public names, all of which exist."""
+    public = [m.name for m in pkgutil.iter_modules(mew.__path__) if not m.name.startswith("_")]
+    assert "typing" in public
+    for name in public:
+        module = importlib.import_module(f"mew.{name}")
+        assert [n for n in module.__all__ if not hasattr(module, n)] == [], name
