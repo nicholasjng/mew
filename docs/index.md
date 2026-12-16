@@ -68,6 +68,7 @@ reference/api/index
 reference/cli
 reference/configuration
 reference/results
+reference/stability
 ```
 
 ```{toctree}
