@@ -128,6 +128,6 @@ status = compare(
 raise SystemExit(status)
 ```
 
-`compare()` returns `0` for a passing comparison, `1` when the files share no benchmark, and `3` for a regression.
+`compare()` returns `0` for a passing comparison, `1` when the files share no benchmark, and `3` for a regression or a benchmark that newly failed.
 File and argument errors raise exceptions.
 To profile from Python, see [profiling](profiling.md#profiling-from-python).

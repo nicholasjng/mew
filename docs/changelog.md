@@ -11,13 +11,15 @@ Until 1.0, minor releases may break the API.
 - `compare(console=)` is `compare(terminal=)`, as `RichReporter(terminal=)` names the same `mew.Terminal`.
 - mew's types live in the new public module `mew.typing`, as NumPy's do in `numpy.typing`, and are no longer exported from `mew`: `BenchmarkFn`, `BenchmarkResult`, `MemoryManager`, `MemoryMetrics`, `ProfilerManager`, `ProfilerSummary`, `RunInfo` and `SkipInfo`.
   `BenchmarkOptions` is there too.
+- `mew run` exits 4 if a benchmark raised or called `state.skip_with_error()`, after running the rest and saving the results. Only `--dry-run` did.
+- `mew compare --gate` fails if a benchmark that the baseline measured failed in the candidate. It only warned.
 
 ### Added
 
 - `mew.results.load_macros(con)` defines DuckDB table macros on a connection: `mew_rows(src)` reads result files with `counters` and `memory` typed, even in an archive that never recorded them, and `mew_counters(src)` has a row per counter.
   The SQL ships as `mew/results.sql`, which the DuckDB CLI can `.read`. mew doesn't depend on DuckDB.
 - `mew run --dry-run` (`-n`) and `mew.run(dry_run=True)` run each benchmark once, for one iteration, to check that a suite runs.
-  The command saves no results, and exits 4 if a benchmark raised or skipped with an error.
+  The command saves no results.
 
 ### Changed
 

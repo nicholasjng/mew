@@ -216,3 +216,48 @@ def test_regression_panel_names_the_stricter_rule_a_regression_failed() -> None:
     text, code = _regression_panel([verdict], default_threshold=5.0)
     assert "❌ bench   +3.00%   (rule: 2.0% threshold, hot path)" in text
     assert code == 3
+
+
+@pytest.mark.parametrize(
+    ("head", "rules", "code"),
+    [
+        ([_row("b", 0.0, skip={"reason": "error", "message": "boom"})], (), 3),
+        # A threshold tolerates a delta, not a failure; only an exemption covers it.
+        (
+            [_row("b", 0.0, skip={"reason": "error", "message": "boom"})],
+            (AllowRule(pattern="b", reason="noisy", threshold=50.0),),
+            3,
+        ),
+        (
+            [_row("b", 0.0, skip={"reason": "error", "message": "boom"})],
+            (AllowRule(pattern="b", reason="flaky", threshold=math.inf),),
+            0,
+        ),
+        ([_row("b", 0.0, skip={"reason": "skipped", "message": "no GPU"})], (), 0),
+        ([], (), 0),
+    ],
+    ids=["failed", "failed-with-threshold", "failed-but-exempt", "skipped", "missing"],
+)
+def test_gate_fails_on_a_newly_failed_benchmark(tmp_path: Path, capsys, head, rules, code) -> None:
+    """A benchmark the baseline measured and that failed since fails the gate, unless a rule
+    exempts it. One skipped on purpose or missing only warns."""
+    ok = _row("a", 100.0)
+    other, base = _write_pair(tmp_path, other=[ok, *head], base=[ok, _row("b", 100.0)])
+    config = RegressionConfig(rules=rules)
+    assert compare([base, other], regressions=config, terminal=Console()) == code
+    err = capsys.readouterr().err
+    assert ("❌ b   failed" in err) is (code == 3)
+    assert ("0 regressions, 0 over-but-allowed, 1 failed." in err) is (code == 3)
+    assert compare([base, other], terminal=Console()) == 0  # no gate, no verdict
+
+
+def test_gate_ignores_failures_the_baseline_shares_or_the_pattern_leaves_out(
+    tmp_path: Path,
+) -> None:
+    """Only benchmarks that worked in the baseline, and that the pattern selects, can newly fail."""
+    ok, failed = _row("a", 100.0), _row("b", 0.0, skip={"reason": "error", "message": "boom"})
+    gate = RegressionConfig()
+    other, base = _write_pair(tmp_path, other=[ok, failed], base=[ok, failed])
+    assert compare([base, other], regressions=gate, terminal=Console()) == 0
+    other, base = _write_pair(tmp_path, other=[ok, failed], base=[ok, _row("b", 100.0)])
+    assert compare([base, other], pattern="a", regressions=gate, terminal=Console()) == 0
