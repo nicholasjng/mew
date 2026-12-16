@@ -10,12 +10,12 @@ import pytest
 
 import mew
 from mew._registry import REGISTRY
-from mew.reporter import JSONLReporter
+from mew._reporter import JSONLReporter
 from mew.results import load_macros
 from mew.typing import MemoryManager, MemoryMetrics
 
 pytestmark = pytest.mark.skipif(
-    mew.machine._is_free_threaded_build(),
+    mew._machine._is_free_threaded_build(),
     reason="DuckDB integration is only supported on GIL builds",
 )
 

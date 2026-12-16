@@ -189,7 +189,7 @@ class PyReporter : public BenchmarkReporter {
     // See run_to_dict.
     nb::dict params_;
     nb::dict versions_;
-    // mew.runner._OutputCapture, or None.
+    // mew._runner._OutputCapture, or None.
     // Suspended around every callback so reporters write to the real streams.
     nb::object capture_;
 };
@@ -234,7 +234,7 @@ void register_reporter(nb::module_& m) {
         "reporting through `reporter`.\n"
         "`params` maps a registered name to its case's parameters, and `versions` to\n"
         "its version, both stamped on its rows.\n"
-        "`capture` (an active mew.runner._OutputCapture) is suspended around every\n"
+        "`capture` (an active mew._runner._OutputCapture) is suspended around every\n"
         "reporter callback, so reporters write to the real stdout/stderr.\n"
         "Returns the number of benchmarks run.");
 }

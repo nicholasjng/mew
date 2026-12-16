@@ -32,6 +32,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, cast
 
+from mew._machine import _command_output
 from mew._paths import Where, parse_where
 from mew._results import (
     MEMORY_METRICS,
@@ -41,7 +42,6 @@ from mew._results import (
     run_key,
 )
 from mew.config import Config
-from mew.machine import _command_output
 from mew.regressions import CounterConfig, RegressionConfig, Verdict
 
 MEMORY_LABELS = {

@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
+from mew._machine import _gil_enabled, _is_free_threaded_build
 from mew._registry import REGISTRY
-from mew.machine import _gil_enabled, _is_free_threaded_build
 
 
 def _require_gil_disabled(when: str) -> None:

@@ -15,7 +15,8 @@ Until 1.0, minor releases may break the API.
 - `mew compare --gate` fails if a benchmark that the baseline measured failed in the candidate. It only warned.
 - `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
   The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
-- Every public module lists its public names in `__all__`. `mew.runner.OutputCapture`, `mew.machine.command_output()` and `mew.memory.Frame` are private.
+- `mew.api`, `mew.machine`, `mew.reporter` and `mew.runner` are private. Import their public names from `mew`, such as `mew.RichReporter`.
+- Every public module lists its public names in `__all__`, and `mew.memory.Frame` is private.
 
 ### Added
 

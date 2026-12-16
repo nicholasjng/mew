@@ -2,6 +2,7 @@
 
 import atexit
 
+from mew._api import benchmark, grid, parametrize
 from mew._console import Terminal
 from mew._core import (
     BENCHMARK_COMMIT,
@@ -13,16 +14,15 @@ from mew._core import (
     unregister_memory_manager as _unregister_memory_manager,
     unregister_profiler_manager as _unregister_profiler_manager,
 )
+from mew._machine import machine_context, vcs_context
 from mew._registry import REGISTRY, Entry, Registry
-from mew.api import benchmark, grid, parametrize
-from mew.machine import machine_context, vcs_context
-from mew.reporter import (
+from mew._reporter import (
     JSONLReporter,
     JSONReporter,
     Reporter,
     RichReporter,
 )
-from mew.runner import run
+from mew._runner import run
 
 __version__ = "0.5.0"
 

@@ -21,6 +21,7 @@ from typing import Any, BinaryIO
 
 from mew import _core
 from mew._console import discard, plural
+from mew._machine import machine_context, vcs_context
 from mew._options import (
     check_count,
     check_min_warmup_time,
@@ -32,9 +33,8 @@ from mew._options import (
     threaded_on_gil,
 )
 from mew._registry import REGISTRY, Entry, longest_row_name, selected_cases
+from mew._reporter import Reporter, RichReporter, _Fanout
 from mew._results import encode_context
-from mew.machine import machine_context, vcs_context
-from mew.reporter import Reporter, RichReporter, _Fanout
 from mew.typing import MemoryManager, ProfilerManager
 
 __all__ = ["run"]
@@ -129,7 +129,7 @@ def run(
         registered benchmark.
     reporter : Reporter, Iterable[Reporter], or None, optional
         One reporter or several, and none for an empty list. ``None`` prints
-        mew's console table (:class:`~mew.reporter.RichReporter`).
+        mew's console table (:class:`mew.RichReporter`).
     min_time : str or float, optional
         Minimum time per benchmark (``0.5``, ``"0.5s"``, ``"500ms"``, ``"1m"``),
         or a fixed iteration count (``"100x"``). A benchmark's own
