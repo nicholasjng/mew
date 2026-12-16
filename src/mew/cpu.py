@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from pyinstrument.session import Session
 
 __all__ = [
-    "SAMPLERS",
     "CpuProfile",
     "PyinstrumentManager",
     "TachyonManager",
@@ -93,23 +92,16 @@ class CpuProfile(TypedDict):
     top_function: TopFunction | None
 
 
-#: The samplers :func:`manager` accepts.
-SAMPLERS = ("auto", "tachyon", "pyinstrument")
+def manager(interval: float = 1e-4) -> TachyonManager | PyinstrumentManager:
+    """Create the CPU sampler for the running Python: Tachyon on 3.15+, pyinstrument before.
 
-
-def manager(
-    interval: float = 1e-4, *, sampler: str = "auto"
-) -> TachyonManager | PyinstrumentManager:
-    """Create the profiler manager for a CPU sampler.
+    Create a :class:`PyinstrumentManager` on 3.15+ to profile a suite with one
+    sampler across interpreter versions. Free-threaded builds need Tachyon.
 
     Parameters
     ----------
     interval : float, default 1e-4
         Sampling period in seconds.
-    sampler : {"auto", "tachyon", "pyinstrument"}, default "auto"
-        ``"auto"`` picks Tachyon on Python 3.15+ and pyinstrument before. Pick
-        pyinstrument on 3.15+ to profile a suite with one sampler across
-        interpreter versions. Free-threaded builds need Tachyon.
 
     Returns
     -------
@@ -119,20 +111,14 @@ def manager(
     Raises
     ------
     ValueError
-        If ``sampler`` is none of the three above, or ``interval`` is not
-        positive and finite. Both are checked before the sampler is chosen.
+        If ``interval`` is not positive and finite.
     ImportError
         If the sampler is pyinstrument and it is not installed.
     RuntimeError
-        If the sampler can't run here: Tachyon before Python 3.15 or in a
-        process it cannot read, pyinstrument on a free-threaded build.
+        If the sampler can't run here: Tachyon in a process it cannot read,
+        pyinstrument on a free-threaded build.
     """
-    if sampler not in SAMPLERS:
-        raise ValueError(f"sampler must be one of {', '.join(SAMPLERS)}, got {sampler!r}")
-    _check_interval(interval)
-    if sampler == "auto":
-        sampler = "tachyon" if sys.version_info >= (3, 15) else "pyinstrument"
-    if sampler == "tachyon":
+    if sys.version_info >= (3, 15):
         return TachyonManager(interval)
     return PyinstrumentManager(interval)
 

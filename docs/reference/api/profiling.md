@@ -35,8 +35,6 @@ A sampler's pass that caught no sample still gets a {class}`mew.cpu.CpuProfile`,
 
 .. autofunction:: mew.cpu.manager
 
-.. autodata:: mew.cpu.SAMPLERS
-
 .. autoclass:: mew.cpu.TachyonManager
    :members:
 

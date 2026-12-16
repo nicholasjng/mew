@@ -18,6 +18,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
   A subclass without the methods that start and stop it fails when it is created.
 - `mew.Reporter` is an abstract class, and `mew.run()` only takes reporters that subclass it.
   A subclass without `report_context()` or `report_results()` fails when it is created, where it dropped the results.
+- `mew.cpu.manager()` has no `sampler` option, and `mew.cpu.SAMPLERS` is gone: create a `TachyonManager` or `PyinstrumentManager` to choose one.
 - `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
   The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
 - `mew.api`, `mew.machine`, `mew.reporter` and `mew.runner` are private. Import their public names from `mew`, such as `mew.RichReporter`.
