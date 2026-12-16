@@ -1,6 +1,7 @@
 # CLI reference
 
 The command sections below are generated from `mew … --help`.
+`python -m mew` runs the same command with the interpreter you name.
 For examples, see [running benchmarks](../basics/running.md), [saving results](../basics/results.md), and [comparing results](../basics/comparing.md).
 
 (exit-codes)=
