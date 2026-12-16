@@ -79,15 +79,12 @@ def _first_clause(text: str, width: int) -> str:
     return text.replace("\n", " ").split(". ")[0][:width]
 
 
-# --- bash ---------------------------------------------------------------------
-
-
 def _bash(parser: argparse.ArgumentParser) -> str:
     cmds = _commands(parser)
     top = [c.name for c in cmds] + [f for o in _top_opts(parser) for f in o.flags]
     out = [
-        # IFS only here: set for all of _mew, it would also split `compgen -W` lists.
-        # `-o filenames` (below) quotes spaces and marks directories with `/`.
+        # IFS is only set here, as setting it for all of _mew would also split `compgen -W` lists.
+        # `-o filenames` below quotes spaces and marks directories with `/`.
         "_mew_files() {",
         "    local IFS=$'\\n'",
         '    COMPREPLY=( $(compgen -f -- "$cur") )',
@@ -135,9 +132,6 @@ def _bash(parser: argparse.ArgumentParser) -> str:
     return "\n".join(out)
 
 
-# --- zsh ----------------------------------------------------------------------
-
-
 def _zdesc(help_text: str) -> str:
     """First clause of a help string, sanitized for a zsh `_arguments` description."""
     s = _first_clause(help_text, 64)
@@ -153,8 +147,8 @@ def _zsh_spec(o: _Opt) -> str:
             body += f":value:({' '.join(o.value)})"
         else:
             body += ":value:"
-    # Repeatable options get `*` and no exclusion list, else zsh offers them only
-    # once. Brace alternatives must sit outside the quotes for zsh to expand them.
+    # Repeatable options get `*` and no exclusion list, or zsh would offer them only once.
+    # zsh only expands brace alternatives outside the quotes.
     if o.repeat:
         prefix = "'*'" if len(o.flags) > 1 else "*"
     else:
@@ -196,9 +190,6 @@ def _zsh(parser: argparse.ArgumentParser) -> str:
     return "\n".join(out)
 
 
-# --- fish ---------------------------------------------------------------------
-
-
 def _fquote(s: str) -> str:
     s = _first_clause(s, 80)
     return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -232,5 +223,4 @@ def _fish_opt(cond: str, o: _Opt) -> str:
     return " ".join(parts)
 
 
-#: Each shell ``mew completions`` writes scripts for, with its script generator.
 GENERATORS = {"bash": _bash, "zsh": _zsh, "fish": _fish}

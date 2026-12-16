@@ -46,7 +46,7 @@ def _qualified_name(fn: BenchmarkFn, file: str | None) -> str:
     """
     qualname = fn.__qualname__
     if not file:
-        # `or`: code run with empty globals, as by exec(), has a `None` module.
+        # Code run with empty globals, as by exec(), has a `None` module.
         module = getattr(fn, "__module__", None) or "<unknown>"
         return f"{module}::{qualname}"
     return f"{_relative_file(file, os.getcwd())}::{qualname}"
@@ -59,9 +59,8 @@ def _relative_file(file: str, cwd: str) -> str:
     path = Path(file).resolve()
     root = project_root(path.parent) or Path(cwd)
     try:
-        # relpath, not relative_to: outside the root it gives `../x.py`, which
-        # can't collide as a bare file name would. With `/` on every OS, so
-        # results from any OS match in `mew compare`.
+        # relpath gives `../x.py` outside the root, where a bare name could collide.
+        # It uses `/` on every OS, so results from any OS match in `mew compare`.
         return Path(os.path.relpath(path, root)).as_posix()
     except ValueError:  # on another drive than the root, on Windows
         return path.name
@@ -287,8 +286,6 @@ def _register_family(
     tags: frozenset[str],
     version: str | None,
 ) -> F:
-    # `cases` holds fresh dicts from parametrize, only ever unpacked
-    # by the trampoline.
     if ids is not None:
         # A string would split into one-character labels.
         if isinstance(ids, str) or not all(isinstance(i, str) for i in ids):
@@ -318,7 +315,7 @@ def _register_family(
     # The runner registers each case on its own, with its index bound as `case`.
     @wraps(target)
     def trampoline(state, case, _fn=target, _cases=cases, _labels=labels):
-        # A default the body may override; the registered name carries the case.
+        # Only a default, which the body may override.
         state.set_label(_labels[case])
         return _fn(state, **_cases[case])
 

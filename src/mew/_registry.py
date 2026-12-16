@@ -91,8 +91,8 @@ class Entry:
     version: str | None = None
     # Set on parametrized families.
     _family: Family | None = field(default=None, repr=False)
-    # Selected case indices. ``None`` runs every case; a subset only exists on
-    # views from narrow_entry().
+    # Indices of the selected cases, or None for all.
+    # Only narrow_entry() sets a subset.
     _cases: list[int] | None = field(default=None, repr=False)
 
 
@@ -139,7 +139,7 @@ def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | No
     current = set(range(n)) if entry._cases is None else set(entry._cases)
     selected: set[int] = set()
     for rx in filters:
-        # A plain benchmark, or a family whose own name matches: the whole entry.
+        # A plain benchmark, or a family whose own name matches, is selected whole.
         if rx.search(entry.name):
             selected.update(range(n))
         else:
@@ -169,8 +169,7 @@ class Registry:
         ValueError
             If its name is already registered.
         """
-        # Two entries sharing a name would run as indistinguishable rows and
-        # merge into one distribution on compare.
+        # Entries sharing a name would run as indistinguishable rows and merge into one on compare.
         if entry.name in self._entries:
             raise ValueError(
                 f"{entry.name}: already registered\nhint: pass name= to tell them apart"
@@ -237,13 +236,13 @@ class Registry:
 REGISTRY = Registry()
 
 
-# Tracked so discovered() drops exactly what import_file added, and nothing else.
+# Tracked so discovered() drops exactly what import_file() added.
 _loaded_modules: list[str] = []
 _inserted_paths: list[str] = []
 
-#: Directories discovery doesn't descend into, besides hidden ones and virtualenvs:
-#: build output that may hold copies of benchmark files, and other tools' trees.
-#: A directory named on the command line is still searched.
+#: Directories discovery skips, besides hidden ones and virtualenvs.
+#: They hold other tools' trees, or build output that may contain copies of benchmark files.
+#: One named on the command line is still searched.
 _SKIP_DIRS = frozenset({"__pycache__", "build", "dist", "node_modules"})
 
 
@@ -336,7 +335,7 @@ def collect_files(
     A path that doesn't exist raises :class:`FileNotFoundError`.
     """
     patterns = list(file_patterns)
-    out: dict[Path, None] = {}  # an ordered set: the first selector to reach a file wins
+    out: dict[Path, None] = {}  # an ordered set, as the first selector to reach a file wins
     for sel in selectors:
         path = sel.path
         if not path.exists():
@@ -375,7 +374,7 @@ def import_file(path: Path) -> ModuleType:
 
     Returns the module, also when an earlier call already imported it.
     """
-    # Name by path hash so same-named files in different directories don't collide.
+    # Named by path hash, so same-named files in different directories don't collide.
     resolved = path.resolve()
     digest = hashlib.sha1(str(resolved).encode()).hexdigest()[:16]
     mod_name = f"mew._bench_{digest}"

@@ -171,14 +171,14 @@ def _command_output(
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
-# A commit's committer date in UTC, as a run's date is written, to the second.
+# Commit dates are in UTC, like a run's date.
 _DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 _JJ_DATE = f'timestamp().utc().format("{_DATE_FORMAT}")'
 
 
 def _jj(cwd: Path | None) -> dict[str, Any] | None:
-    # One process for all fields. jj snapshots the working copy first,
-    # so uncommitted edits show up as dirty.
+    # One process for all fields.
+    # jj snapshots the working copy first, so uncommitted edits show up as dirty.
     out = _command_output(
         cwd,
         "jj",
@@ -201,10 +201,9 @@ def _jj(cwd: Path | None) -> dict[str, Any] | None:
     commit, change_id, date, state = head
     dirty = state == "dirty"
     parents = [p.split() for p in lines[1:]]
-    # @'s commit id changes with every snapshot, and an empty @ is abandoned at
-    # the next `jj new`, so record the commit the code is based on, as git's
-    # HEAD: the parent, with the parent's change when @ adds nothing. A merge
-    # or a child of the root has no such parent, so @ stands for itself.
+    # @'s commit ID changes with every snapshot, and `jj new` abandons an empty @.
+    # Record the parent instead, like git's HEAD, with the parent's change if @ adds nothing.
+    # A merge or a child of the root has no such parent, so @ stands for itself.
     if len(parents) == 1 and parents[0][0].strip("0"):  # the root commit is all zeros
         base, base_change, date = parents[0]
         commit, change_id = base, change_id if dirty else base_change
@@ -226,9 +225,8 @@ def _git(cwd: Path | None) -> dict[str, Any] | None:
     date = _command_output(cwd, "git", "log", "-1", "--format=%ct", commit)
     if date and date.isdigit():
         info["commit_date"] = time.strftime(_DATE_FORMAT, time.gmtime(int(date)))
-    # Tracked changes only: untracked results or build artifacts don't change what
-    # was benchmarked. A failed status, e.g. a timeout, leaves the state unknown
-    # rather than clean.
+    # Untracked results or build artifacts don't change what was benchmarked.
+    # A failed status, e.g. after a timeout, leaves the state unknown rather than clean.
     status = _command_output(cwd, "git", "status", "--porcelain", "--untracked-files=no")
     if status is not None:
         info["dirty"] = bool(status)

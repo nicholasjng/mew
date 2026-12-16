@@ -132,7 +132,7 @@ def _setup_context(cfg: _config.Config) -> dict[str, Any]:
     if not cfg.setup:
         return {}
     path = cfg.project_root / cfg.setup
-    # Imported during discovery: this returns that module, without running it again.
+    # Already imported by discovery, so this returns the module without running it again.
     hook = getattr(_registry.import_file(path), "context", None)
     if not callable(hook):
         return {}
@@ -170,20 +170,17 @@ def _collect(
     stdin = "-" in paths
     paths = [p for p in paths if p != "-"]
     lines = [line.strip() for line in sys.stdin.read().splitlines()] if stdin else []
-    # Keep each filter attached to its discovery path. Otherwise selecting
-    # a.py::x and b.py::y also selects a.py::y and b.py::x. Compiled before any
-    # import, so a bad pattern fails before benchmark code runs.
+    # Keep each filter with its path, or a.py::x and b.py::y would also select a.py::y and b.py::x.
+    # Compiled before any import, so a bad pattern fails before benchmark code runs.
     with _usage_error(ValueError):
         selectors = [_registry.parse(p, fallback=root, literal=literal) for p in paths]
         selectors += [_registry.parse(line, fallback=root, literal=True) for line in lines if line]
         if pattern:
             compile_name_filter(pattern, literal=literal)
-    # Files to import come from positional args and stdin selectors, else
-    # benchpaths; an empty stdin pipe must select nothing, not the whole suite.
+    # An empty stdin pipe must select nothing, not the whole suite.
     if not selectors and not stdin:
-        # Benchpaths resolve against pyproject.toml, not the cwd, so a subdirectory
-        # works. A missing one means "nothing to discover" in a fresh project, not
-        # a hard error like a mistyped positional path.
+        # Resolved against pyproject.toml rather than the cwd, so a subdirectory works.
+        # A missing benchpath means nothing to discover, not an error like a mistyped argument.
         selectors = [
             sel for p in cfg.benchpaths if (sel := _registry.parse(p, root=root)).path.exists()
         ]
@@ -203,8 +200,7 @@ def _collect(
         _import_or_exit(f)
 
     candidates = [
-        # abspath, not resolve(): a symlinked bench file inside a benchpath was
-        # imported through the link and must stay inside that benchpath.
+        # Unlike resolve(), abspath keeps a bench file symlinked into a benchpath inside it.
         (entry, Path(os.path.abspath(entry.file)) if entry.file else None)
         for entry in REGISTRY.filter(pattern, tags=tags, literal=literal)
     ]
@@ -238,7 +234,6 @@ def list_(
             literal=literal,
         )
         for e in entries:
-            # What `mew run` executes: the cases a -k narrowed to, else all of them.
             names = [e.name] if e._family is None else [n for _, n in selected_cases(e)]
             for name in names:
                 print(name)
@@ -278,7 +273,7 @@ def _build_reporters(
         if sink in seen:
             raise ValueError(f"duplicate output file: {raw}")
         seen.add(sink)
-        # Opened only once the run starts; fail before it does.
+        # Checked here, as files are only opened once the run starts.
         if not sink.parent.is_dir():
             raise ValueError(f"no such file or directory: {Path(raw).parent}")
         if fmt == "json":
@@ -287,8 +282,7 @@ def _build_reporters(
             reps.append(JSONLReporter(output=Path(raw), append=append))
         else:
             raise ValueError(f"{raw}: not a .json, .jsonl or .jsonl.gz file")
-    # Stdout last: when its reader leaves, as `| head` does, the files already
-    # hold the rows that broke the pipe.
+    # Stdout comes last, so if its reader leaves, the files already hold the rows.
     if stdout_format == "json":
         reps.append(JSONReporter(output=None))
     elif stdout_format == "jsonl":
@@ -309,7 +303,7 @@ class _Failures(Reporter):
     """A reporter that keeps the names of the benchmarks that failed."""
 
     def __init__(self) -> None:
-        self._names: dict[str, None] = {}  # an ordered set: repetitions share a name
+        self._names: dict[str, None] = {}  # an ordered set, as repetitions share a name
 
     @property
     def names(self) -> list[str]:
@@ -347,8 +341,7 @@ def run(
     dry_run: bool,
 ) -> None:
     """Discover and run benchmarks."""
-    # argparse checks the other options mew.run takes. Before discovery, so a
-    # bad name fails before any benchmark file is imported.
+    # Checked before discovery, so a bad name fails before any benchmark file is imported.
     if run_name is not None:
         with _usage_error(TypeError, ValueError):
             check_run_name(run_name)
@@ -359,7 +352,7 @@ def run(
         error("--profile-dir needs --cpu-profiler or --memory-profiler")
         raise SystemExit(2)
     if profile_dir is not None and profile_dir.exists() and not profile_dir.is_dir():
-        # Checked now, not after the suite has run.
+        # Checked now rather than after the suite has run.
         error(f"not a directory: {profile_dir}")
         raise SystemExit(2)
     cfg = _load_config_or_exit()
@@ -372,11 +365,10 @@ def run(
             literal=literal,
         )
         if strict:
-            # Here rather than in mew.run, so it exits 2 like a profiler that can't run.
+            # Checked here rather than in mew.run, so it exits 2 like a profiler that can't run.
             with _usage_error(RuntimeError):
                 check_strict(entries)
-        # A bad preset, or a manager that can't run here, such as a sampler
-        # without its package or a bad setting for it.
+        # A bad preset, or a manager that can't run here, such as a sampler without its package.
         with _usage_error(ImportError, RuntimeError, ValueError):
             managers = _managers.load_all(
                 {"cpu": cpu_profiler, "memory": memory_profiler},
@@ -386,12 +378,12 @@ def run(
             )
         profiler_manager = managers["cpu"].manager if "cpu" in managers else None
         memory_manager = managers["memory"].manager if "memory" in managers else None
-        # --context wins over the setup file's context(), as the more specific source.
+        # --context is more specific than the setup file's context(), so it wins.
         context = _setup_context(cfg)
-        for path, text in context_args:  # over the hook's values, nesting at each dot
+        for path, text in context_args:  # a dot nests
             _paths.set_path(context, path, text)
         if managers:
-            # Provenance, as the machine's: `mew compare` shows where files differ.
+            # Recorded as provenance, so `mew compare` shows where files differ.
             context["profilers"] = {slot: m.record for slot, m in managers.items()}
 
         with _usage_error(ValueError):
@@ -423,10 +415,9 @@ def run(
             dry_run=dry_run,
         )
 
-        # The outputs render from what the run already recorded, so none
-        # re-executes the suite.
+        # Rendered from what the run already recorded, without running the suite again.
         if profile_dir is not None:
-            # A directory that can't be written, e.g. read-only, still ends in one line.
+            # An unwritable directory ends in a one-line error too.
             with _usage_error(OSError):
                 for slot, m in managers.items():
                     m.manager.write_outputs(profile_dir / slot)
@@ -451,7 +442,7 @@ def compare(
     from mew.compare import compare as _compare
 
     cfg = _load_config_or_exit()
-    # `--gate` alone is True, and gates at the configured threshold; a percent wins over it.
+    # A bare `--gate` is True and uses the configured threshold, which a percentage overrides.
     regressions = None
     if gate is not None:
         regressions = cfg.regressions
@@ -493,12 +484,10 @@ def show(
             runs = [([r for r in rows if name_filter.search(r["name"])], ctx) for rows, ctx in runs]
         runs = [(rows, ctx) for rows, ctx in runs if rows]
         if not where_args:
-            # An archive holds hundreds of runs; `mew log` lists them, --where picks.
+            # An archive can hold hundreds of runs, so only show the newest without --where.
             runs = runs[-1:]
         named = False
         for rows, context in runs:  # oldest first, so the newest ends next to the prompt
-            # Runs and files a blank line apart; with several files, each run
-            # follows its file's name.
             if shown:
                 print()
             if len(files) > 1 and not named:
@@ -556,7 +545,7 @@ def _unique_prefix_width(ids: list[str]) -> int:
     """
     width, distinct = 8, len(set(ids))
     longest = max(map(len, ids), default=0)
-    # Past a UUID's hyphen too, which tells nothing apart.
+    # A prefix ending in a UUID's hyphen is no more distinct, so go past it.
     while width < longest and (
         len({i[:width] for i in ids}) < distinct or ids[0][width - 1 : width] == "-"
     ):
@@ -671,8 +660,8 @@ class _Parser(argparse.ArgumentParser):
 
     def _print_styled(self, text: str, file: SupportsWrite[str] | None) -> None:
         file = sys.stdout if file is None else file
-        # Captured help and redirected output remain plain text. color_enabled
-        # copes with a stream that has no isatty().
+        # Captured help and redirected output stay plain text.
+        # color_enabled() copes with a stream that has no isatty().
         self._print_message(_style_help(text) if color_enabled(cast(TextIO, file)) else text, file)
 
 
@@ -715,8 +704,8 @@ def _warmup_seconds(value: str) -> float:
     try:
         return parse_min_warmup_time(value)
     except ValueError:
-        # ArgumentTypeError gets argparse's usage-error exit (2); SystemExit
-        # would exit 1, colliding with the "nothing matched" code.
+        # ArgumentTypeError exits 2 as a usage error.
+        # SystemExit would exit 1, the code for nothing matched.
         raise argparse.ArgumentTypeError(f"expected a duration, got {value!r}") from None
 
 
@@ -1036,14 +1025,14 @@ def _build_parser() -> argparse.ArgumentParser:
         usage="mew [-h] [--version] <command> [<args>]",
     )
     if sys.version_info >= (3, 14):
-        # argparse colors help itself, under the formatter's own color. Before
-        # add_subparsers, which hands the setting to each subcommand.
+        # mew's formatter colors the help itself.
+        # Set before add_subparsers(), which hands the setting to each subcommand.
         parser.color = False
     parser.add_argument("-h", "--help", action="help", help="Show this help.")
     parser.add_argument(
         "--version", action="version", version=_VERSION, help="Show version information."
     )
-    # prog="mew": otherwise argparse splices the parent's usage into `mew run …`.
+    # Without prog, argparse splices the parent's usage into `mew run …`.
     sub = parser.add_subparsers(dest="_command", title="commands", metavar="<command>", prog="mew")
 
     _add_list_cmd(sub)
@@ -1072,9 +1061,8 @@ def main(argv: list[str] | None = None) -> int:
             warnings.showwarning = functools.partial(_show_warning, warnings.showwarning)
             func(**kwargs)
     except BrokenPipeError:
-        # A reader such as `head` closed stdout. Stop quietly, as other tools do, with
-        # the status a shell reports for a process SIGPIPE ends. What stdout still
-        # buffers goes to the null device, or flushing it at exit raises again.
+        # A reader such as `head` closed stdout, so stop quietly with the status of a SIGPIPE.
+        # Discard what stdout still buffers, as flushing it at exit would raise again.
         discard(sys.stdout.fileno())
         return _SIGPIPE_EXIT
     return 0

@@ -186,7 +186,7 @@ class MemoryMetrics(TypedDict):
     net_heap_growth: NotRequired[int | float | None]
 
 
-# Mapping, so a TypedDict such as mew.cpu.CpuProfile matches; at runtime, a dict.
+# A Mapping, so a TypedDict such as mew.cpu.CpuProfile matches.
 ProfilerSummary: TypeAlias = Mapping[str, Any]
 """The summary :meth:`mew.ProfilerManager.get_result` returns.
 

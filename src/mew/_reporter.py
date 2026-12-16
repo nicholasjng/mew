@@ -73,13 +73,13 @@ class Reporter(ABC):
 
 def _fmt_profile(cpu: Mapping[str, Any] | None) -> list[str]:
     """``42 samples`` and ``hottest work (bench.py:6)``."""
-    if cpu is None:  # The pass ended before its loop, or the profiler had nothing to say.
+    if cpu is None:  # the pass ended before its loop, or the profiler had nothing to say
         return ["no profile"]
     parts = []
     if (count := cpu.get("sample_count")) is not None:
         parts.append(plural(count, "sample"))
     if top := cpu.get("top_function"):
-        # A TopFunction as `work (bench.py:6)`, as far as it goes; a custom profiler's as is.
+        # A TopFunction shows as `work (bench.py:6)`, and a custom profiler's as is.
         if isinstance(top, Mapping):
             where = ":".join(str(part) for part in (top["file"], top["line"]) if part is not None)
             top = f"{top['function']} ({where})" if where else top["function"]
@@ -151,19 +151,19 @@ class JSONReporter(Reporter):
 
     def report_context(self, context: dict[str, Any]) -> None:
         self._fh = self._stack.enter_context(_open_sink(self._output))
-        # Reset comma state when the reporter is reused.
+        # The reporter may be reused.
         self._first_row = True
         self._stamp = _stamp(context)
-        # No header: every row carries the run and its context, as in JSONL.
+        # No header, as every row carries the run and its context.
         self._fh.write('{\n  "benchmarks": [')
         self._fh.flush()
 
     def report_results(self, results: list[BenchmarkResult]) -> None:
-        assert self._fh is not None  # report_context runs first, always
+        assert self._fh is not None  # report_context always runs first
         for row in results:
             prefix = "" if self._first_row else ","
             self._first_row = False
-            # mew encoded every value when it built the row, so plain json.dumps holds it.
+            # mew made the values JSON-ready when it built the row, so json.dumps can encode them.
             rendered = textwrap.indent(_dumps({**self._stamp, **row}, indent=2), "    ")
             self._fh.write(f"{prefix}\n{rendered}")
         self._fh.flush()
@@ -212,9 +212,9 @@ class JSONLReporter(Reporter):
         self._stamp = _stamp(context)
 
     def report_results(self, results: list[BenchmarkResult]) -> None:
-        assert self._fh is not None  # report_context runs first, always
+        assert self._fh is not None  # report_context always runs first
         for row in results:
-            # Preserve row-carried context when merging data from another process.
+            # The row comes last, as one merged from another process carries its own context.
             self._fh.write(_dumps({**self._stamp, **row}) + "\n")
         self._fh.flush()
 
@@ -264,8 +264,7 @@ class RichReporter(Reporter):
         self._show_cpu = show_cpu
         self._name_width = name_width
         self._show_repetitions = show_repetitions
-        # The terminal width, and column header -> width in display order; set
-        # per run, so a piped run doesn't probe the terminal for every row.
+        # Set once per run, so a piped run doesn't probe the terminal for every row.
         self._width = 0
         self._widths: dict[str, int] = {}
         self._header_printed = False
@@ -279,14 +278,14 @@ class RichReporter(Reporter):
         widths = {"Iters": 12, "Real": 10, "CPU": 10}
         if self._show_memory:
             widths["Peak Mem"] = 10
-        # The name takes what's left, or what its longest name needs, but at least
-        # 20 columns even if rows then overflow.
+        # The name takes what's left, but no more than its longest name needs.
+        # It gets at least 20 columns, even if rows then overflow.
         spare = self._width - sum(widths.values()) - len(widths) * len(COL_SEP)
         if self._name_width is not None:
             spare = min(spare, self._name_width)
         self._widths = {"Benchmark": max(20, spare), **widths}
         self._header_printed = False
-        # Without repetitions, every row may go to the summary: no empty table.
+        # Without repetitions, every row may go to the summary, which would leave this table empty.
         if self._show_repetitions:
             self._print_header()
 
@@ -362,14 +361,12 @@ class RichReporter(Reporter):
     def _print_row(self, row: BenchmarkResult) -> None:
         width = self._widths["Benchmark"]
         color = self._term.color
-        # Canonical `file.py::f[label]` form, matching `mew compare`, left-ellipsized
-        # to keep the disambiguating tail.
+        # Cut from the left, as the end of a name tells benchmarks apart.
         full_name = row["name"]
         name = truncate_left(full_name, width)
 
-        # Skipped rows carry no timing, so the dimmed reason fills the timing
-        # columns. Its lines (a traceback has several) wrap, keeping their indent
-        # and every character, since a cut path would no longer locate anything.
+        # A skipped row has no timing, so its reason fills the timing columns.
+        # Its lines wrap rather than truncate, as a cut path would no longer locate anything.
         if skip := row["skip"]:
             lead = name.ljust(width) + COL_SEP
             avail = max(10, self._width - len(lead))
@@ -395,7 +392,7 @@ class RichReporter(Reporter):
         # A family case's own label is part of its name already.
         label = row["label"]
         details = [label] if label and f"[{label}]" not in full_name else []
-        # Counters as Google Benchmark's console shows them: `name=1.2Gi/s`.
+        # Formatted like Google Benchmark's console, as `name=1.2Gi/s`.
         details += [
             f"{c['name']}={fmt_counter(c['value'], c.get('format'))}" for c in row["counters"]
         ]

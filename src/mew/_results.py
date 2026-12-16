@@ -20,17 +20,17 @@ from mew._console import overflow, warn
 from mew._paths import NoMatchError, Where, format_path, lookup, row_matches
 from mew.typing import BenchmarkResult
 
-# Stamped onto every row so each one stands alone, in JSON and JSONL alike.
+# Stamped onto every row, so each one stands alone.
 ROW_STAMP_FIELDS = ("run", "context")
 
-#: Context fields that describe the machine and the mew that ran a benchmark:
-#: results that differ in them compare environments, not only code. `host` is
-#: there only where a suite records it; mew doesn't, since it often names a person.
+#: Context fields that describe the machine and mew.
+#: Results that differ in them compare environments, not only code.
+#: A suite may record `host`, but mew doesn't, as it often names a person.
 SKEW_FIELDS = ("host", "os", "arch", "cpu_model", "num_cpus", "cpu_scaling_enabled", "mew")
 
 
 #: The result format this mew writes and reads, on every row of a result file.
-#: Bumped only for changes that break readers; added fields don't bump it.
+#: Bumped only for changes that break readers, which added fields don't.
 SCHEMA = "v1"
 
 
@@ -57,8 +57,7 @@ def open_text(path: Path, mode: str = "r") -> TextIO:
 TIME_METRICS = frozenset({"real_time", "cpu_time"})
 
 
-# Totals scale with the iteration count, so only peak and per-iteration memory
-# are comparable.
+# Totals scale with the iteration count, so only peak and per-iteration memory are comparable.
 MEMORY_METRICS = frozenset(
     {
         "memory.peak_bytes",
@@ -148,7 +147,7 @@ def _rows_from_json(path: Path) -> list[dict[str, Any]]:
 
 def _rows_from_jsonl(path: Path) -> Iterator[dict[str, Any]]:
     """Read the JSONL sink (plain or gzip): one self-contained row per line."""
-    # Stream: a growing --append archive can be large.
+    # Streamed, as a growing --append archive can be large.
     with open_text(path) as fh:
         for lineno, line in enumerate(fh, start=1):
             if not line.strip():
@@ -262,7 +261,6 @@ def _samples_from_groups(
     samples: dict[str, Sample] = {}
     counter = counter_name(metric)
     for name, group in groups.items():
-        # Per repetition, dropping absent metrics. Rows hold times in nanoseconds.
         values = [
             _number(v, r, metric) for r in group if (v := _metric_value(r, metric)) is not None
         ]
@@ -270,7 +268,7 @@ def _samples_from_groups(
             continue
         fmt = None
         if counter is not None:
-            # From the first row that has the counter: flags don't change between repetitions.
+            # Flags don't change between repetitions, so the first row with the counter decides.
             fmt = next((r.get("format") for g in group if (r := _counter(g, counter))), None)
         samples[name] = Sample(
             value=float(statistics.median(values)),
@@ -353,7 +351,7 @@ def load_column(
         if isinstance(r.get("skip"), dict) and r["name"] not in groups
     }
     provenance = _provenance(measured)
-    # The newest run speaks for a file's runs, so say how many there were.
+    # The provenance is the newest run's, so say how many runs there were.
     if (runs := len({run_key(r) for r in measured})) > 1:
         provenance["runs"] = runs
     return samples, provenance, skipped
@@ -410,9 +408,8 @@ def _average_ranks(values: list[float]) -> tuple[list[float], float]:
     return ranks, tie_term
 
 
-#: Both samples at most this size and no ties: the exact null distribution, at
-#: most 20 polynomial steps of 401 terms. Past it the normal approximation is
-#: close, and exact tables would grow with every comparison row.
+#: Largest sample for the exact null distribution, if there are no ties.
+#: Past it the normal approximation is close, and exact tables would slow down every row.
 _EXACT_MAX = 20
 
 
@@ -431,7 +428,7 @@ def _u_counts(n1: int, n2: int) -> list[int]:
             poly[j] -= poly[j - shift]
         for j in range(i, len(poly)):  # divided by (1 - q**i)
             poly[j] += poly[j - i]
-        del poly[i * n2 + 1 :]  # the quotient's degree; the rest is zero
+        del poly[i * n2 + 1 :]  # terms past the quotient's degree are zero
     return poly
 
 
@@ -447,14 +444,14 @@ def mannwhitney_p(a: list[float], b: list[float]) -> float:
     u1 = sum(ranks[:n1]) - n1 * (n1 + 1) / 2
     if not tie_term and max(n1, n2) <= _EXACT_MAX:
         counts = _u_counts(n1, n2)
-        # Without ties U is a whole number, and its distribution is symmetric.
+        # Without ties U is a whole number and its distribution is symmetric.
         tail = sum(counts[: round(min(u1, n1 * n2 - u1)) + 1])
         return min(1.0, 2 * tail / sum(counts))
     n = n1 + n2
     mu = n1 * n2 / 2
     sigma2 = (n1 * n2 / 12) * ((n + 1) - tie_term / (n * (n - 1)))
     if sigma2 <= 0:
-        # No spread across combined ranks: no evidence of a difference, i.e. p=1.0.
+        # Without spread across the combined ranks, nothing suggests a difference.
         return 1.0
     sigma = math.sqrt(sigma2)
     diff = u1 - mu

@@ -72,8 +72,8 @@ class _RootedRecord:
     stack: tuple[_Frame, ...]
 
     def stack_trace(self) -> tuple[_Frame, ...]:
-        # The flame graph calls this without arguments; `hybrid_stack_trace`
-        # is only consulted under native_traces=True, which mew does not enable.
+        # The flame graph calls this without arguments.
+        # memray only reads `hybrid_stack_trace` under native_traces=True, which mew doesn't enable.
         return self.stack
 
 
@@ -101,14 +101,14 @@ class MemrayManager(MemoryManager):
                     "hint: profile memory on Linux or macOS, or in WSL"
                 )
             raise ImportError("memory profiling needs memray\nhint: uv add 'mew-bench[memory]'")
-        # Removed with the manager. A TemporaryDirectory would do the same, but warns
-        # (ResourceWarning) when the garbage collector, not cleanup(), removes it.
+        # Removed with the manager.
+        # A TemporaryDirectory warns when garbage collection removes it rather than cleanup().
         self._dir = Path(tempfile.mkdtemp(prefix="mew-memray-"))
         weakref.finalize(self, shutil.rmtree, self._dir, ignore_errors=True)
         self._i = 0
         self._dest: Path | None = None
         self._tracker: Tracker | None = None
-        # Each benchmark's first capture, in run order; write_outputs() renders them.
+        # Each benchmark's first capture in run order, for write_outputs().
         self._captures: dict[str, _Capture] = {}
 
     def start(self) -> None:
@@ -118,17 +118,15 @@ class MemrayManager(MemoryManager):
         self._i += 1
         from mew._api import _body_frame
 
-        # GB calls this from the first loop step, in the body or a helper it
-        # calls. Read before entering the tracker.
+        # GB calls this from the first loop step, in the body or a helper it calls.
+        # Read before entering the tracker.
         body, state = _body_frame(sys._getframe(1))
         code = body.f_code
         self._root: _Frame = (code.co_name, code.co_filename, body.f_lineno)
         self._benchmark: str = getattr(state, "name", None) or code.co_name
-        # Python's own allocator (pymalloc, or mimalloc on free-threaded builds)
-        # hands out objects from arenas it reuses, so the system allocator memray
-        # hooks by default sees only new arenas: a body building 5,000 dicts per
-        # iteration showed a 42 KiB peak instead of 1.4 MiB. Tracing it costs
-        # about 14 ns per allocation, in a pass outside the measured repetitions.
+        # By default memray only sees new arenas of Python's allocator, not the objects in them.
+        # A body building 5,000 dicts per iteration showed a 42 KiB peak instead of 1.4 MiB.
+        # Tracing it costs about 14 ns per allocation, in a pass outside the measured repetitions.
         self._tracker = memray.Tracker(self._dest, trace_python_allocators=True)
         self._tracker.__enter__()
 
@@ -141,8 +139,8 @@ class MemrayManager(MemoryManager):
             return None
         tracker.__exit__(None, None, None)
         self._tracker = None
-        # Metadata avoids scanning every allocation (minutes for heavy bodies),
-        # so the optional `total_bytes` metric stays unset.
+        # The metadata avoids a scan of every allocation, which takes minutes for heavy bodies.
+        # It has no total, so the optional `total_bytes` stays unset.
         with memray.FileReader(dest) as reader:
             meta = reader.metadata
         if self._benchmark in self._captures:
@@ -201,7 +199,7 @@ class MemrayManager(MemoryManager):
                     for rec in reader.get_high_watermark_allocation_records(merge_threads=True)
                 ]
                 reporter = FlameGraphReporter.from_snapshot(
-                    # Duck-typed stand-ins for AllocationRecord; see _RootedRecord.
+                    # Duck-typed stand-ins for AllocationRecord, see _RootedRecord.
                     cast("Any", records),
                     memory_records=tuple(reader.get_memory_snapshots()),
                     native_traces=False,

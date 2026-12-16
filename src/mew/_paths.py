@@ -70,7 +70,7 @@ def set_path(obj: dict[str, Any], path: Path, value: Any) -> None:
     """Set ``value`` at ``path``, creating mappings on the way and replacing other values."""
     for key in path[:-1]:
         child = obj.get(key)
-        # A copy, so setting a value never changes a mapping the caller still holds.
+        # Copied, so setting a value never changes a mapping the caller still holds.
         child = obj[key] = dict(child) if isinstance(child, dict) else {}
         obj = child
     obj[path[-1]] = value

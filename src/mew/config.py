@@ -70,7 +70,7 @@ def _read_table(raw: Any, known: Sequence[str], table: str) -> dict[str, Any]:
     A key not in ``known`` raises, because a typo would otherwise load the
     default silently. A snake_case spelling of a dashed key is one too.
     """
-    # E.g. `mew = []`, which would otherwise loop over nothing and load defaults.
+    # `mew = []` would otherwise loop over nothing and load the defaults.
     if not isinstance(raw, dict):
         raise ValueError(f"{table} must be a table")  # ruff: ignore[TRY004]
     for key in raw:
@@ -130,7 +130,7 @@ def load(start: Path | None = None) -> Config:
     for parent in [cwd, *cwd.parents]:
         candidate = parent / "pyproject.toml"
         if candidate.is_file():
-            try:  # A TOML syntax error is a ValueError too.
+            try:  # a TOML syntax error is a ValueError too
                 with candidate.open("rb") as fh:
                     tool = tomllib.load(fh).get("tool", {})
                 if not isinstance(tool, dict):
@@ -186,7 +186,7 @@ def _parse_counter_rule(raw: Mapping[str, Any]) -> CounterRule:
     if not isinstance(pattern, str) or not pattern:
         raise ValueError("counter rule missing 'pattern'")
     if "higher_is_better" not in rule:
-        # A rule's purpose is the direction; a counter without one needs no rule.
+        # The direction is a rule's whole purpose.
         raise ValueError(f"counter rule {pattern!r}: missing 'higher-is-better'")
     try:
         return CounterRule(pattern, cast(bool, rule["higher_is_better"]))
@@ -212,5 +212,5 @@ def _parse_allow_rule(raw: Mapping[str, Any]) -> AllowRule:
             pattern=pattern, reason=reason.strip(), threshold=cast(float, rule["threshold"])
         )
     except (TypeError, ValueError) as e:
-        # The model owns validation; the loader adds configuration context.
+        # AllowRule validates the value but doesn't know which rule it belongs to.
         raise ValueError(f"allow rule {pattern!r}: {e}") from e

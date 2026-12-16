@@ -38,11 +38,10 @@ Slot = Literal["cpu", "memory"]
 
 #: The class a manager in each slot must subclass.
 _SLOTS: dict[Slot, type] = {"cpu": ProfilerManager, "memory": MemoryManager}
-#: The ``mew run`` flag that fills each slot.
 FLAGS: dict[Slot, str] = {"cpu": "--cpu-profiler", "memory": "--memory-profiler"}
-#: Preset keys that name the manager rather than pass an option. ``func``
-#: (a function returning the class) is the planned 1.x addition; reserved now
-#: so no 1.0 preset can use it as an option name.
+#: Preset keys that name the manager rather than pass an option.
+#: ``func``, for a function returning the class, is planned for 1.x.
+#: It is reserved now, so no 1.0 preset can use it as an option name.
 _RESERVED_KEYS = ("class", "func")
 #: Reserved in flag values for inline options in 1.x.
 _RESERVED_CHARS = ",="
@@ -73,8 +72,8 @@ class Preset:
         return self.name or self.spec
 
 
-#: mew's own presets. A built-in may name any callable; a user preset only a
-#: class. User presets can't take these names, so a name here marks a built-in.
+#: A built-in may name any callable, a user preset only a class.
+#: User presets can't take these names, so a name here marks a built-in.
 BUILTINS: dict[str, Preset] = {
     "sample": Preset("mew.cpu:manager", name="sample"),
     "memray": Preset("mew.memory:MemrayManager", name="memray"),
@@ -182,7 +181,7 @@ def _check_options(preset: Preset, target: Any) -> None:
     accepted = [p.name for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
     for key in preset.options:
         if key not in accepted:
-            # Spelled as in TOML; the parameters are snake_case.
+            # Shown in kebab-case, as in TOML.
             shown = key.replace("_", "-")
             options = [a.replace("_", "-") for a in accepted]
             close = difflib.get_close_matches(shown, options, n=1)
@@ -229,14 +228,13 @@ def load(preset: Preset, slot: Slot, *, root: Path, stack: ExitStack) -> Loaded:
     try:
         manager = target(**preset.options)
     except TypeError as e:
-        # A missing option, a bad type for one, or an unknown one that the
-        # signature hid, as one with **kwargs does.
+        # A missing option, a wrong type, or an unknown option that **kwargs hid from the check.
         raise ValueError(f"{preset.label}: {e}") from e
     _check_slot(preset, manager, slot)
     if isinstance(manager, AbstractContextManager):
         stack.enter_context(manager)
-    # The spec as written where it names the class that ran: a path spec's module
-    # is a hashed `mew._bench_*` name. A built-in's function chose the class itself.
+    # A path spec's module has a hashed name, so record the spec as written if it names the class.
+    # A built-in's function chose the class itself.
     cls = type(manager)
     ran = preset.spec if cls is target else f"{cls.__module__}:{cls.__qualname__}"
     return Loaded(manager, slot, preset, ran)
