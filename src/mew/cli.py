@@ -212,8 +212,8 @@ def _collect(
 
 
 _PATHS_HELP = (
-    "Discover benchmarks from files, directories, or <path>::<filter> selectors; "
-    "'-' reads literal selectors from standard input, one per line."
+    "Discover benchmarks in files, directories, or <path>::<filter> selectors. "
+    "If <path> is '-', read literal selectors from standard input, one per line."
 )
 
 
@@ -756,7 +756,9 @@ def _add_filter_args(p: argparse.ArgumentParser, *, verb: str) -> None:
     p.add_argument(
         "-k", "--pattern", metavar="<regex>", help=f"{verb} benchmarks whose name matches <regex>."
     )
-    p.add_argument("-F", "--literal", action="store_true", help="Treat -k as a literal string.")
+    p.add_argument(
+        "-F", "--literal", action="store_true", help="Treat <regex> as a literal string."
+    )
 
 
 def _add_where_arg(p: argparse.ArgumentParser, *, verb: str) -> None:
@@ -768,8 +770,8 @@ def _add_where_arg(p: argparse.ArgumentParser, *, verb: str) -> None:
         default=[],
         type=_where_arg,
         metavar="<path>=<glob>",
-        help=f"{verb} only rows whose value at <path>, such as context.vcs.commit or run.name, "
-        "matches <glob> (repeatable, once per path; all must match).",
+        help=f"{verb} only rows whose value at <path> matches <glob>. <path> is a field such as "
+        "run.name or context.vcs.commit. May be repeated for other paths, which must all match.",
     )
 
 
@@ -778,7 +780,7 @@ def _add_summary_only_arg(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--summary-only",
         action="store_true",
-        help="Show repeated benchmarks only in the closing summary, not each repetition.",
+        help="Show repeated benchmarks only in the closing summary.",
     )
 
 
@@ -789,7 +791,7 @@ def _add_tag_arg(p: argparse.ArgumentParser) -> None:
         "--tag",
         action="append",
         default=[],
-        help="Select benchmarks with <tag> (repeatable, OR semantics).",
+        help="Select benchmarks tagged <tag>. May be repeated to match any of the tags.",
     )
 
 
@@ -810,7 +812,7 @@ def _add_command(
 
 def _add_list_cmd(sub: argparse._SubParsersAction) -> None:
     p = _add_command(sub, "list", help="List discovered benchmarks.")
-    p.add_argument("paths", nargs="*", default=[], help=_PATHS_HELP)
+    p.add_argument("paths", nargs="*", default=[], metavar="<path>", help=_PATHS_HELP)
     _add_filter_args(p, verb="List")
     _add_tag_arg(p)
     p.set_defaults(_func=list_)
@@ -818,7 +820,7 @@ def _add_list_cmd(sub: argparse._SubParsersAction) -> None:
 
 def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
     p = _add_command(sub, "run", help="Discover and run benchmarks.")
-    p.add_argument("paths", nargs="*", default=[], help=_PATHS_HELP)
+    p.add_argument("paths", nargs="*", default=[], metavar="<path>", help=_PATHS_HELP)
     _add_filter_args(p, verb="Run")
     _add_tag_arg(p)
     p.add_argument(
@@ -827,25 +829,27 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         action="append",
         default=[],
         metavar="<file>",
-        help="Also write results to <file>, a .json, .jsonl or .jsonl.gz file (repeatable).",
+        help="Also write results to <file>, which must end in .json, .jsonl or .jsonl.gz. "
+        "May be repeated.",
     )
     p.add_argument(
         "--format",
         default="rich",
         choices=("rich", "json", "jsonl"),
-        help="Print results to standard output as a table (rich, default), or as JSON.",
+        help="Set the format of standard output. The default is rich, a table.",
     )
     p.add_argument(
         "--min-time",
         type=_min_time,
         metavar="<time>",
-        help="Run each benchmark for at least <time> or N iterations.",
+        help="Run each benchmark for at least <time>, such as 500ms, or for a fixed number of "
+        "iterations, such as 100x. The default is 0.5s.",
     )
     p.add_argument(
         "--min-warmup-time",
         type=_warmup_seconds,
         metavar="<time>",
-        help="Warm up each benchmark for at least <time>.",
+        help="Warm up each benchmark for at least <time> before measuring it.",
     )
     p.add_argument(
         "-r",
@@ -857,13 +861,13 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--random-interleaving",
         action="store_true",
-        help="Randomly interleave benchmark repetitions.",
+        help="Run the repetitions of all benchmarks in random order.",
     )
     _add_summary_only_arg(p)
     p.add_argument(
         "--run-name",
         metavar="<name>",
-        help="Name this run <name>, as `mew log` and `mew compare` show it.",
+        help="Set the name that `mew log` and `mew compare` show for this run.",
     )
     p.add_argument(
         "--context",
@@ -872,47 +876,47 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         default=[],
         type=_context_arg,
         metavar="<path>=<value>",
-        help="Record <value> at <path> in the run's context, over the setup file's context() "
-        "(repeatable; a dot nests, and the value is a string).",
+        help="Record the string <value> at <path> in the run's context. A dot in <path> nests. "
+        "Overrides the setup file's context(). May be repeated.",
     )
     p.add_argument(
         "--append",
         action="store_true",
-        help="Append this run to existing JSONL output.",
+        help="Append this run to the JSONL output files instead of overwriting them.",
     )
     p.add_argument(
         "--strict",
         action="store_true",
-        help="Fail instead of skipping unsupported threaded benchmarks.",
+        help="Fail instead of skipping threaded benchmarks that this Python can't run.",
     )
     p.add_argument(
         "--no-capture",
         action="store_true",
-        help="Let benchmarks print live, instead of holding their output back until the run ends.",
+        help="Show what benchmarks print while they run instead of afterwards.",
     )
     p.add_argument(
         "--cpu-profiler",
         metavar="<preset>",
-        help="Profile CPU time in an extra, untimed pass with <preset> from "
-        "[tool.mew.profilers], the built-in 'sample', or a module:Class spec.",
+        help="Profile CPU time in an extra, untimed pass. <preset> is the built-in 'sample', "
+        "a name from [tool.mew.profilers], or a module:Class spec.",
     )
     p.add_argument(
         "--memory-profiler",
         metavar="<preset>",
-        help="Profile memory in an extra, untimed pass with <preset> from "
-        "[tool.mew.profilers], the built-in 'memray', or a module:Class spec.",
+        help="Profile memory in an extra, untimed pass. <preset> is the built-in 'memray', "
+        "a name from [tool.mew.profilers], or a module:Class spec.",
     )
     p.add_argument(
         "--profile-dir",
         type=Path,
         metavar="<dir>",
-        help="Write the profilers' reports to <dir>/cpu and <dir>/memory.",
+        help="Write profiler reports to <dir>/cpu and <dir>/memory.",
     )
     p.add_argument(
         "-n",
         "--dry-run",
         action="store_true",
-        help="Run each benchmark once, to check that the suite runs. Saves nothing.",
+        help="Run each benchmark once to check that the suite works, without saving results.",
     )
     p.set_defaults(_func=run)
 
@@ -922,14 +926,16 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "files",
         nargs="+",
-        help="Compare result files against the first, the baseline; a file's runs pool, "
-        "and <file>@<id> is the run whose id starts with <id>.",
+        metavar="<file>",
+        help="Compare result files against the first one, the baseline. All runs in a file are "
+        "pooled. Use <file>@<id> for only the run whose ID starts with <id>.",
     )
     p.add_argument(
         "-m",
         "--metric",
         default="real_time",
-        help="Compare using <metric> (default real_time), or the counter counters.<name>.",
+        help="Compare by <metric>, such as cpu_time, memory.peak_bytes or counters.<name>. "
+        "The default is real_time.",
     )
     _add_filter_args(p, verb="Compare")
     p.add_argument(
@@ -938,27 +944,29 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
         const=True,
         type=_percent,
         metavar="<n%>",
-        help="Print a verdict on each benchmark, and exit 3 if one regressed by more than "
-        "<n%%>, or [tool.mew.regressions]' threshold, 5%% by default, or newly failed.",
+        help="Print a verdict on each benchmark. Exit with status 3 if one regressed by more than "
+        "<n%%> or newly failed. The default is the threshold in [tool.mew.regressions], or 5%%.",
     )
     p.add_argument(
         "--show-context",
         action="append",
         default=[],
         metavar="<path>",
-        help="Show the context field at <path>, or every field <path> globs or holds, "
-        "above the table (repeatable).",
+        help="Show the context field at <path> above the table. A glob shows every field it "
+        "matches, and a parent every field below it. May be repeated.",
     )
     _add_where_arg(p, verb="Compare")
     p.set_defaults(_func=compare)
 
 
 def _add_show_cmd(sub: argparse._SubParsersAction) -> None:
-    p = _add_command(sub, "show", help="Print the results stored in result files.")
+    p = _add_command(sub, "show", help="Print the results in result files.")
     p.add_argument(
         "files",
         nargs="+",
-        help="Print each file's newest run, or with --where, every run it selects, oldest first.",
+        metavar="<file>",
+        help="Print the newest run in each file. With --where, print every matching run, "
+        "oldest first.",
     )
     _add_filter_args(p, verb="Show")
     _add_where_arg(p, verb="Show")
@@ -967,16 +975,24 @@ def _add_show_cmd(sub: argparse._SubParsersAction) -> None:
 
 
 def _add_log_cmd(sub: argparse._SubParsersAction) -> None:
-    p = _add_command(sub, "log", help="List the runs stored in result files.")
-    p.add_argument("files", nargs="+", type=Path, help="Result files to inspect.")
+    p = _add_command(sub, "log", help="List the runs in result files.")
+    p.add_argument(
+        "files",
+        nargs="+",
+        type=Path,
+        metavar="<file>",
+        help="List the runs in each file, newest first.",
+    )
     _add_where_arg(p, verb="List")
     p.set_defaults(_func=log)
 
 
 def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
-    p = _add_command(sub, "report", help="Write an HTML page of a result archive's history.")
+    p = _add_command(sub, "report", help="Write an HTML report of a result archive's history.")
     p.add_argument(
-        "archive", type=Path, help="The JSONL archive, such as `mew run --append` writes."
+        "archive",
+        type=Path,
+        help="Read results from this JSONL file, as `mew run --append` writes.",
     )
     p.add_argument(
         "-o",
@@ -984,31 +1000,31 @@ def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
         type=Path,
         default=Path("report.html"),
         metavar="<file>",
-        help="Write the page to <file> (default report.html).",
+        help="Write the report to <file>. The default is report.html.",
     )
     p.add_argument(
         "-r",
         "--revision",
         metavar="<rev>",
-        help="Order runs along the first-parent history of <rev> in the project's repository "
-        "(default HEAD).",
+        help="Order runs along the first-parent history of <rev> in the project's repository. "
+        "The default is HEAD.",
     )
     p.add_argument(
         "--baseline",
         metavar="<rev>",
-        help="Show the suite's index relative to <rev>: on each machine, its first run at or "
-        "after that commit (default: the machine's first run).",
+        help="Show the suite's index relative to each machine's first run at or after <rev>. "
+        "The default is the machine's first run.",
     )
     _add_where_arg(p, verb="Report")
     p.set_defaults(_func=report)
 
 
 def _add_completions_cmd(sub: argparse._SubParsersAction) -> None:
-    p = _add_command(sub, "completions", help="Print a shell-completion script for eval/install.")
+    p = _add_command(sub, "completions", help="Print a shell completion script.")
     p.add_argument(
         "shell",
         choices=tuple(_completions.GENERATORS),
-        help="The shell to generate completions for.",
+        help="Print the script for this shell.",
     )
     p.set_defaults(_func=completions)
 
