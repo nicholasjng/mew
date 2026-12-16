@@ -119,7 +119,7 @@ class State:
 
         Returns
         -------
-        AbstractContextManager
+        PauseScope
             The pause scope.
         """
 

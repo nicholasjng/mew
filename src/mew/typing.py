@@ -14,14 +14,16 @@ from typing import (
     runtime_checkable,
 )
 
-from mew._core import State
+from mew._core import BatchIter, PauseScope, State
 
 __all__ = [
+    "BatchIter",
     "BenchmarkFn",
     "BenchmarkOptions",
     "BenchmarkResult",
     "MemoryManager",
     "MemoryMetrics",
+    "PauseScope",
     "ProfilerManager",
     "ProfilerSummary",
     "RunInfo",
