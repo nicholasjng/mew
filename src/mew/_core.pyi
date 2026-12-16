@@ -5,9 +5,9 @@ import types
 from collections.abc import Callable, Sequence
 from typing import Any, Self
 
+import mew._bases
 import mew._reporter
 import mew._runner
-import mew.typing
 
 BENCHMARK_COMMIT: str = "7a233d1c4d1525c91e81ec05b0928694b146585a"
 
@@ -273,7 +273,7 @@ def register_benchmark(
 def clear_registered_benchmarks() -> None:
     """Drop all previously registered benchmarks from the global registry."""
 
-def register_memory_manager(manager: mew.typing.MemoryManager) -> None:
+def register_memory_manager(manager: mew._bases.MemoryManager) -> None:
     """
     Register `manager` as Google Benchmark's memory manager, replacing any other.
     Requires `start()` and `stop()`. `stop()` returns memory metrics or None.
@@ -281,7 +281,7 @@ def register_memory_manager(manager: mew.typing.MemoryManager) -> None:
     """
 
 def unregister_memory_manager() -> None: ...
-def register_profiler_manager(manager: mew.typing.ProfilerManager) -> None:
+def register_profiler_manager(manager: mew._bases.ProfilerManager) -> None:
     """
     Register `manager` as Google Benchmark's profiler manager, replacing any other.
     Requires `after_setup_start()` and `before_teardown_stop()`. Supports optional

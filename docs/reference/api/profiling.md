@@ -8,9 +8,9 @@ Their measurements become the `memory` and `cpu_profile` blocks of a {class}`mew
 Each flag fills one of Google Benchmark's slots and checks that the class defines that slot's methods: `after_setup_start()` and `before_teardown_stop()` for `--cpu-profiler`, `start()` and `stop()` for `--memory-profiler`.
 From Python, pass managers to {func}`mew.run` as `profiler_manager=` and `memory_manager=`.
 
-Custom managers implement the {class}`mew.typing.MemoryManager` or {class}`mew.typing.ProfilerManager` protocol.
-Only starting and stopping are required.
-A subclass of a protocol inherits the other hooks, which do nothing.
+Custom managers subclass {class}`mew.MemoryManager` or {class}`mew.ProfilerManager`.
+Only the methods that start and stop the manager are required.
+The other hooks do nothing unless overridden.
 
 - A memory manager's `stop()` returns {class}`mew.typing.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`. A float, such as a sampler's estimate, is rounded up to an integer, and an optional figure set to `None` counts as omitted.
   `None` means it measured nothing, and the row gets no `memory` block.
@@ -25,6 +25,12 @@ A subclass of a protocol inherits the other hooks, which do nothing.
 A sampler's pass that caught no sample still gets a {class}`mew.cpu.CpuProfile`, with `sample_count` 0 and no `top_function`.
 
 ```{eval-rst}
+.. autoclass:: mew.MemoryManager
+   :members:
+
+.. autoclass:: mew.ProfilerManager
+   :members:
+
 .. autoclass:: mew.memory.MemrayManager
    :members:
 

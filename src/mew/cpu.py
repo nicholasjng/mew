@@ -24,10 +24,10 @@ from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
+from mew._bases import ProfilerManager
 from mew._console import warn
 from mew._machine import _gil_enabled
 from mew._options import is_number
-from mew.typing import ProfilerManager
 
 if TYPE_CHECKING:
     from pyinstrument import Profiler
@@ -207,6 +207,7 @@ class PyinstrumentManager(ProfilerManager):
             self._prof.stop()
 
     def resume(self) -> None:
+        """Resume sampling when the ``state.pause()`` scope exits."""
         if self._prof is not None:
             self._prof.start()
 
@@ -472,6 +473,7 @@ class TachyonManager(ProfilerManager):
             self._paused = True
 
     def resume(self) -> None:
+        """Resume sampling when the ``state.pause()`` scope exits."""
         if self._thread is not None:
             self._since = time.perf_counter()
             self._paused = False

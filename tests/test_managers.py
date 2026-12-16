@@ -13,7 +13,7 @@ from mew import _managers
 from mew._managers import Preset
 
 _MANAGERS = '''
-from mew.typing import MemoryManager
+from mew import MemoryManager
 
 class Mem(MemoryManager):
     """A context manager, so mew enters it for the run."""
@@ -54,7 +54,10 @@ class Needs(MemoryManager):
     def stop(self): ...
 
 class Bare(MemoryManager):
-    """No __init__: the Protocol's stands in, with a (*args, **kwargs) signature."""
+    """Its signature takes any option, so only construction can reject one."""
+
+    def __init__(self, **options):
+        super().__init__(**options)
 
     def start(self): ...
     def stop(self): ...
@@ -181,9 +184,9 @@ def test_unknown_option_suggests_the_close_one(root):
         _load("m", root, {"m": Preset("managers.py:Mem", {"peek": 1}, name="m")})
 
 
-def test_option_for_a_class_without_init_fails_as_a_value_error(root):
-    # No signature to check the option against, so construction rejects it.
-    with pytest.raises(ValueError, match=r"^m: Bare"):
+def test_option_that_only_construction_rejects_fails_as_a_value_error(root):
+    # The signature takes any option, so there is nothing to check this one against.
+    with pytest.raises(ValueError, match=r"^m: .*__init__"):
         _load("m", root, {"m": Preset("managers.py:Bare", {"bogus": 1}, name="m")})
 
 

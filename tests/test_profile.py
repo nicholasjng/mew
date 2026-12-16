@@ -17,7 +17,6 @@ import pytest
 from _helpers import Capture
 
 import mew
-from mew.typing import MemoryManager, ProfilerManager
 
 _MEMORY = {"peak_bytes": 1024, "total_bytes": 2048, "total_allocations": 5, "net_heap_growth": 512}
 _REQUIRED_MEMORY = {"peak_bytes": 1024, "total_allocations": 5}
@@ -29,7 +28,7 @@ _PROFILE = {
 }
 
 
-class FakeMemoryManager(MemoryManager):
+class FakeMemoryManager(mew.MemoryManager):
     """Memory manager returning ``result`` from stop(), so the stamp path is
     testable without memray. ``calls`` logs each hook."""
 
@@ -45,7 +44,7 @@ class FakeMemoryManager(MemoryManager):
         return self.result
 
 
-class FakeProfilerManager(ProfilerManager):
+class FakeProfilerManager(mew.ProfilerManager):
     """Profiler manager returning ``result`` from get_result(), standing in for a
     sampler. ``calls`` logs each hook."""
 
@@ -69,13 +68,33 @@ class FakeProfilerManager(ProfilerManager):
         return self.result
 
 
-class _RequiredHooksOnly(ProfilerManager):
-    """A profiler manager without the optional get_result(), pause() and resume()."""
+class _RequiredHooksOnly:
+    """A profiler manager that doesn't subclass mew's, and has no optional hooks."""
 
     def after_setup_start(self) -> None:
         pass
 
     def before_teardown_stop(self) -> None:
+        pass
+
+
+class _BareProfiler(mew.ProfilerManager):
+    """A profiler manager with only the hooks its class requires."""
+
+    def after_setup_start(self) -> None:
+        pass
+
+    def before_teardown_stop(self) -> None:
+        pass
+
+
+class _BareMemory(mew.MemoryManager):
+    """A memory manager with only the hooks its class requires."""
+
+    def start(self) -> None:
+        pass
+
+    def stop(self) -> None:
         pass
 
 
@@ -213,8 +232,8 @@ def test_profiler_manager_result_keeps_its_json_types():
 
 @pytest.mark.parametrize(
     "manager",
-    [FakeProfilerManager(None), _RequiredHooksOnly()],
-    ids=["returns-none", "required-hooks-only"],
+    [FakeProfilerManager(None), _RequiredHooksOnly(), _BareProfiler()],
+    ids=["returns-none", "duck-typed", "subclass"],
 )
 def test_profiler_manager_without_a_result_leaves_row_unannotated(manager):
     """A profiler manager that returns `None` or has no `get_result()` leaves `cpu_profile` null."""
@@ -228,6 +247,24 @@ def test_profiler_manager_without_a_result_leaves_row_unannotated(manager):
     rep = Capture()
     mew.run(reporter=rep, profiler_manager=manager)
     assert rep.runs[0]["cpu_profile"] is None
+
+
+def test_optional_manager_hooks_do_nothing_by_default(tmp_path):
+    """A manager with only the required hooks runs, reports nothing and writes nothing."""
+    _register_noop(iterations=1)
+    rep = Capture()
+    mew.run(reporter=rep, profiler_manager=_BareProfiler(), memory_manager=_BareMemory())
+    assert rep.runs[0]["cpu_profile"] is None and rep.runs[0]["memory"] is None
+    for manager in (_BareProfiler(), _BareMemory()):
+        manager.write_outputs(tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("base", [mew.ProfilerManager, mew.MemoryManager])
+def test_managers_require_start_and_stop(base):
+    """A subclass without the required hooks fails when it is created, not mid-run."""
+    with pytest.raises(TypeError, match="abstract"):
+        type("Incomplete", (base,), {})()
 
 
 @pytest.mark.parametrize("reuse_scope", [False, True])
@@ -911,7 +948,7 @@ def test_body_frame_finds_the_benchmark_when_the_loop_is_in_a_helper():
 
     from mew._api import _body_frame
 
-    class Probe(MemoryManager):
+    class Probe(mew.MemoryManager):
         def __init__(self):
             self.seen = []
 

@@ -12,7 +12,7 @@ import mew
 from mew._registry import REGISTRY
 from mew._reporter import JSONLReporter
 from mew.results import load_macros
-from mew.typing import MemoryManager, MemoryMetrics
+from mew.typing import MemoryMetrics
 
 pytestmark = pytest.mark.skipif(
     mew._machine._is_free_threaded_build(),
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-class _Memory(MemoryManager):
+class _Memory(mew.MemoryManager):
     """Reports the two required memory figures, so the optional ones are missing."""
 
     def start(self) -> None:

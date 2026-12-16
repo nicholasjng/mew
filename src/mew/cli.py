@@ -430,7 +430,7 @@ def run(
             # A directory that can't be written, e.g. read-only, still ends in one line.
             with _usage_error(OSError):
                 for slot, m in managers.items():
-                    # Optional, as the run's own hooks are: a manager needn't subclass the protocol.
+                    # Optional, as the run's own hooks are: a manager needn't subclass mew's.
                     if (write := getattr(m.manager, "write_outputs", None)) is not None:
                         write(profile_dir / slot)
 

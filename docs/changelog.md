@@ -9,10 +9,13 @@ Until 1.0, minor releases may break the API.
 
 - `mew.regressions.render_panel()` is gone. It formatted `mew compare`'s regression panel, which `compare()` prints; `RegressionConfig.evaluate()` still classifies a delta.
 - `compare(console=)` is `compare(terminal=)`, as `RichReporter(terminal=)` names the same `mew.Terminal`.
-- mew's types live in the new public module `mew.typing`, as NumPy's do in `numpy.typing`, and are no longer exported from `mew`: `BenchmarkFn`, `BenchmarkResult`, `MemoryManager`, `MemoryMetrics`, `ProfilerManager`, `ProfilerSummary`, `RunInfo` and `SkipInfo`.
+- mew's types live in the new public module `mew.typing`, as NumPy's do in `numpy.typing`, and are no longer exported from `mew`: `BenchmarkFn`, `BenchmarkResult`, `MemoryMetrics`, `ProfilerSummary`, `RunInfo` and `SkipInfo`.
   `BenchmarkOptions` is there too.
 - `mew run` exits 4 if a benchmark raised or called `state.skip_with_error()`, after running the rest and saving the results. Only `--dry-run` did.
 - `mew compare --gate` fails if a benchmark that the baseline measured failed in the candidate. It only warned.
+- `mew.MemoryManager` and `mew.ProfilerManager` are abstract classes instead of protocols.
+  A subclass without the methods that start and stop it fails when it is created.
+  A class that doesn't subclass them still runs, but no longer type-checks.
 - `mew.Entry` is frozen, and its `case_labels`, `case_params` and `cases` are private.
   The `fn` of a `@mew.parametrize` family is the decorated function, not mew's wrapper around it.
 - `mew.api`, `mew.machine`, `mew.reporter` and `mew.runner` are private. Import their public names from `mew`, such as `mew.RichReporter`.

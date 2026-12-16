@@ -13,7 +13,8 @@ The contract for the class:
 - The instance has its slot's methods: ``after_setup_start`` and
   ``before_teardown_stop`` for a CPU profiler (Google Benchmark's profiler
   manager), ``start`` and ``stop`` for a memory profiler. They must be defined
-  on the class. Subclassing the protocol is optional.
+  on the class. Subclassing :class:`mew.MemoryManager` or
+  :class:`mew.ProfilerManager` is optional.
 - If the instance is a context manager, mew enters it for the run and keeps
   the instance itself, not what ``__enter__`` returns.
 
@@ -37,7 +38,7 @@ from mew import _registry
 
 Slot = Literal["cpu", "memory"]
 
-#: The methods a manager in each slot needs, from its protocol.
+#: The methods a manager in each slot needs, the abstract ones of its class.
 _SLOTS: dict[Slot, tuple[str, ...]] = {
     "cpu": ("after_setup_start", "before_teardown_stop"),
     "memory": ("start", "stop"),
@@ -247,7 +248,7 @@ def load(preset: Preset, slot: Slot, *, root: Path, stack: ExitStack) -> Loaded:
         manager = target(**preset.options)
     except TypeError as e:
         # A missing option, a bad type for one, or an unknown one that the
-        # signature hid: a Protocol subclass without __init__ shows (*args, **kwargs).
+        # signature hid, as one with **kwargs does.
         raise ValueError(f"{preset.label}: {e}") from e
     _check_slot(preset, manager, slot)
     if isinstance(manager, AbstractContextManager):

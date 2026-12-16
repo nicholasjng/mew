@@ -104,7 +104,47 @@ The other keys are passed to it as keyword arguments.
 The flags also take a class directly, which then runs with its defaults.
 Every row records the preset, class, and options in `context.profilers`.
 
-To write your own profiler class, see the [profiling reference](../reference/api/profiling.md).
+## Writing your own profiler
+
+Subclass {class}`mew.ProfilerManager`, or {class}`mew.MemoryManager` for memory, and override the hooks you need.
+This one profiles with {mod}`cProfile` and leaves out `state.pause()` regions:
+
+```python
+import cProfile
+from pathlib import Path
+
+import mew
+
+
+class CProfiler(mew.ProfilerManager):
+    def __init__(self) -> None:
+        self.profile = cProfile.Profile()
+
+    def after_setup_start(self) -> None:
+        self.profile.enable()
+
+    def before_teardown_stop(self) -> None:
+        self.profile.disable()
+
+    def pause(self) -> None:
+        self.profile.disable()
+
+    def resume(self) -> None:
+        self.profile.enable()
+
+    def write_outputs(self, directory: Path) -> None:
+        directory.mkdir(parents=True, exist_ok=True)
+        self.profile.dump_stats(directory / "profile.pstats")
+```
+
+```console
+$ mew run --cpu-profiler profilers.py:CProfiler --profile-dir profiles
+```
+
+A misspelled optional hook is never called.
+Mark hooks with {func}`typing.override`, and a type checker reports the misspelled ones.
+
+The [profiling reference](../reference/api/profiling.md) documents every hook.
 
 ## Profiling from Python
 
