@@ -25,7 +25,7 @@ import shutil
 import statistics
 import time
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from importlib import resources
@@ -42,7 +42,7 @@ from mew._results import (
     run_key,
 )
 from mew.config import Config
-from mew.regressions import CounterConfig, RegressionConfig, Verdict
+from mew.regressions import CounterRule, RegressionConfig, Verdict, _counter_direction
 
 MEMORY_LABELS = {
     "peak_bytes": ("Peak memory", "bytes"),
@@ -104,7 +104,9 @@ def machine_label(ctx: Mapping[str, Any]) -> str:
     return " · ".join(str(p) for p in parts if p)
 
 
-def _metric_meta(key: str, formats: Mapping[str, Any], counters: CounterConfig) -> dict[str, Any]:
+def _metric_meta(
+    key: str, formats: Mapping[str, Any], counters: Iterable[CounterRule]
+) -> dict[str, Any]:
     if key in ("real_time", "cpu_time"):
         label = "Real time" if key == "real_time" else "CPU time"
         return {"key": key, "label": label, "kind": "time", "dir": "lower"}
@@ -114,7 +116,7 @@ def _metric_meta(key: str, formats: Mapping[str, Any], counters: CounterConfig) 
         return {"key": key, "label": label, "kind": kind, "dir": "lower"}
     rate = bool((formats.get(tail) or {}).get("rate"))
     kind = ("bytes_rate" if rate else "bytes") if "bytes" in tail else ("rate" if rate else "count")
-    d = counters.direction(tail)
+    d = _counter_direction(counters, tail)
     return {
         "key": key,
         "label": tail,

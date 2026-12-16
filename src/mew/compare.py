@@ -6,7 +6,7 @@ import math
 import re
 import sys
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,9 +40,10 @@ from mew._results import (
 )
 from mew.regressions import (
     BenchmarkVerdict,
-    CounterConfig,
+    CounterRule,
     RegressionConfig,
     Verdict,
+    _counter_direction,
 )
 
 __all__ = ["compare"]
@@ -677,7 +678,7 @@ def compare(
     pattern: str | None = None,
     literal: bool = False,
     regressions: RegressionConfig | None = None,
-    counters: CounterConfig | None = None,
+    counters: Iterable[CounterRule] = (),
     layout: str = "auto",
     show_context: Sequence[str] = (),
     where: Mapping[str, str] | None = None,
@@ -717,10 +718,11 @@ def compare(
         Gate the second file against the baseline, and print a regression panel.
         A benchmark that the baseline measured and that failed in the second file
         fails the gate. One skipped on purpose or missing only warns.
-    counters : CounterConfig, optional
+    counters : Iterable[CounterRule], default ()
         Which direction is an improvement per counter, as ``[[tool.mew.counters]]``
-        configures it. Without it, only ``items_per_second`` and
-        ``bytes_per_second`` have one: higher is better.
+        configures it. The first matching rule wins. Without one, only
+        ``items_per_second`` and ``bytes_per_second`` have a direction: higher is
+        better.
     layout : {"auto", "full", "compact", "long"}, default "auto"
         ``"full"`` shows each file's value, delta and ratio. ``"compact"`` shows
         one cell per file, its delta marked ``▲`` or ``▼`` where significant
@@ -759,9 +761,7 @@ def compare(
             f"unknown metric {metric!r}\nhint: use {', '.join(sorted(METRICS))} or counters.<name>"
         )
     # Lower is better for times and memory; a counter goes the way `counters` says.
-    higher_is_better = (
-        False if counter is None else (counters or CounterConfig()).direction(counter)
-    )
+    higher_is_better = False if counter is None else _counter_direction(counters, counter)
     if regressions is not None and higher_is_better is None:
         # A gate that skipped the counter would pass without checking anything.
         raise ValueError(

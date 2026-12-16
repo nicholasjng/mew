@@ -14,10 +14,10 @@ from mew.config import load
 from mew.regressions import (
     AllowRule,
     BenchmarkVerdict,
-    CounterConfig,
     CounterRule,
     RegressionConfig,
     Verdict,
+    _counter_direction,
 )
 
 _NOISY = AllowRule(pattern="b*", reason="noisy", threshold=20.0)
@@ -185,13 +185,11 @@ def test_compare_config_allow_rule_passes_the_gate(tmp_path: Path) -> None:
     assert compare([base, other], regressions=cfg, terminal=Console(width=200)) == 0
 
 
-_COUNTER_RULES = CounterConfig(
-    rules=(
-        CounterRule("l1_misses", True),
-        CounterRule("*_misses", False),
-        CounterRule("*_hits", True),
-    )
-)
+_COUNTER_RULES = [
+    CounterRule("l1_misses", True),
+    CounterRule("*_misses", False),
+    CounterRule("*_hits", True),
+]
 
 
 @pytest.mark.parametrize(
@@ -206,7 +204,7 @@ _COUNTER_RULES = CounterConfig(
 )
 def test_counter_rules_apply_in_order(name: str, expected: bool | None) -> None:
     """The first matching rule gives a counter its direction."""
-    assert _COUNTER_RULES.direction(name) is expected
+    assert _counter_direction(_COUNTER_RULES, name) is expected
 
 
 def test_regression_panel_names_the_stricter_rule_a_regression_failed() -> None:

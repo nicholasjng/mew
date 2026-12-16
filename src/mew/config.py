@@ -10,7 +10,7 @@ from typing import Any, cast
 
 from mew._managers import Preset, parse_presets
 from mew._registry import project_root
-from mew.regressions import AllowRule, CounterConfig, CounterRule, RegressionConfig
+from mew.regressions import AllowRule, CounterRule, RegressionConfig
 
 __all__ = ["Config", "Preset", "load"]
 
@@ -42,9 +42,9 @@ class Config:
         benchmarks it selects.
     regressions : RegressionConfig
         The ``[tool.mew.regressions]`` gate: default threshold and allowlist rules.
-    counters : CounterConfig
-        The ``[[tool.mew.counters]]`` rules: which direction is an improvement
-        per counter.
+    counters : tuple[CounterRule, ...]
+        The ``[[tool.mew.counters]]`` rules, in file order: which direction is an
+        improvement per counter. The first match wins.
     profilers : dict[str, Preset]
         The ``[tool.mew.profilers.<name>]`` presets, by name.
     project_root : Path
@@ -59,7 +59,7 @@ class Config:
     python_files: list[str] = field(default_factory=lambda: ["bench_*.py", "*_bench.py"])
     setup: str | None = None
     regressions: RegressionConfig = field(default_factory=RegressionConfig)
-    counters: CounterConfig = field(default_factory=CounterConfig)
+    counters: tuple[CounterRule, ...] = ()
     profilers: dict[str, Preset] = field(default_factory=dict)
     project_root: Path = field(default_factory=Path.cwd)
 
@@ -172,11 +172,11 @@ def _parse_regressions(raw: Any) -> RegressionConfig:
     return RegressionConfig(default_threshold=threshold, rules=rules)
 
 
-def _parse_counters(raw: Any) -> CounterConfig:
-    """Validate the ``[[tool.mew.counters]]`` array into a :class:`CounterConfig`."""
+def _parse_counters(raw: Any) -> tuple[CounterRule, ...]:
+    """Validate the ``[[tool.mew.counters]]`` array into its rules, in file order."""
     if not isinstance(raw, list) or not all(isinstance(r, dict) for r in raw):
         raise ValueError("[tool.mew] counters must be an array of tables")
-    return CounterConfig(rules=tuple(_parse_counter_rule(r) for r in raw))
+    return tuple(_parse_counter_rule(r) for r in raw)
 
 
 def _parse_counter_rule(raw: Mapping[str, Any]) -> CounterRule:

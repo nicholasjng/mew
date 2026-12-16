@@ -21,7 +21,7 @@ from _helpers import (
 
 from mew._results import Sample, load_column
 from mew.compare import _compare_samples, _fmt_delta, compare
-from mew.regressions import CounterConfig, CounterRule, RegressionConfig
+from mew.regressions import CounterRule, RegressionConfig
 from mew.results import read_results, run_summaries
 
 
@@ -409,7 +409,7 @@ def test_compare_memory_metric(tmp_path: Path) -> None:
 def test_compare_counter_gates_in_its_configured_direction(
     tmp_path: Path, counter: str, rules: list[CounterRule], base: float, other: float, code: int
 ) -> None:
-    """`counters.<name>` gates in the direction `CounterConfig` gives it."""
+    """`counters.<name>` gates in the direction its rule gives it."""
     other_path, base_path = _write_pair(
         tmp_path, other=[counter_row("b", counter, other)], base=[counter_row("b", counter, base)]
     )
@@ -417,7 +417,7 @@ def test_compare_counter_gates_in_its_configured_direction(
         [base_path, other_path],
         metric=f"counters.{counter}",
         regressions=RegressionConfig(5),
-        counters=CounterConfig(rules=tuple(rules)),
+        counters=rules,
         terminal=Console(),
     )
     assert result == code
@@ -627,8 +627,7 @@ def test_compare_shows_no_ratio_for_a_negative_counter(tmp_path: Path) -> None:
     )
     console = Console(width=120)
     rule = CounterRule(pattern="balance", higher_is_better=True)
-    counters = CounterConfig(rules=(rule,))
-    compare([base, other], metric="counters.balance", counters=counters, terminal=console)
+    compare([base, other], metric="counters.balance", counters=[rule], terminal=console)
     row = next(line for line in console.export_text().splitlines() if line.startswith("b "))
     assert "+50.00%" in row
     assert row.rstrip().endswith("—")
