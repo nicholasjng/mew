@@ -116,7 +116,7 @@ PyMethodDef state_methods[] = {
                "\n"
                "Returns\n"
                "-------\n"
-               "AbstractContextManager\n"
+               "PauseScope\n"
                "    The pause scope."},
     {}};
 
