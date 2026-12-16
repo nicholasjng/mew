@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from mew._console import Terminal
+from mew._registry import Entry, Family
 
 
 class Console(Terminal):
@@ -45,6 +46,12 @@ class Capture:
 
 #: Flat kwargs the tests spell, mapped into the row's `run` block.
 _RUN_KEYS = {"run_id": "id", "run_name": "name", "date": "date"}
+
+
+def family(name: str, labels: list[str], **kwargs: Any) -> Entry:
+    """A family's entry with one case per label, none of which does anything."""
+    cases = Family(labels, [{} for _ in labels], lambda state, case: None)
+    return Entry(name=name, fn=lambda s: None, _family=cases, **kwargs)
 
 
 def row(name: str, real_time: float, **extra: Any) -> dict:

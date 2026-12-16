@@ -238,7 +238,7 @@ def list_(
         )
         for e in entries:
             # What `mew run` executes: the cases a -k narrowed to, else all of them.
-            names = [e.name] if e.case_labels is None else [n for _, n in selected_cases(e)]
+            names = [e.name] if e._family is None else [n for _, n in selected_cases(e)]
             for name in names:
                 print(name)
 

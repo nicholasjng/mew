@@ -16,7 +16,7 @@ import importlib.util
 import os
 import re
 import sys
-from collections.abc import Generator, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,16 +40,39 @@ def compile_name_filter(pattern: str, *, literal: bool = False) -> re.Pattern[st
         raise ValueError(f"invalid benchmark filter pattern {pattern!r}: {e}") from e
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
+class Family:
+    """The cases of a parametrized family.
+
+    Attributes
+    ----------
+    labels : list[str]
+        Each case's label, as in ``name[label]``.
+    params : list[dict]
+        Each case's parameters as result rows hold them: JSON scalars, other
+        values as their type's qualified name.
+    run_case : Callable[..., None]
+        Runs the case whose index it gets as ``case``.
+    """
+
+    labels: list[str]
+    params: list[dict[str, Any]]
+    run_case: Callable[..., None]
+
+
+@dataclass(frozen=True, slots=True)
 class Entry:
     """One registered benchmark or parametrized family.
+
+    The decorators create entries, and :meth:`Registry.filter` may return a family
+    narrowed to some of its cases.
 
     Attributes
     ----------
     name : str
         Registered benchmark name.
     fn : BenchmarkFn
-        Callable passed to the native runner.
+        The decorated function.
     file : str, optional
         Source file.
     options : BenchmarkOptions
@@ -58,13 +81,6 @@ class Entry:
         Selection tags.
     version : str, optional
         The rows' ``version``: the decorator's, else a hash of the source.
-    case_labels : list[str], optional
-        Human-readable family case labels.
-    case_params : list[dict], optional
-        Each family case's parameters as result rows hold them: JSON scalars,
-        other values as their type's qualified name.
-    cases : list[int], optional
-        Selected case indices. ``None`` selects every case.
     """
 
     name: str
@@ -73,11 +89,11 @@ class Entry:
     options: BenchmarkOptions = field(default_factory=lambda: BenchmarkOptions())
     tags: frozenset[str] = field(default_factory=frozenset)
     version: str | None = None
-    # Set on parametrized families: `fn` is a trampoline that takes the case index.
-    case_labels: list[str] | None = None
-    case_params: list[dict[str, Any]] | None = None
-    # ``None`` runs every case; a subset only exists on views from narrow_entry().
-    cases: list[int] | None = None
+    # Set on parametrized families.
+    _family: Family | None = field(default=None, repr=False)
+    # Selected case indices. ``None`` runs every case; a subset only exists on
+    # views from narrow_entry().
+    _cases: list[int] | None = field(default=None, repr=False)
 
 
 def case_names(entry: Entry) -> Iterator[tuple[int, str]]:
@@ -86,14 +102,14 @@ def case_names(entry: Entry) -> Iterator[tuple[int, str]]:
     A ``-k`` regex matches against these. The form is the row's ``name``
     field, so one pattern selects the same set in ``mew run`` and ``mew compare``.
     """
-    for i, label in enumerate(entry.case_labels or ()):
+    for i, label in enumerate(entry._family.labels if entry._family else ()):
         yield i, f"{entry.name}[{label}]"
 
 
 def selected_cases(entry: Entry) -> Iterator[tuple[int, str]]:
     """Yield ``(case_index, name[label])`` for each case a name filter left selected."""
     for i, name in case_names(entry):
-        if entry.cases is None or i in entry.cases:
+        if entry._cases is None or i in entry._cases:
             yield i, name
 
 
@@ -119,8 +135,8 @@ def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | No
     narrowing by one filter group, then another, keeps the cases both select. The
     entry is never mutated. A strict subset is a copy.
     """
-    n = len(entry.case_labels) if entry.case_labels is not None else 1
-    current = set(range(n)) if entry.cases is None else set(entry.cases)
+    n = len(entry._family.labels) if entry._family else 1
+    current = set(range(n)) if entry._cases is None else set(entry._cases)
     selected: set[int] = set()
     for rx in filters:
         # A plain benchmark, or a family whose own name matches: the whole entry.
@@ -131,7 +147,7 @@ def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | No
     cases = current & selected
     if not cases:
         return None
-    return entry if cases == current else dataclasses.replace(entry, cases=sorted(cases))
+    return entry if cases == current else dataclasses.replace(entry, _cases=sorted(cases))
 
 
 class Registry:

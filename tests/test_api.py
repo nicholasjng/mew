@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 import mew
-from mew._registry import REGISTRY
+from mew._registry import REGISTRY, Entry
+
+
+def _labels(entry: Entry) -> list[str]:
+    assert entry._family is not None
+    return entry._family.labels
 
 
 def test_bare_decorator_registers_one_entry():
@@ -44,7 +49,8 @@ def test_called_decorator_captures_options():
     assert entry.options["min_time"] == 0.5
     assert entry.options["use_real_time"] is True
     assert entry.options["repetitions"] == 10
-    assert family.case_labels == ["n=1", "n=2"]
+    assert _labels(family) == ["n=1", "n=2"]
+    assert family.fn is bench_family  # the decorated function, not mew's wrapper
     assert family.options["min_time"] == 0.25
     assert family.options["use_real_time"] is True
 
@@ -161,7 +167,7 @@ def test_parametrize_accepts_generator():
 
     entries = REGISTRY.all()
     assert len(entries) == 1
-    assert entries[0].case_labels == ["n=0", "n=1", "n=2"]
+    assert _labels(entries[0]) == ["n=0", "n=1", "n=2"]
 
 
 def test_grid_is_the_cartesian_product():
@@ -180,7 +186,7 @@ def test_grid_is_the_cartesian_product():
             pass
 
     (entry,) = REGISTRY.all()
-    assert entry.case_labels == ["n=1-unit=kb", "n=1-unit=mb", "n=2-unit=kb", "n=2-unit=mb"]
+    assert _labels(entry) == ["n=1-unit=kb", "n=1-unit=mb", "n=2-unit=kb", "n=2-unit=mb"]
     assert entry.options == {"iterations": 1}  # options stay options
 
 
@@ -271,7 +277,7 @@ def test_double_registration_raises():
                 pass
 
     (entry,) = REGISTRY.all()
-    assert entry.case_labels == ["n=1"]
+    assert _labels(entry) == ["n=1"]
 
 
 def test_parametrize_rejects_duplicate_case_labels():
