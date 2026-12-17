@@ -4,7 +4,7 @@ Versions follow [semantic versioning](https://semver.org/).
 Until 1.0, minor releases may break the API.
 The [stability policy](reference/stability.md) says what counts as a break.
 
-## Unreleased
+## Version 0.6.0 (Dec 17, 2026)
 
 ### Breaking changes
 
