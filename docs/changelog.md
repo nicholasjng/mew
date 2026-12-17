@@ -68,6 +68,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
 - `mew report` warns when the repository lacks the commits of runs, as a shallow clone does, and the page names those commits.
   Each of their steps said "not in the history of HEAD".
 - In `mew report`'s table, a dirty run no longer flattens a benchmark's sparkline, and its benchmark version no longer marks the code as changed.
+- `mew report`'s page shows another metric for a machine that didn't measure the one selected, such as memory, instead of no benchmarks.
 
 ## Version 0.5.0 (Dec 2, 2026)
 
