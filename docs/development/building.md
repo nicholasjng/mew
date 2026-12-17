@@ -39,14 +39,15 @@ $ cmake --build build/clangd
 ```
 
 The normal build generates `_core.pyi` in the build tree, while installs use the checked-in, formatted copy.
-After changing the native API, refresh that copy explicitly:
+The `_core stub` prek hook refreshes that copy from `build/clangd` when a file in `src/_mew/` changes, and configures the tree first if it is missing.
+Run the update target to refresh the stub by hand:
 
 ```console
 $ cmake --build build/clangd --target update_mew_core_stub
 ```
 
-GitHub CI verifies that the generated and checked-in files match.
-Run the same check locally with:
+GitHub CI runs the hook, which fails if the checked-in stub is stale.
+Use the check target to compare the stubs without writing to the source tree:
 
 ```console
 $ cmake --build build/clangd --target check_mew_core_stub

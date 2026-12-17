@@ -25,13 +25,19 @@ repos:
         language: system
         types_or: [python, pyi]
         pass_filenames: false
+      - id: core-stub
+        name: _core stub
+        entry: scripts/update-stub.sh
+        language: system
+        files: ^(src/_mew/|src/mew/_core\.pyi$|CMakeLists\.txt$)
+        pass_filenames: false
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v23.1.8
     hooks:
       - id: clang-format
         types_or: [c, c++]
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: "0.13.17"
+    rev: "0.14.0"
     hooks:
       - id: uv-lock
   - repo: https://github.com/woodruffw/zizmor-pre-commit

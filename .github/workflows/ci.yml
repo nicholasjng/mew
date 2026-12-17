@@ -31,11 +31,6 @@ jobs:
       - name: Run linters, formatter and type checker
         run: uvx prek run --all-files --show-diff-on-failure
 
-      - name: Check generated native stub
-        run: |
-          uv run --no-sync python scripts/configure-clangd.py
-          cmake --build build/clangd --target check_mew_core_stub
-
   test:
     name: ${{ matrix.os }} · py${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
