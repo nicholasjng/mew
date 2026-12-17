@@ -179,13 +179,14 @@ class Repo:
         log = self._log("--no-walk=unsorted", "--stdin", stdin="\n".join(commits) + "\n")
         return {h: (t, s) for h, t, s in log}
 
-    def history(self, rev: str, since: int) -> list[tuple[str, int, str]]:
-        """The first-parent chain from ``rev``, oldest first, back to a day before ``since``.
+    def history(self, rev: str) -> list[tuple[str, int, str]]:
+        """The first-parent chain from ``rev``, oldest first.
 
         First-parent keeps a merged branch as one commit, the merge, which is how a
         main branch reads; a run on the branch itself is off this history.
+        All of it, as ``--since`` stops at the first commit a wrong clock dated too early.
         """
-        return self._log("--first-parent", f"--since={since - 86400}", rev)[::-1]
+        return self._log("--first-parent", rev)[::-1]
 
     def _log(self, *args: str, stdin: str | None = None) -> list[tuple[str, int, str]]:
         """Hash, commit time and subject of each commit ``git log args`` lists."""
@@ -322,8 +323,7 @@ def _place(
         info.rewritten = info.commit != c
     # git log fails as a whole if it lacks one of the commits.
     desc = repo.describe({i.commit for i in infos if i.commit in have or i.rewritten})
-    since = min((t for t, _ in desc.values()), default=min(i.ts for i in infos))
-    chain = repo.history(rev, since)
+    chain = repo.history(rev)
     index = {h: k for k, (h, _, _) in enumerate(chain)}
     times = [t for _, t, _ in chain]
     for n, info in enumerate(infos):
@@ -348,8 +348,7 @@ def _place(
     if baseline is not None:
         if baseline not in index:
             raise ValueError(
-                f"--baseline: {baseline[:10]} is not in the first-parent history of {rev} "
-                "since the oldest run"
+                f"--baseline: {baseline[:10]} is not in the first-parent history of {rev}"
             )
         base = index[baseline]
     return infos, [[h, s] for h, _, s in chain[lo : hi + 1]], lo, base

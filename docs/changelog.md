@@ -62,6 +62,9 @@ The [stability policy](reference/stability.md) says what counts as a break.
   A 0 just before a step stopped it with a `ZeroDivisionError`.
 - `mew report` reads commit subjects that hold a form feed or a carriage return.
   It stopped with `not enough values to unpack`.
+- `mew report` reads the whole first-parent history.
+  A commit that a wrong clock dated before the oldest run cut the history off there.
+  A `--baseline` before the oldest run is relative to the first run, where it was an error.
 
 ## Version 0.5.0 (Dec 2, 2026)
 
