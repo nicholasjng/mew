@@ -278,6 +278,7 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
     # The unknown commit goes by its run's date, the newest.
     assert [p["c"] for p in points] == [main_commits[0], branch, main_commits[2], merge, "f" * 40]
     assert [p["off"] for p in points] == [False, True, False, False, False]
+    assert [p["miss"] for p in points] == [False, False, False, False, True]
     assert [s for _, s in data["chain"]] == ["main 0", "main 1", "main 2", "merge feature"]
     assert points[0]["s"] == "main 0"
     # Commit dates are the repository's, 1_700_000_000 and 500 s later, in UTC.
@@ -417,6 +418,22 @@ def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkey
         main(["report", "h.jsonl", "--baseline", "nope"])
     assert e.value.code == 2
     assert "--baseline: no commit 'nope'" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("_isolated_git")
+def test_report_warns_of_commits_the_repository_lacks(tmp_path, monkeypatch, capsys):
+    """As in a shallow clone, which CI checks out by default."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=tmp_path, check=True)
+    head = _report.Repo(tmp_path).resolve("HEAD")
+    rows = [*_run_rows(0, 100, commit="f" * 40), *_run_rows(1, 100, commit=head or "")]
+    write_jsonl(tmp_path / "h.jsonl", rows)
+    monkeypatch.chdir(tmp_path)
+    assert main(["report", "h.jsonl"]) == 0
+    assert capsys.readouterr().err == (
+        "mew: warning: the page places 1 run by date, as the repository lacks their commits\n"
+        "hint: fetch a shallow clone's history with git fetch --unshallow\n"
+    )
 
 
 @pytest.mark.usefixtures("_isolated_git")
