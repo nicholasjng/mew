@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import gzip
 import json
+import math
 import os
 import random
 import re
@@ -152,6 +153,23 @@ def test_a_step_near_the_newest_points_is_placed_at_its_own_point(tmp_path):
 )
 def test_no_step(tmp_path, values, why):
     assert _steps(_build(tmp_path, _history(values))) == [], why
+
+
+def test_a_step_from_zero(tmp_path):
+    """A benchmark that starts to allocate steps from 0, which the page reads as a null delta."""
+    rows = _history([100] * 30)
+    for r in rows:
+        n = int(r["run"]["id"][-4:])
+        r["memory"] = {"peak_bytes": 1000, "allocations_per_iteration": 0 if n < 15 else 12}
+    data = _build(tmp_path, rows)
+    steps = data["machines"][0]["bench"]["b"]["memory.allocations_per_iteration"]["steps"]
+    assert steps == [[15, 14, None, 0]]
+
+
+def test_a_step_placed_after_a_zero():
+    """Least squares can place a step right after a 0, which used to divide by zero."""
+    meds: list[float | None] = [0.0, 5.0, 5.1, 5.2, 5.3, 6.0, 6.1, 6.2, 6.3, 6.4]
+    assert _report.find_steps(meds, [0] * 10, [True] * 10, 0.05, None) == [[1, 0, math.inf]]
 
 
 def test_changed_code_is_not_a_step(tmp_path):

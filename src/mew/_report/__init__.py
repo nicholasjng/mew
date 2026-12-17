@@ -413,7 +413,8 @@ def find_steps(
     least squares within its two windows.
 
     Returns ``[point, previous usable point, delta]`` per step: the step lies
-    in the commits after the previous point, up to the point.
+    in the commits after the previous point, up to the point. A step from 0 has
+    an infinite delta.
     """
     least = max(threshold, NOISE_K * (sd or 0))
     pts = [i for i, m in enumerate(meds) if m is not None and usable[i]]
@@ -427,13 +428,10 @@ def find_steps(
         if not (max(a) < min(b) or max(b) < min(a)):
             continue
         ml = statistics.median(a)
-        if not ml:
-            continue
-        delta = statistics.median(b) / ml - 1
-        if abs(delta) >= least:
+        if abs(_change(ml, statistics.median(b))) >= least:
             # Unlike a median, a mean moves when a window holds a point from the other side.
-            score = (-abs(statistics.fmean(b) - statistics.fmean(a)) / abs(ml), k)
-            cands.append((k, score))
+            gap = abs(statistics.fmean(b) - statistics.fmean(a))
+            cands.append((k, (-gap / abs(ml) if ml else -math.inf, k)))
     # A step shows in every window straddling it, so keep the split that separates best.
     keep = [c for c in cands if all(c[1] <= o[1] for o in cands if abs(o[0] - c[0]) < WINDOW)]
     steps: dict[int, list[Any]] = {}
@@ -441,10 +439,17 @@ def find_steps(
         seg = pts[k - WINDOW : k + WINDOW]
         vals = [m for j in seg if (m := meds[j]) is not None]
         s = min(range(1, len(vals)), key=lambda s: _sse(vals[:s]) + _sse(vals[s:]))
-        delta = statistics.median(vals[s:]) / statistics.median(vals[:s]) - 1
+        delta = _change(statistics.median(vals[:s]), statistics.median(vals[s:]))
         # Two windows can place the same step, so keep the first.
         steps.setdefault(seg[s], [seg[s], seg[s - 1], round(delta, 4)])
     return [steps[i] for i in sorted(steps)]
+
+
+def _change(before: float, after: float) -> float:
+    """The relative change from ``before`` to ``after``, infinite from 0 to anything else."""
+    if before:
+        return after / before - 1
+    return math.copysign(math.inf, after) if after else 0.0
 
 
 def _sse(vals: list[float]) -> float:
@@ -452,9 +457,7 @@ def _sse(vals: list[float]) -> float:
     return statistics.pvariance(vals) * len(vals)
 
 
-def _gate(
-    steps: list[list[Any]], name: str, direction: str | None, gate: RegressionConfig
-) -> list[list[Any]]:
+def _gate(steps: list[list[Any]], name: str, direction: str | None, gate: RegressionConfig) -> None:
     """Append to each step whether the gate allows it: worse, but within an allowlist rule."""
     for st in steps:
         verdict = None
@@ -463,7 +466,6 @@ def _gate(
                 name, st[2] * 100, higher_is_better=direction == "higher"
             ).verdict
         st.append(1 if verdict is Verdict.ALLOWED_OVER else 0)
-    return steps
 
 
 def suite_index(
@@ -597,12 +599,16 @@ def _series(
     rule = gate.find_rule(name)
     least = min(threshold, rule.threshold / 100) if rule else threshold
     steps = find_steps(meds, vers, usable, least, sd)
+    _gate(steps, name, direction, gate)
+    # JSON has no infinity, so the page takes the sign of a step from 0 from its median.
+    for st in steps:
+        st[2] = st[2] if math.isfinite(st[2]) else None
     entry: dict[str, Any] = {
         "m": [_sig(x) for x in meds],
         "lo": _band(meds, [min(v) if v else None for v in vals]),
         "hi": _band(meds, [max(v) if v else None for v in vals]),
         "v": vers,
-        "steps": _gate(steps, name, direction, gate),
+        "steps": steps,
         "noise": None if sd is None else round(sd, 4),
     }
     if rule:

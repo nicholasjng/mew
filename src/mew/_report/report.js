@@ -4,9 +4,11 @@ const D = await (async () => {
   return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
 })();
 // Band ends come as per-mille of the median away from it.
+// A step from 0 comes without its delta, as JSON has no infinity.
 for (const m of D.machines) for (const b of Object.values(m.bench)) for (const s of Object.values(b)) {
   s.lo = s.lo.map((d, i) => d == null ? null : s.m[i] - Math.abs(s.m[i]) * d / 1000);
   s.hi = s.hi.map((d, i) => d == null ? null : s.m[i] + Math.abs(s.m[i]) * d / 1000);
+  for (const st of s.steps) st[2] ??= Math.sign(s.m[st[0]]) * Infinity;
 }
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -69,7 +71,9 @@ function fmt(v, kind = meta().kind) {
   for (const [u, s] of UNITS[kind]) if (a >= s) return (+(v / s).toPrecision(3)) + (u ? ' ' + u : '');
   return (+v.toPrecision(3)) + ' ' + UNITS[kind].at(-1)[0];
 }
-const pct = d => (d > 0 ? '+' : '') + (d * 100).toFixed(Math.abs(d) < 0.1 ? 1 : 0) + '%';
+// The change from x to y is infinite from 0, which pct() prints as "from 0".
+const rel = (x, y) => x ? y / x - 1 : y ? Math.sign(y) * Infinity : 0;
+const pct = d => isNaN(d) ? '–' : !isFinite(d) ? 'from 0' : (d > 0 ? '+' : '') + (d * 100).toFixed(Math.abs(d) < 0.1 ? 1 : 0) + '%';
 // allowed: a worse step within an allowlist rule's threshold, which mew compare's gate lets pass.
 function stepClass(d, allowed = false) {
   const dir = meta().dir;
@@ -299,7 +303,7 @@ function openCompare(it, a, b) {
     const rows = it.cases.map(c => {
       const s = S(c), x = s.m[a], y = s.m[b], nm = it.family ? label(it, c) : shortName(it);
       if (x == null || y == null) return `<li><span class="delta hint">–</span>${esc(nm)}: not measured at both points</li>`;
-      const d = y / x - 1, apart = s.hi[a] < s.lo[b] || s.hi[b] < s.lo[a];
+      const d = rel(x, y), apart = s.hi[a] < s.lo[b] || s.hi[b] < s.lo[a];
       return `<li><span class="delta ${stepClass(d)}">${pct(d)}</span>${esc(nm)}: ${fmt(x)} → ${fmt(y)} ` +
         `<span class="hint">(repetitions ${apart ? "don't overlap" : 'overlap'})</span></li>`;
     });
@@ -427,7 +431,7 @@ function changeInView(it) {
     const seg = pts.filter(i => s.v[i] === s.v[pts.at(-1)]);
     if (seg.length < 2) continue;
     const k = Math.max(1, Math.min(5, seg.length >> 1));
-    const d = median(seg.slice(-k).map(i => s.m[i])) / median(seg.slice(0, k).map(i => s.m[i])) - 1;
+    const d = rel(median(seg.slice(0, k).map(i => s.m[i])), median(seg.slice(-k).map(i => s.m[i])));
     if (best == null || Math.abs(d) > Math.abs(best)) best = d;
   }
   return best;

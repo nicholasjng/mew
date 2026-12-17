@@ -58,6 +58,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
   It pooled the runs of CI runners with different OSes and the same CPU into one series.
 - `mew report` finds steps in metrics whose values tie, such as peak memory.
   It found a 3× jump in whole numbers about one time in ten.
+- `mew report` finds a step from 0, as when a benchmark starts to allocate, and shows it as `from 0` rather than `+Infinity%`.
+  A 0 just before a step stopped it with a `ZeroDivisionError`.
 
 ## Version 0.5.0 (Dec 2, 2026)
 
