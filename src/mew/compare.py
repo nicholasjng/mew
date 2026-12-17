@@ -50,6 +50,7 @@ __all__ = ["compare"]
 
 # Widest first, as "auto" picks the first that fits.
 LAYOUTS = ("auto", "full", "compact", "long")
+FORMATS = ("rich", "markdown")
 
 # Longer context values are cut with an ellipsis.
 _CTX_VALUE_WIDTH = 40
@@ -102,12 +103,14 @@ def _shown_context(columns: list[_Column], patterns: Sequence[str]) -> list[dict
     return [{p: _ctx_value(f[p]) if p in f else "" for p in paths} for f in flats]
 
 
-def _context_lines(columns: list[_Column], shown: list[dict[str, str]], term: Terminal) -> None:
+def _context_lines(
+    columns: list[_Column], shown: list[dict[str, str]], term: Terminal, *, markdown: bool = False
+) -> None:
     """Print the columns' provenance, the widest of three forms that fits.
 
     A line per file, aligned, else a line per field, else each file's fields as
-    ``key=value``, wrapped. The run count shows only if a file pooled runs, and
-    the name only if a run has one.
+    ``key=value``, wrapped. Markdown always has a line per file. The run count
+    shows only if a file pooled runs, and the name only if a run has one.
     """
     rows = {c.label: _ctx_fields(c.context, d) for c, d in zip(columns, shown, strict=True)}
     keys = list(dict.fromkeys(k for fields in rows.values() for k in fields))
@@ -125,6 +128,10 @@ def _context_lines(columns: list[_Column], shown: list[dict[str, str]], term: Te
         by_file.add_column(key)
     for label, fields in rows.items():
         by_file.add_row(label, *(cell(fields.get(k, "")) for k in keys))
+    if markdown:
+        for line in by_file.markdown():
+            term.print(line)
+        return
     by_field = Table()
     by_field.add_column("")
     for label in rows:
@@ -325,7 +332,7 @@ def _summary(firsts: list[_Cmp], *, metric: str, higher_is_better: bool | None) 
 
 
 def _regression_panel(
-    verdicts: list[BenchmarkVerdict], *, default_threshold: float
+    verdicts: list[BenchmarkVerdict], *, default_threshold: float, markdown: bool = False
 ) -> tuple[str, int]:
     """Format the regression panel and compute the exit code.
 
@@ -335,6 +342,8 @@ def _regression_panel(
         One entry per gated benchmark in display order.
     default_threshold : float
         Threshold shown in the panel heading.
+    markdown : bool, default False
+        Format the verdicts as a Markdown list, with names as code spans.
 
     Returns
     -------
@@ -350,22 +359,31 @@ def _regression_panel(
     if not (regressed or allowed_over or changed or failed):
         return "", 0
 
-    lines = [f"Regressions (threshold +{default_threshold:.1f}%):"]
+    # A mark, a name and the details of each verdict.
+    items: list[tuple[str, str, list[str]]] = []
     for v in regressed:
-        line = f"  ❌ {v.name}   {v.delta_pct:+.2f}%"
+        details = [f"{v.delta_pct:+.2f}%"]
         if v.rule is not None:
             # A stricter rule failed it, not the threshold in the heading.
-            line += f"   (rule: {v.rule.threshold:.1f}% threshold, {v.rule.reason})"
-        lines.append(line)
-    lines += [f"  ❌ {v.name}   failed" for v in failed]
+            details.append(f"(rule: {v.rule.threshold:.1f}% threshold, {v.rule.reason})")
+        items.append(("❌", v.name, details))
+    items += [("❌", v.name, ["failed"]) for v in failed]
     for v in allowed_over:
         assert v.rule is not None
         t = v.rule.threshold
         limit = "no threshold" if math.isinf(t) else f"{t:.1f}% threshold"
-        lines.append(
-            f"  ⚠️  {v.name}   {v.delta_pct:+.2f}%   (allowlisted: {limit}, {v.rule.reason})"
-        )
-    lines += [f"  ≠  {v.name}   {v.delta_pct:+.2f}%   (code changed, not gated)" for v in changed]
+        details = [f"{v.delta_pct:+.2f}%", f"(allowlisted: {limit}, {v.rule.reason})"]
+        items.append(("⚠️ ", v.name, details))
+    items += [
+        ("≠ ", v.name, [f"{v.delta_pct:+.2f}%", "(code changed, not gated)"]) for v in changed
+    ]
+
+    lines = [f"Regressions (threshold +{default_threshold:.1f}%):"]
+    if markdown:
+        lines.append("")
+        lines += [f"- {mark.strip()} `{name}` {' '.join(details)}" for mark, name, details in items]
+    else:
+        lines += [f"  {mark} {name}   {'   '.join(details)}" for mark, name, details in items]
 
     summary = f"{plural(len(regressed), 'regression')}, {len(allowed_over)} over-but-allowed."
     if changed:
@@ -594,12 +612,14 @@ def _render(
     higher_is_better: bool | None,
     layout: str = "auto",
     show_context: Sequence[str] = (),
+    markdown: bool = False,
 ) -> int:
     """Compare the first column against the rest and render the table.
 
     Column-shaped on purpose: anything producing labelled sample sets with contexts
     (files, or anything else) compares the same way. ``higher_is_better``
     is the metric's direction. ``None`` leaves deltas uncolored and can't be gated.
+    Markdown renders the full layout, and the gate's verdicts join the document.
     """
     counter = counter_name(metric)
     all_names: set[str] = set().union(*(c.samples.keys() for c in columns))
@@ -627,13 +647,14 @@ def _render(
     shown = _shown_context(columns, show_context)
     term = terminal or Terminal()
     if any(c.context for c in columns):
-        _context_lines(columns, shown, term)
+        _context_lines(columns, shown, term, markdown=markdown)
         term.print("")
 
     # Benchmarks from one file share its `path.py::` prefix, so only the title shows it.
     prefix = _shared_file_prefix(shared)
     labels = [c.label for c in columns]
-    title = _title(prefix, metric, labels[0], term.width)
+    # Markdown wraps, so its title keeps the whole path.
+    title = _title(prefix, metric, labels[0], sys.maxsize if markdown else term.width)
 
     rows = _compare_rows(columns, shared, prefix=prefix, higher_is_better=higher_is_better)
 
@@ -649,23 +670,39 @@ def _render(
             title, labels, rows, metric=metric, higher_is_better=hib, ratio_label=ratio_label
         ),
     }
-    if layout == "auto":
-        # "long" grows down rather than across, so it is the last resort.
-        table = next((t for t in tables.values() if t.min_width() <= term.width), tables["long"])
-    else:
-        table = tables[layout]
-    term.print(table)
     summary = _summary([r.first for r in rows], metric=metric, higher_is_better=higher_is_better)
-    term.print(sgr(f"{labels[1]} against {labels[0]}: {summary}", "dim", enabled=term.color))
+    summary = f"{labels[1]} against {labels[0]}: {summary}"
+    note = None
     if any(c is not None and c.new_code for r in rows for c in r.others):
         note = "≠ the version differs from the baseline's: the delta compares changed code"
-        term.print(sgr(note, "dim", enabled=term.color))
+    if markdown:
+        for line in [*tables["full"].markdown(), "", summary]:
+            term.print(line)
+        if note:
+            term.print("")
+            term.print(note)
+    else:
+        if layout == "auto":
+            # "long" grows down rather than across, so it is the last resort.
+            fits = (t for t in tables.values() if t.min_width() <= term.width)
+            table = next(fits, tables["long"])
+        else:
+            table = tables[layout]
+        term.print(table)
+        term.print(sgr(summary, "dim", enabled=term.color))
+        if note:
+            term.print(sgr(note, "dim", enabled=term.color))
 
     if regressions is not None:
         verdicts = _verdicts(rows, regressions, higher_is_better=higher_is_better)
         verdicts += _failures(columns[0], columns[1], all_names, regressions)
-        text, code = _regression_panel(verdicts, default_threshold=regressions.default_threshold)
-        if text:
+        text, code = _regression_panel(
+            verdicts, default_threshold=regressions.default_threshold, markdown=markdown
+        )
+        if text and markdown:
+            term.print("")
+            term.print(text)
+        elif text:
             print(text, file=sys.stderr)
         return code
     return 0
@@ -680,6 +717,7 @@ def compare(
     regressions: RegressionConfig | None = None,
     counters: Iterable[CounterRule] = (),
     layout: str = "auto",
+    format: str = "rich",
     show_context: Sequence[str] = (),
     where: Mapping[str, str] | None = None,
     terminal: Terminal | None = None,
@@ -728,6 +766,11 @@ def compare(
         one cell per file, its delta marked ``▲`` or ``▼`` where significant
         and dim where not. ``"long"`` gives each file its own line under each
         benchmark. ``"auto"`` picks the first of these that fits the width.
+    format : {"rich", "markdown"}, default "rich"
+        ``"markdown"`` writes GitHub-flavored Markdown for a PR comment or CI summary.
+        It includes the context table, full results table and summary.
+        Regression verdicts appear inline instead of on standard error.
+        It ignores ``layout``.
     show_context : Sequence[str], default ()
         Context fields to show above the table, by path or glob, such as
         ``"vcs.commit"`` or ``"jax.*"``. A path selects every field below it.
@@ -771,6 +814,8 @@ def compare(
     conditions = parse_where(where)
     if layout not in LAYOUTS:
         raise ValueError(f"unknown layout {layout!r}\nhint: use {', '.join(LAYOUTS)}")
+    if format not in FORMATS:
+        raise ValueError(f"unknown format {format!r}\nhint: use {', '.join(FORMATS)}")
     name_filter = compile_name_filter(pattern, literal=literal) if pattern else None
 
     if len(files) < 2:
@@ -808,4 +853,5 @@ def compare(
         higher_is_better=higher_is_better,
         layout=layout,
         show_context=show_context,
+        markdown=format == "markdown",
     )
