@@ -104,7 +104,7 @@ function prepare(it) {
       if (prev !== undefined && s.v[i] !== prev) breaks.add(i);
       prev = s.v[i];
     }
-    for (const [i, prev, d, , a] of s.steps) push(steps, i, [prev, d, a]);
+    for (const [i, prev, d, a] of s.steps) push(steps, i, [prev, d, a]);
   }
   it.breaks = [...breaks].sort((a, b) => a - b);
   it.steps = [...steps].map(([i, xs]) => ({ i, prev: Math.min(...xs.map(x => x[0])), d: median(xs.map(x => x[1])), k: xs.length, a: xs.every(x => x[2]) })).sort((a, b) => a.i - b.i);
@@ -318,7 +318,7 @@ function openCompare(it, a, b) {
 // ---- overview: suite index over the machine's whole history -----------------------
 function allSteps() {
   const out = [];
-  for (const [name, b] of Object.entries(M().bench)) { const s = b[state.metric]; if (s) for (const [i, prev, d, p, a] of s.steps) out.push({ name, i, prev, d, p, a }); }
+  for (const [name, b] of Object.entries(M().bench)) { const s = b[state.metric]; if (s) for (const [i, prev, d, a] of s.steps) out.push({ name, i, prev, d, a }); }
   return out.sort((a, b) => b.i - a.i || Math.abs(b.d) - Math.abs(a.d));
 }
 function makeOverview() {
@@ -360,7 +360,7 @@ function makeOverview() {
 const openSteps = new Set();
 function stepRow(s) {
   const fn = s.name.slice(s.name.lastIndexOf('::') + 2);
-  return `<li data-i="${s.i}" data-prev="${s.prev}" data-name="${esc(s.name)}" title="p = ${s.p}${s.a ? ', allowed by the allowlist' : ''}"><span class="delta ${stepClass(s.d, s.a)}">${pct(s.d)}</span>` +
+  return `<li data-i="${s.i}" data-prev="${s.prev}" data-name="${esc(s.name)}"${s.a ? ' title="Allowed by the allowlist"' : ''}><span class="delta ${stepClass(s.d, s.a)}">${pct(s.d)}</span>` +
     `<span class="name">${esc(fn)}</span>`;
 }
 function renderSteps() {
