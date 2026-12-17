@@ -562,7 +562,10 @@ function rebuild() {
   $('#metric').value = state.metric;
   items = buildItems();
   const m = M(), benchmarks = items.reduce((n, it) => n + it.cases.length, 0), missing = m.points.reduce((n, p) => n + (p.miss ? p.k : 0), 0);
-  $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}, runs from ${run(0).d.slice(0, 10)} to ${run(nRuns() - 1).d.slice(0, 10)} · ` +
+  // Points follow commits, so a backfilled run can be the first or last point.
+  const dates = m.points.map(p => p.d).filter(Boolean).sort();
+  $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}` +
+    (dates.length ? `, runs from ${dates[0].slice(0, 10)} to ${dates.at(-1).slice(0, 10)}` : '') + ' · ' +
     (missing ? `${missing} run${missing === 1 ? '' : 's'} at commits missing from the repository, placed by date · ` : '') +
     `${benchmarks} benchmarks in ${items.length} charts · median of repetitions, band min–max · ` +
     `steps: ≥${+(D.threshold * 100).toPrecision(4)}% and ≥${D.noiseK}× the noise between the medians of ${D.window} points each side, every point past every other (p < 0.01)`;
