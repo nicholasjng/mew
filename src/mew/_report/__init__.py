@@ -767,6 +767,16 @@ class Summary:
     size: int  # bytes
 
 
+def page_path(archive: Path) -> Path:
+    """The page's default path: the archive's name with .html for its extension, here."""
+    name = archive.name
+    for ext in (".jsonl.gz", ".jsonl", ".json"):
+        if name.lower().endswith(ext):
+            name = name[: -len(ext)]
+            break
+    return Path(name + ".html")
+
+
 def write(
     archive: Path,
     output: Path,

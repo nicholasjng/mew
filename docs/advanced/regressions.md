@@ -67,8 +67,10 @@ A passing gate doesn't prove that every benchmark ran.
 
 ```console
 $ mew run --repetitions 5 --append -o history.jsonl.gz
-$ mew report history.jsonl.gz -o report.html
+$ mew report history.jsonl.gz
 ```
+
+It writes the page to `history.html`, unless `-o` names another file.
 
 The page shows a chart of the whole suite and one per benchmark, for each machine and metric.
 It also lists the *steps* in the selected range, lasting changes rather than single slow runs.

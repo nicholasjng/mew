@@ -26,6 +26,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
 - Every public module lists its public names in `__all__`, and `mew.memory.Frame` is private.
 - `mew report -o` takes only an `.html` file.
   Given the archive's path, it overwrote the results with the page.
+- `mew report` names the page after the archive by default, such as `history.html` for `history.jsonl.gz`, rather than `report.html`.
 
 ### Added
 

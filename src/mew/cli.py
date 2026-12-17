@@ -511,15 +511,16 @@ def show(
 def report(
     archive: Path,
     *,
-    output: Path,
+    output: Path | None,
     revision: str | None,
     baseline: str | None,
     where_args: list[tuple[str, str]],
 ) -> None:
     """Write an HTML page of a result archive's history."""
-    from mew._report import write
+    from mew._report import page_path, write
 
     cfg = _load_config_or_exit()
+    output = output or page_path(archive)
     with _usage_error(ValueError, OSError):
         s = write(
             archive, output, cfg, revision=revision, baseline=baseline, where=_where(where_args)
@@ -1004,9 +1005,10 @@ def _add_report_cmd(sub: argparse._SubParsersAction) -> None:
         "-o",
         "--output",
         type=Path,
-        default=Path("report.html"),
         metavar="<file>",
-        help="Write the report to <file>, which must end in .html. The default is report.html.",
+        help="Write the report to <file>, which must end in .html. "
+        "The default is the archive's name with .html as its extension, "
+        "such as history.html for history.jsonl.gz.",
     )
     p.add_argument(
         "-r",
