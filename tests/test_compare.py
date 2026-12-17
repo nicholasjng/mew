@@ -1034,3 +1034,47 @@ def test_a_file_with_at_in_its_name_is_a_file(tmp_path: Path) -> None:
     console = Console(width=200)
     compare([base, other], terminal=console)
     assert "baseline base@v1" in console.export_text()
+
+
+def test_markdown_is_a_github_table(tmp_path: Path) -> None:
+    """Markdown has the full layout as a GitHub table, names as code spans, at any width."""
+    prefix = "benchmarks/a/long/directory/bench_x.py::"
+    other, base = _write_pair(
+        tmp_path,
+        other=[_row(prefix + "fast", 80.0), _row(prefix + "pipe[a|b]", 50.0)],
+        base=[_row(prefix + "fast", 100.0), _row(prefix + "pipe[a|b]", 50.0)],
+    )
+    console = Console(width=40)
+    assert compare([base, other], format="markdown", terminal=console) == 0
+    lines = console.export_text().splitlines()
+    # A narrow terminal neither shortens the title nor picks another layout.
+    assert f"**Comparison of {prefix[:-2]} (real_time, baseline base)**" in lines
+    assert "| Benchmark | base | other | Δ% | speedup |" in lines
+    assert "| --- | ---: | ---: | ---: | ---: |" in lines
+    assert "| `fast` | 100.00 ns | 80.00 ns | -20.00% | ×1.250 |" in lines
+    # A pipe would end the cell.
+    assert any(line.startswith(r"| `pipe[a\|b]` |") for line in lines)
+    assert lines[-1].startswith("other against base: ")
+
+
+def test_markdown_puts_the_verdicts_in_the_document(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With a gate, markdown lists the verdicts on standard output, and still exits 3."""
+    other, base = _write_pair(
+        tmp_path, other=[_row("bench_x", 120.0)], base=[_row("bench_x", 100.0)]
+    )
+    console = Console(width=200)
+    code = compare(
+        [base, other], format="markdown", regressions=RegressionConfig(5), terminal=console
+    )
+    assert code == 3
+    out = console.export_text()
+    assert "Regressions (threshold +5.0%):\n\n- ❌ `bench_x` +20.00%\n" in out
+    assert "Regressions" not in capsys.readouterr().err
+
+
+def test_unknown_format_is_an_error(tmp_path: Path) -> None:
+    other, base = _write_pair(tmp_path, other=[_row("b", 1.0)], base=[_row("b", 1.0)])
+    with pytest.raises(ValueError, match="unknown format 'html'"):
+        compare([base, other], format="html")

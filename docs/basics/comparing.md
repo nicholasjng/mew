@@ -91,4 +91,16 @@ CI logs differ in width between runners.
 Set `COLUMNS` to get the same layout on every runner.
 :::
 
+## Markdown
+
+`--format markdown` prints the comparison as GitHub-flavored Markdown, to post in a pull request comment or a CI job summary.
+It always has the full layout, as Markdown tables wrap and scroll rather than fit a terminal.
+In GitHub Actions, append it to the job summary:
+
+```console
+$ mew compare --format markdown baseline.json candidate.json >> "$GITHUB_STEP_SUMMARY"
+```
+
+With [`--gate`](../advanced/regressions.md#the-gate), the verdicts are part of the document rather than printed to standard error.
+
 Next, [trusting the numbers](reliability.md) explains when a difference is real.

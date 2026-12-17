@@ -10,6 +10,7 @@ $ mew compare --gate=5% baseline.json candidate.json
 ```
 
 With `--gate`, `mew compare` prints a verdict for each benchmark to standard error and exits with code 3 when any benchmark got slower than the threshold allows.
+With [`--format markdown`](../basics/comparing.md#markdown), the verdicts go into the document on standard output instead.
 The threshold is 5% unless the configuration below sets another.
 A percentage after `--gate=` overrides either, and needs its `%` sign.
 

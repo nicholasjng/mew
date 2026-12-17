@@ -279,6 +279,29 @@ class Table:
         )
         return lines
 
+    def markdown(self) -> list[str]:
+        """The table as GitHub-flavored Markdown, with its title in bold above it.
+
+        Styles drop, and the flexible column's cells, such as benchmark names,
+        become code spans, so that brackets and underscores show as written.
+        """
+
+        def text(cell: Cell, i: int) -> str:
+            s = cell if isinstance(cell, str) else "".join(t for t, _ in cell)
+            if i == self._flex and s and "`" not in s:
+                s = f"`{s}`"
+            # A pipe would end the cell, even inside a code span.
+            return s.replace("|", r"\|")
+
+        lines = [f"**{self.title}**", ""] if self.title else []
+        lines.append("| " + " | ".join(text(h, -1) for h in self._headers) + " |")
+        align = ("---:" if j == "right" else "---" for j in self._justify)
+        lines.append("| " + " | ".join(align) + " |")
+        lines.extend(
+            "| " + " | ".join(text(c, i) for i, c in enumerate(row)) + " |" for row in self._rows
+        )
+        return lines
+
 
 def fmt_time(ns: float) -> str:
     """Nanoseconds as ``7.00 s``, in the largest of s/ms/us/ns that keeps the value >= 1."""

@@ -766,6 +766,16 @@ def test_compare_gate_exits_3_on_a_regression(mew_cli, tmp_path, flags, code):
     assert ("❌" in res.stderr) is bool(flags)
 
 
+def test_compare_format_markdown_prints_the_verdicts_to_stdout(mew_cli, tmp_path):
+    """`--format markdown` prints a Markdown table, and the gate's verdicts join it on stdout."""
+    other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
+    res = mew_cli("compare", str(base), str(other), "--format", "markdown", "--gate", cwd=tmp_path)
+    assert res.returncode == 3, res.stderr
+    assert "| `b` | 100.00 ns | 120.00 ns | +20.00% | ×0.833 |" in res.stdout
+    assert "- ❌ `b` +20.00%" in res.stdout
+    assert "❌" not in res.stderr
+
+
 def test_compare_gate_threshold_wins_over_the_configured_default(mew_cli, tmp_path):
     """`--gate=<n>%` overrides `default-threshold` from `[tool.mew.regressions]`."""
     # +20% is within the file's 50% default but over the flag's 5%.

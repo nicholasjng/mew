@@ -435,6 +435,7 @@ def compare(
     pattern: str | None,
     literal: bool,
     gate: float | bool | None,
+    format: str,
     show_context: list[str],
     where_args: list[tuple[str, str]],
 ) -> None:
@@ -457,6 +458,7 @@ def compare(
             literal=literal,
             regressions=regressions,
             counters=cfg.counters,
+            format=format,
             show_context=show_context,
             where=_where(where_args),
         )
@@ -953,6 +955,14 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
         metavar="<n%>",
         help="Print a verdict on each benchmark. Exit with status 3 if one regressed by more than "
         "<n%%> or newly failed. The default is the threshold in [tool.mew.regressions], or 5%%.",
+    )
+    p.add_argument(
+        "--format",
+        default="rich",
+        choices=("rich", "markdown"),
+        help="Set the format of standard output. The default is rich, a table. markdown prints "
+        "GitHub-flavored Markdown for a pull request comment or a CI job summary, with the "
+        "verdicts of --gate in it.",
     )
     p.add_argument(
         "--show-context",
