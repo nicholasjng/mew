@@ -189,9 +189,14 @@ class Repo:
 
     def _log(self, *args: str, stdin: str | None = None) -> list[tuple[str, int, str]]:
         """Hash, commit time and subject of each commit ``git log args`` lists."""
-        out = self._run("git", "log", "--format=%H%x00%ct%x00%s", *args, stdin=stdin)
-        lines = (line.split("\0", 2) for line in (out or "").splitlines())
-        return [(h, int(t), s) for h, t, s in lines]
+        # NUL ends each commit, as a subject can hold a line break such as \f or \r.
+        out = self._run("git", "log", "-z", "--format=%H %ct %s", *args, stdin=stdin)
+        log = []
+        for record in filter(None, (out or "").split("\0")):
+            h, _, rest = record.partition(" ")
+            t, _, subject = rest.partition(" ")
+            log.append((h, int(t), subject))
+        return log
 
 
 # Hosts whose commit and compare URLs mew knows.

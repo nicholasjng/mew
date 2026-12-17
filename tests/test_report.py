@@ -285,6 +285,28 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
     assert points[4]["t"] is None
 
 
+@pytest.mark.usefixtures("_isolated_git")
+def test_subjects_with_line_breaks(tmp_path):
+    """git's subject joins a message's lines, but keeps a form feed or a carriage return."""
+    subjects = ["form\ffeed", "carriage\rreturn", "line\u2028separator", "", "plain"]
+    commits = []
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    for subject in subjects:
+        args = ["--allow-empty", "--allow-empty-message", "--cleanup=verbatim", "-m", subject]
+        subprocess.run(["git", "commit", "-q", *args], cwd=tmp_path, check=True)
+        commits.append(_report.Repo(tmp_path).resolve("HEAD") or "")
+    rows = [r for n, c in enumerate(commits) for r in _run_rows(n, 100, commit=c)]
+    data = _build(tmp_path, rows, repo=_report.Repo.find(tmp_path))
+    # Python's universal newlines read a lone \r as \n.
+    assert [s for _, s in data["chain"]] == [
+        "form\ffeed",
+        "carriage\nreturn",
+        "line\u2028separator",
+        "",
+        "plain",
+    ]
+
+
 @pytest.mark.parametrize(
     ("url", "commit"),
     [

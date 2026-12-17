@@ -60,6 +60,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
   It found a 3× jump in whole numbers about one time in ten.
 - `mew report` finds a step from 0, as when a benchmark starts to allocate, and shows it as `from 0` rather than `+Infinity%`.
   A 0 just before a step stopped it with a `ZeroDivisionError`.
+- `mew report` reads commit subjects that hold a form feed or a carriage return.
+  It stopped with `not enough values to unpack`.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

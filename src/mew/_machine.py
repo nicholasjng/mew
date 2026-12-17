@@ -162,9 +162,17 @@ def _command_output(
     import subprocess
 
     # A missing program raises FileNotFoundError, an OSError.
+    # git and jj print UTF-8 whatever the locale, as on Windows.
     try:
         proc = subprocess.run(
-            args, cwd=cwd, input=stdin, capture_output=True, text=True, timeout=timeout, check=False
+            args,
+            cwd=cwd,
+            input=stdin,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return None
