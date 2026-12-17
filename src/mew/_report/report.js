@@ -556,13 +556,17 @@ function rebuild() {
   $('#cmp').hidden = true; pin = null;
   if (lastN) { state.range = lastN < nRuns() ? [nRuns() - lastN, nRuns() - 1] : null; lastN = null; }
   if (state.range && state.range[1] >= nRuns()) state.range = null;
+  // Another machine may not measure the metric, such as memory, so take the first it does.
+  const has = k => Object.values(M().bench).some(b => b[k]);
+  if (!has(state.metric)) state.metric = D.metrics.find(x => has(x.key))?.key ?? state.metric;
+  $('#metric').value = state.metric;
   items = buildItems();
   const m = M(), benchmarks = items.reduce((n, it) => n + it.cases.length, 0), missing = m.points.reduce((n, p) => n + (p.miss ? p.k : 0), 0);
   $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}, runs from ${run(0).d.slice(0, 10)} to ${run(nRuns() - 1).d.slice(0, 10)} · ` +
     (missing ? `${missing} run${missing === 1 ? '' : 's'} at commits missing from the repository, placed by date · ` : '') +
     `${benchmarks} benchmarks in ${items.length} charts · median of repetitions, band min–max · ` +
     `steps: ≥${+(D.threshold * 100).toPrecision(4)}% and ≥${D.noiseK}× the noise between the medians of ${D.window} points each side, every point past every other (p < 0.01)`;
-  for (const o of $('#metric').options) o.disabled = !Object.values(m.bench).some(b => b[o.value]);
+  for (const o of $('#metric').options) o.disabled = !has(o.value);
   const mode = layout();
   $('#cards').hidden = mode !== 'grid'; $('#table').hidden = mode !== 'table'; $('#sort-wrap').hidden = mode !== 'table';
   $('#cards').innerHTML = ''; $('#tbody').innerHTML = '';
