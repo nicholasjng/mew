@@ -217,6 +217,15 @@ def test_allowlist_marks_a_worse_step_allowed_and_a_stricter_rule_finds_smaller_
     assert _steps(data, "plain") == []
 
 
+def test_malformed_counters_are_skipped(tmp_path):
+    rows = _history([100] * 3)
+    bad = ["x", ["x", {"value": 1.0}], [{"name": "c", "value": 2.0}]]
+    for r, counters in zip(rows[::3], bad, strict=True):
+        r["counters"] = counters
+    data = _build(tmp_path, rows)
+    assert [m["key"] for m in data["metrics"]] == ["real_time", "cpu_time", "counters.c"]
+
+
 def test_machines_are_separate_views_largest_first(tmp_path):
     rows = [*_history([100] * 3, host="small"), *_history([100] * 5, host="big")]
     labels = [m["label"] for m in _build(tmp_path, rows)["machines"]]
