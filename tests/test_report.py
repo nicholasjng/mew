@@ -383,7 +383,7 @@ def test_report_where_selects_rows(tmp_path, monkeypatch):
     )
     monkeypatch.chdir(tmp_path)
     assert main(["report", "h.jsonl", "--where", "context.host=b"]) == 0
-    machines = _page_data((tmp_path / "report.html").read_text(encoding="utf-8"))["machines"]
+    machines = _page_data((tmp_path / "h.html").read_text(encoding="utf-8"))["machines"]
     assert [len(m["points"]) for m in machines] == [4]
 
 
@@ -419,7 +419,7 @@ def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkey
     write_jsonl(tmp_path / "h.jsonl", rows)
     monkeypatch.chdir(tmp_path)
     assert main(["report", "h.jsonl", "--baseline", commits[2][:12]]) == 0
-    machine = _page_data((tmp_path / "report.html").read_text(encoding="utf-8"))["machines"][0]
+    machine = _page_data((tmp_path / "h.html").read_text(encoding="utf-8"))["machines"][0]
     assert machine["index"]["real_time"] == pytest.approx([1 / 1.21, 1 / 1.1, 1], rel=1e-3)
     assert machine["base"]["real_time"] == 2
 
@@ -465,6 +465,14 @@ def test_report_names_an_unwritable_output(tmp_path, monkeypatch, capsys):
     assert e.value.code == 2
     out = Path("missing", "r.html")
     assert capsys.readouterr().err == f"mew: error: no such file or directory: {out}\n"
+
+
+@pytest.mark.parametrize(
+    ("archive", "page"),
+    [("history.jsonl.gz", "history.html"), ("H.JSONL", "H.html"), ("dir/r.json", "r.html")],
+)
+def test_the_page_is_named_after_the_archive(archive, page):
+    assert _report.page_path(Path(archive)) == Path(page)
 
 
 def test_report_writes_only_an_html_file(tmp_path, monkeypatch, capsys):
