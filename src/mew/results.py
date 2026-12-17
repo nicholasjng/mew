@@ -52,7 +52,7 @@ def run_summaries(path: str | Path, *, where: Mapping[str, str] | None = None) -
     Parameters
     ----------
     path : str or Path
-        Result file to read: ``.json``, ``.jsonl``, or ``.jsonl.gz``.
+        Result file to read, a ``.json``, ``.jsonl`` or ``.jsonl.gz`` file.
     where : Mapping[str, str], optional
         Summarize only the rows these conditions match, as :func:`read_results`
         takes them. A run none of whose rows match is left out.
@@ -103,7 +103,7 @@ def read_results(
     where : Mapping[str, str], optional
         Read only the rows whose value at each path matches its glob, such as
         ``{"context.vcs.commit": "abc*", "run.name": "nightly"}``. A dot
-        nests, and a key holding a dot is quoted: ``'context."a.b"'``. A
+        nests, and a key holding a dot is quoted, as in ``'context."a.b"'``. A
         string matches as it is, and a number, boolean or null as JSON writes
         it. A path that is missing or holds a list or mapping doesn't match.
 
@@ -138,11 +138,11 @@ def load_macros(con: DuckDBPyConnection) -> DuckDBPyConnection:
       column of its row, and the counter's ``counter``, ``value`` and
       ``format``.
 
-    ``src`` is anything ``read_json`` takes: a path, a glob, or a list of
-    paths. A row of a result schema other than ``v1`` fails the query.
+    ``src`` is anything ``read_json`` takes, such as a path, a glob or a list
+    of paths. A row of a result schema other than ``v1`` fails the query.
 
-    mew doesn't depend on DuckDB: this only runs SQL on a connection you
-    made. Loading twice is harmless.
+    mew doesn't depend on DuckDB, and only runs SQL on a connection you made.
+    Loading twice is harmless.
 
     Parameters
     ----------

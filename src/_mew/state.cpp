@@ -163,7 +163,7 @@ void register_state(nb::module_& m) {
         m, "CounterFlags", nb::is_arithmetic(), nb::is_flag(),
         "Flags that set how Google Benchmark normalizes and shows a counter.\n"
         "\n"
-        "Combine them with ``|``, e.g. ``kIsRate | kInvert``.")
+        "Combine them with ``|``, as in ``kIsRate | kInvert``.")
         .value("kDefaults", benchmark::Counter::kDefaults)
         .value("kIsRate", benchmark::Counter::kIsRate)
         .value("kAvgThreads", benchmark::Counter::kAvgThreads)
@@ -204,7 +204,7 @@ void register_state(nb::module_& m) {
         "--------\n"
         "A State, and the pause scopes and batch iterators it returns, are valid\n"
         "only while the benchmark function runs. Using one kept past its return,\n"
-        "such as in a global or a closure, is undefined behavior: it reads freed\n"
+        "such as in a global or a closure, is undefined behavior. It reads freed\n"
         "memory, and may return garbage or crash the interpreter.")
         .def(
             "batches",
@@ -237,7 +237,7 @@ void register_state(nb::module_& m) {
              "msg : str\n"
              "    The reason, reported as the row's ``skip.message``.")
         .def("skip_with_message", &benchmark::State::SkipWithMessage, "msg"_a,
-             "Abort this benchmark without marking it an error (e.g. an unmet precondition).\n"
+             "Abort this benchmark without marking it an error, such as for an unmet precondition.\n"
              "\n"
              "Parameters\n"
              "----------\n"
@@ -292,7 +292,7 @@ void register_state(nb::module_& m) {
             "value : float\n"
             "    Its value, before ``flags`` apply.\n"
             "flags : CounterFlags, default CounterFlags.kDefaults\n"
-            "    How Google Benchmark normalizes the value, e.g. as a rate, and\n"
+            "    How Google Benchmark normalizes the value, such as into a rate, and\n"
             "    whether the console shows it in exponent notation.\n"
             "one_k : CounterOneK, default CounterOneK.kIs1000\n"
             "    Whether the console scales the value with decimal or binary prefixes.")

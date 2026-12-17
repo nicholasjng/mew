@@ -38,13 +38,14 @@ class Config:
         Glob patterns identifying benchmark files during discovery.
     setup : str or None
         A Python file, relative to ``project_root``, imported before any
-        benchmark file: the place for context every run should record, whichever
-        benchmarks it selects.
+        benchmark file. It is the place for context every run should record,
+        whichever benchmarks it selects.
     regressions : RegressionConfig
-        The ``[tool.mew.regressions]`` gate: default threshold and allowlist rules.
+        The ``[tool.mew.regressions]`` gate, with its default threshold and
+        allowlist rules.
     counters : tuple[CounterRule, ...]
-        The ``[[tool.mew.counters]]`` rules, in file order: which direction is an
-        improvement per counter. The first match wins.
+        The ``[[tool.mew.counters]]`` rules in file order, which say which
+        direction is an improvement per counter. The first match wins.
     profilers : dict[str, Preset]
         The ``[tool.mew.profilers.<name>]`` presets, by name.
     project_root : Path
@@ -108,7 +109,8 @@ def load(start: Path | None = None) -> Config:
     Parameters
     ----------
     start : Path, optional
-        Directory to start the upward search from, the cwd by default.
+        Directory to start the upward search from. The default is the current
+        directory.
 
     Returns
     -------

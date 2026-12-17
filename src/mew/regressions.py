@@ -1,10 +1,10 @@
-"""Regression gating: classify benchmark deltas against thresholds.
+"""Classify benchmark deltas against regression thresholds.
 
 A *regression* is a benchmark whose delta against the baseline exceeds a threshold
-in the worse direction (larger for times and memory, either way for a
-counter with a direction). Per-benchmark allowlist rules replace a benchmark's threshold,
-with ``inf`` to exempt it, matched against the full name with ``*`` and ``?``
-wildcards.
+in the worse direction.
+That is larger for times and memory, and either way for a counter with a direction.
+Per-benchmark allowlist rules replace a benchmark's threshold, with ``inf`` to exempt it.
+They match the full name, with ``*`` and ``?`` as wildcards.
 Counter rules say which direction is an improvement for a counter.
 """
 
@@ -31,15 +31,15 @@ class Verdict(Enum):
     """A regression gate's classification of one benchmark's delta."""
 
     OK = "ok"
-    """Within the active threshold; does not contribute to gate failure."""
+    """Within the active threshold. It doesn't fail the gate."""
 
     REGRESSED = "regressed"
-    """Slower than the active threshold (a rule-supplied one when a rule matches,
-    the default otherwise). Fails the gate (exit code 3)."""
+    """Slower than the active threshold, which is a matching rule's, else the default.
+    It fails the gate, and ``mew compare`` exits with status 3."""
 
     ALLOWED_OVER = "allowed_over"
-    """Over the default threshold but inside a rule-supplied one, ``inf`` included;
-    listed with the rule's reason, so the allowlist stays visible."""
+    """Over the default threshold but inside a matching rule's, ``inf`` included.
+    It is listed with the rule's reason, so the allowlist stays visible."""
 
     CHANGED = "changed"
     """The benchmark's ``version`` differs from the baseline's, so its delta
@@ -47,7 +47,8 @@ class Verdict(Enum):
 
     FAILED = "failed"
     """The baseline measured the benchmark, but it raised or called
-    ``state.skip_with_error()`` in the file under test. Fails the gate (exit code 3)."""
+    ``state.skip_with_error()`` in the file under test.
+    It fails the gate, and ``mew compare`` exits with status 3."""
 
 
 def _matches(name: str, pattern: str) -> bool:
@@ -76,14 +77,14 @@ class AllowRule:
     Attributes
     ----------
     pattern : str
-        Pattern matched case-sensitively against the full benchmark name: ``*``
-        and ``?`` are wildcards, and brackets match literally, so
+        Pattern matched case-sensitively against the full benchmark name.
+        ``*`` and ``?`` are wildcards, and brackets match literally, so
         ``"*[algo=bubble]"`` selects that case of every family.
     reason : str
         Why this benchmark is allowlisted. Required, so the file explains itself.
     threshold : float
-        Percent threshold replacing the default for matching benchmarks:
-        stricter or looser, or ``math.inf`` (``inf`` in TOML) to exempt them.
+        Percent threshold replacing the default for matching benchmarks,
+        stricter or looser. ``math.inf``, or ``inf`` in TOML, exempts them.
     """
 
     pattern: str
@@ -115,12 +116,12 @@ _THROUGHPUTS = frozenset({"items_per_second", "bytes_per_second"})
 
 @dataclass(frozen=True, slots=True)
 class CounterRule:
-    """A ``[[tool.mew.counters]]`` rule: which direction is an improvement for matching counters.
+    """A ``[[tool.mew.counters]]`` rule, which says which way a matching counter improves.
 
     Attributes
     ----------
     pattern : str
-        Pattern matched case-sensitively against a counter's name: ``*`` and
+        Pattern matched case-sensitively against a counter's name. ``*`` and
         ``?`` are wildcards, and brackets match literally, as in :class:`AllowRule`.
     higher_is_better : bool
         Whether a larger value is an improvement, such as for a transfer rate,
@@ -185,7 +186,7 @@ class BenchmarkVerdict:
 
 @dataclass(frozen=True, slots=True)
 class RegressionConfig:
-    """A regression gate: a default threshold and ordered allowlist rules.
+    """A regression gate, with a default threshold and ordered allowlist rules.
 
     ``[tool.mew.regressions]`` configures it, as :attr:`mew.config.Config.regressions`.
 
@@ -226,18 +227,18 @@ class RegressionConfig:
         Parameters
         ----------
         name : str
-            Full benchmark name (matched against ``rule.pattern``).
+            The full benchmark name, which the rules' patterns match.
         delta_pct : float
-            Signed percent change vs baseline. Positive means slower for
-            ``real_time`` / ``cpu_time``. For a counter where up is better,
-            pass ``higher_is_better=True``.
+            Signed percent change against the baseline. Positive means slower
+            for ``real_time`` and ``cpu_time``. For a counter where up is
+            better, pass ``higher_is_better=True``.
         higher_is_better : bool
             Invert the sign when computing the regression magnitude.
 
         Returns
         -------
         BenchmarkVerdict
-            The verdict, with the matched rule attached (if any).
+            The verdict, with the matching rule attached if there is one.
         """
         rule = self.find_rule(name)
         # Positive is worse, which is slower for times and a fall for a counter where up is better.

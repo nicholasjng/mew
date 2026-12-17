@@ -68,7 +68,7 @@ class TopFunction(TypedDict):
 class CpuProfile(TypedDict):
     """A CPU sampler's summary of one profiling pass.
 
-    Every sampler writes the same keys and types: a figure the sampler can't
+    Every sampler writes the same keys and types, and a figure the sampler can't
     measure is ``None``, so archives mixing interpreters keep one column type.
 
     Attributes
@@ -76,7 +76,7 @@ class CpuProfile(TypedDict):
     profiler : str
         ``"tachyon"`` or ``"pyinstrument"``.
     wall_time : float
-        Seconds sampled: the timing loop minus ``state.pause()`` regions.
+        Seconds sampled, which is the timing loop minus ``state.pause()`` regions.
     sample_count : int
         Samples taken, 0 for a pass shorter than the sampling interval. Each
         sampler counts differently, so compare ``wall_time`` and ``self_time``
@@ -93,7 +93,7 @@ class CpuProfile(TypedDict):
 
 
 def manager(interval: float = 1e-4) -> TachyonManager | PyinstrumentManager:
-    """Create the CPU sampler for the running Python: Tachyon on 3.15+, pyinstrument before.
+    """Create the CPU sampler for the running Python, Tachyon on 3.15+ and pyinstrument before.
 
     Create a :class:`PyinstrumentManager` on 3.15+ to profile a suite with one
     sampler across interpreter versions. Free-threaded builds need Tachyon.
@@ -115,8 +115,8 @@ def manager(interval: float = 1e-4) -> TachyonManager | PyinstrumentManager:
     ImportError
         If the sampler is pyinstrument and it is not installed.
     RuntimeError
-        If the sampler can't run here: Tachyon in a process it cannot read,
-        pyinstrument on a free-threaded build.
+        If the sampler can't run here, such as Tachyon in a process it cannot
+        read or pyinstrument on a free-threaded build.
     """
     if sys.version_info >= (3, 15):
         return TachyonManager(interval)

@@ -121,9 +121,8 @@ class Terminal:
     file : TextIO, optional
         The stream to write to, ``sys.stdout`` by default.
     width : int, optional
-        A fixed width in columns. By default, the width is read at each print:
-        ``COLUMNS``, else the width of the terminal on stdout, stderr or
-        ``/dev/tty``, else 80.
+        A fixed width in columns. By default, each print reads ``COLUMNS``, else
+        the width of the terminal on stdout, stderr or ``/dev/tty``, else uses 80.
     color : bool, optional
         Whether to print ANSI colors. By default, colors are off when
         ``NO_COLOR`` is set, on when ``FORCE_COLOR`` is set, and otherwise on

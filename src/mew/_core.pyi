@@ -43,7 +43,7 @@ class CounterFlags(enum.IntFlag):
     """
     Flags that set how Google Benchmark normalizes and shows a counter.
 
-    Combine them with ``|``, e.g. ``kIsRate | kInvert``.
+    Combine them with ``|``, as in ``kIsRate | kInvert``.
     """
 
     def __repr__(self, /):
@@ -104,7 +104,7 @@ class State:
     --------
     A State, and the pause scopes and batch iterators it returns, are valid
     only while the benchmark function runs. Using one kept past its return,
-    such as in a global or a closure, is undefined behavior: it reads freed
+    such as in a global or a closure, is undefined behavior. It reads freed
     memory, and may return garbage or crash the interpreter.
     """
 
@@ -155,7 +155,7 @@ class State:
 
     def skip_with_message(self, msg: str) -> None:
         """
-        Abort this benchmark without marking it an error (e.g. an unmet precondition).
+        Abort this benchmark without marking it an error, such as for an unmet precondition.
 
         Parameters
         ----------
@@ -222,7 +222,7 @@ class State:
         value : float
             Its value, before ``flags`` apply.
         flags : CounterFlags, default CounterFlags.kDefaults
-            How Google Benchmark normalizes the value, e.g. as a rate, and
+            How Google Benchmark normalizes the value, such as into a rate, and
             whether the console shows it in exponent notation.
         one_k : CounterOneK, default CounterOneK.kIs1000
             Whether the console scales the value with decimal or binary prefixes.

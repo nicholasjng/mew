@@ -50,7 +50,7 @@ _PRESET_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 
 @dataclass(frozen=True, slots=True)
 class Preset:
-    """A manager to load: which callable, with which keyword arguments.
+    """A manager to load, as a callable and the keyword arguments to call it with.
 
     Attributes
     ----------
@@ -68,7 +68,7 @@ class Preset:
 
     @property
     def label(self) -> str:
-        """How messages name the preset: ``fine`` or ``pkg.mod:Class``."""
+        """How messages name the preset, such as ``fine`` or ``pkg.mod:Class``."""
         return self.name or self.spec
 
 

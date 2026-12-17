@@ -219,8 +219,8 @@ def benchmark(
     Parameters
     ----------
     fn : BenchmarkFn, optional
-        The function, when used bare (``@benchmark``). Omitted when options are
-        given (``@benchmark(min_time=...)``).
+        The function, when the decorator is used bare as ``@benchmark``. It is
+        omitted when options are given, as in ``@benchmark(min_time=...)``.
     name : str, optional
         Replaces the default name, ``path/to/file.py::qualname``. It can't
         contain ``::``, brackets or newlines, which mew's selectors use.
@@ -230,12 +230,12 @@ def benchmark(
     version : str, optional
         The rows' ``version``, which ``mew compare`` checks to tell a changed
         benchmark from a slower one. It compares versions only for equality,
-        so any string will do. By default ``sha256:`` and a short hash of the
+        so any string will do. The default is ``sha256:`` and a short hash of the
         function's code, without its formatting, comments, docstring and
         decorators. Set it to keep history across a refactor, or to mark a
         change in code the function calls, which the hash doesn't cover.
     **options
-        Google Benchmark options, see :class:`~mew.typing.BenchmarkOptions`.
+        Google Benchmark options, which :class:`~mew.typing.BenchmarkOptions` lists.
 
     Returns
     -------
@@ -352,8 +352,8 @@ def parametrize(
     name : str, optional
         Replaces the family's default name.
     ids : Sequence[str], optional
-        One label per case, instead of labels made from the values
-        (``n=10-algo=merge``).
+        One label per case, instead of labels made from the values, such as
+        ``n=10-algo=merge``.
     tags : Iterable[str] or str, optional
         Tags for every case.
     version : str, optional
@@ -402,7 +402,7 @@ def parametrize(
 def grid(**axes: Iterable[Any]) -> list[dict[str, Any]]:
     """Every combination of the axes' values, as cases for :func:`parametrize`.
 
-    Cases follow :func:`itertools.product`: the last axis varies fastest. A grid
+    Cases follow :func:`itertools.product`, so the last axis varies fastest. A grid
     is a plain list, so ``+`` joins grids and a comprehension filters one, for
     when only some combinations make sense.
 

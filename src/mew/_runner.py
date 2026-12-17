@@ -125,15 +125,16 @@ def run(
     Parameters
     ----------
     entries : Sequence[Entry], optional
-        Benchmarks to run, e.g. from :meth:`Registry.filter`. ``None`` runs every
-        registered benchmark.
+        Benchmarks to run, such as those :meth:`Registry.filter` returns. ``None``
+        runs every registered benchmark.
     reporter : Reporter, Iterable[Reporter], or None, optional
         One reporter or several, and none for an empty list. ``None`` prints
-        mew's console table (:class:`mew.RichReporter`).
+        mew's console table with a :class:`mew.RichReporter`.
     min_time : str or float, optional
-        Minimum time per benchmark (``0.5``, ``"0.5s"``, ``"500ms"``, ``"1m"``),
-        or a fixed iteration count (``"100x"``). A benchmark's own
-        ``iterations`` wins over both, its own ``min_time`` only over a time.
+        Minimum time per benchmark, such as ``0.5``, ``"0.5s"``, ``"500ms"`` or
+        ``"1m"``, or a fixed iteration count, such as ``"100x"``. A benchmark's
+        own ``iterations`` wins over both, and its own ``min_time`` only over a
+        time.
     min_warmup_time : str or float, optional
         How long each benchmark warms up before it is measured, as a time like
         ``min_time``'s.
@@ -143,31 +144,31 @@ def run(
         Shuffle repetitions across benchmarks, so drift in load or temperature
         spreads over all of them. Needs ``repetitions > 1``.
     run_name : str, optional
-        A name for the run, e.g. ``"before"``, stored with its ID in every
+        A name for the run, such as ``"before"``, stored with its ID in every
         row's ``run`` block.
     context : Mapping[str, Any], optional
         What to record about the run beside the machine and the working copy's
-        commit, e.g. a dataset, in every row's ``context``. Its keys win over
+        commit, such as a dataset, in every row's ``context``. Its keys win over
         mew's own, so ``{"vcs": mew.vcs_context(path)}`` records another
         checkout's commit, and ``{"vcs": None}`` none. Nested mappings and lists
         are kept. A value JSON can't hold is stored as its type's qualified
         name, a path as its string.
     strict : bool, default False
         Raise when threaded benchmarks are selected on a GIL build, where they
-        can't run, instead of warning and leaving them out of the results: in
-        CI, that can hide a misconfiguration.
+        can't run. Otherwise mew warns and leaves them out of the results, which
+        in CI can hide a misconfiguration.
     memory_manager : MemoryManager, optional
         Measures memory in an extra, untimed pass of at most 16 iterations, as
-        in Google Benchmark, e.g. :class:`mew.memory.MemrayManager`. Its
+        Google Benchmark does, such as :class:`mew.memory.MemrayManager`. Its
         figures land in each row's ``memory`` block.
     profiler_manager : ProfilerManager, optional
-        Profiles an extra, untimed pass, e.g. :class:`mew.cpu.TachyonManager`.
+        Profiles an extra, untimed pass, such as :class:`mew.cpu.TachyonManager`.
         Its summary lands in each row's ``cpu_profile`` block.
     capture_output : bool, default True
         Hold back what benchmarks write to stdout and stderr, native code
         included, and print it to stderr after the run, so it can't break up
         the console table or JSON on stdout. Disable it to see output live,
-        e.g. when debugging a crash, which would lose what was held back.
+        such as when debugging a crash, which would lose what was held back.
     dry_run : bool, default False
         Run each benchmark for one iteration, without warm-up or repetitions,
         whatever its options say, to check that the suite runs. Its rows
