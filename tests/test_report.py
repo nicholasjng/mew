@@ -286,6 +286,26 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
 
 
 @pytest.mark.usefixtures("_isolated_git")
+def test_a_commit_dated_too_early_does_not_cut_the_history(tmp_path):
+    """A commit made on a machine whose clock was a year behind, between runs.
+    The history before the oldest run counts too, for a baseline."""
+    commits = []
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    for i in range(4):
+        at = 1_700_000_000 + (i - 400 if i == 2 else i) * 86400
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"{at} +0000"}
+        args = ["--allow-empty", "-m", f"c{i}"]
+        subprocess.run(["git", "commit", "-q", *args], cwd=tmp_path, env=env, check=True)
+        commits.append(_report.Repo(tmp_path).resolve("HEAD") or "")
+    rows = [r for n in (1, 3) for r in _run_rows(n, 100, commit=commits[n])]
+    repo = _report.Repo.find(tmp_path)
+    data = _build(tmp_path, rows, repo=repo, baseline=commits[0])
+    assert [s for _, s in data["chain"]] == ["c1", "c2", "c3"]
+    assert [p["off"] for p in data["machines"][0]["points"]] == [False] * 2
+    assert data["machines"][0]["base"]["real_time"] == 0
+
+
+@pytest.mark.usefixtures("_isolated_git")
 def test_subjects_with_line_breaks(tmp_path):
     """git's subject joins a message's lines, but keeps a form feed or a carriage return."""
     subjects = ["form\ffeed", "carriage\rreturn", "line\u2028separator", "", "plain"]
