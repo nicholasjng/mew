@@ -442,8 +442,10 @@ function changeInView(it) {
   }
   return best;
 }
-function drawSpark(cv, it) {
-  const w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1;
+// Every sparkline has the same size, which updateTable() reads once.
+// A read after writing each row laid the page out again per row.
+function drawSpark(cv, it, w = cv.clientWidth, h = cv.clientHeight) {
+  const r = devicePixelRatio || 1;
   if (!w) return;
   cv.width = Math.round(w * r); cv.height = Math.round(h * r);
   const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0);
@@ -480,7 +482,8 @@ function renderTable() {
   updateTable();
 }
 function updateTable() {
-  const rows = $$('#tbody tr.brow'), info = new Map();
+  const rows = $$('#tbody tr.brow'), info = new Map(), shown = $('#tbody tr.brow:not([hidden]) canvas.spark');
+  const w = shown?.clientWidth ?? 0, h = shown?.clientHeight ?? 0;
   for (const tr of rows) {
     const it = items[+tr.dataset.j], d = changeInView(it), steps = it.steps.filter(s => inView(s.i)).reverse();
     const [, b] = cur(), end = Math.min(nRuns() - 1, Math.floor(b));
@@ -491,7 +494,7 @@ function updateTable() {
     tr.querySelector('.badges').innerHTML = steps.slice(0, 3).map(s =>
       `<span class="badge ${stepClass(s.d, s.a)}" title="${esc(short(s.i) + ' ' + run(s.i).s)}">${stepText(s)}</span>`).join('') +
       (steps.length > 3 ? `<span class="hint">+${steps.length - 3}</span>` : '');
-    drawSpark(tr.querySelector('canvas.spark'), it);
+    drawSpark(tr.querySelector('canvas.spark'), it, w, h);
     info.set(tr, { d, last: steps.length ? steps[0].i : -1, name: it.key });
   }
   const cmp = {
