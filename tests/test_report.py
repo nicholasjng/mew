@@ -395,8 +395,11 @@ def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, c
         # Linux on Arm names no CPU, so the architecture keeps it apart from other machines.
         ({"cpu_model": None, "arch": "aarch64", "num_cpus": 4}, "aarch64 CPU · 4 CPUs · Python"),
         ({"num_cpus": 4}, "unknown CPU · 4 CPUs · Python"),
+        # CI runners of different OSes share CPU models.
+        ({"os": "win32", "cpu_model": "EPYC", "num_cpus": 4}, "Windows · EPYC · 4 CPUs · Python"),
+        ({"os": "freebsd14", "cpu_model": "EPYC"}, "freebsd14 · EPYC · Python"),
     ],
 )
-def test_machine_label_names_the_architecture_without_a_cpu_model(context, label):
-    """A machine without a CPU model goes by its architecture, where the row has one."""
+def test_machine_label(context, label):
+    """A machine goes by its OS and CPU, or its architecture where the OS names no CPU."""
     assert _report.machine_label(context) == label

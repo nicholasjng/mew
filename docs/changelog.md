@@ -52,6 +52,11 @@ The [stability policy](reference/stability.md) says what counts as a break.
 - The decorators keep the function's signature for type checkers, which now check direct calls to a benchmark.
 - `min_warmup_time` takes a duration such as `"200ms"`, on decorators and in `mew.run()`, as `min_time` does.
 
+### Fixed
+
+- `mew report` keeps machines apart by OS.
+  It pooled the runs of CI runners with different OSes and the same CPU into one series.
+
 ## Version 0.5.0 (Dec 2, 2026)
 
 ### Breaking changes
