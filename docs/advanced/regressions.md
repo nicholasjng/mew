@@ -21,6 +21,7 @@ Check those when a gate fails, as described in [trusting the numbers](../basics/
 :::
 
 The gate also fails if a benchmark that the baseline measured raised or called `state.skip_with_error()` in the candidate.
+One failed repetition in any selected run suffices, even if other repetitions succeeded.
 
 A benchmark whose [version](../basics/comparing.md#benchmark-versions) changed isn't gated.
 The verdicts list it as `CHANGED`, and it doesn't affect the exit code.

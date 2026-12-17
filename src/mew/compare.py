@@ -632,6 +632,9 @@ def _render(
     # Rows are what the baseline and the candidate share, gated or not.
     # A benchmark missing from an extra column, such as an older run, shows dashes there.
     shared = all_names.intersection(columns[0].samples, columns[1].samples)
+    failures = _failures(columns[0], columns[1], all_names, regressions) if regressions else []
+    if not shared and failures and regressions is not None:
+        return _print_gate(failures, regressions, terminal or Terminal(), markdown)
     if not shared:
         what = "benchmarks" if metric in TIME_METRICS else f"benchmarks with {metric}"
         msg = f"no {what} in both {columns[0].source} and {columns[1].source}"
@@ -694,18 +697,25 @@ def _render(
             term.print(sgr(note, "dim", enabled=term.color))
 
     if regressions is not None:
-        verdicts = _verdicts(rows, regressions, higher_is_better=higher_is_better)
-        verdicts += _failures(columns[0], columns[1], all_names, regressions)
-        text, code = _regression_panel(
-            verdicts, default_threshold=regressions.default_threshold, markdown=markdown
-        )
-        if text and markdown:
-            term.print("")
-            term.print(text)
-        elif text:
-            print(text, file=sys.stderr)
-        return code
+        failed = {v.name for v in failures}
+        measured = [r for r in rows if r.name not in failed]
+        verdicts = _verdicts(measured, regressions, higher_is_better=higher_is_better)
+        return _print_gate(verdicts + failures, regressions, term, markdown)
     return 0
+
+
+def _print_gate(
+    verdicts: list[BenchmarkVerdict], config: RegressionConfig, term: Terminal, markdown: bool
+) -> int:
+    text, code = _regression_panel(
+        verdicts, default_threshold=config.default_threshold, markdown=markdown
+    )
+    if text and markdown:
+        term.print("")
+        term.print(text)
+    elif text:
+        print(text, file=sys.stderr)
+    return code
 
 
 def compare(
@@ -755,7 +765,8 @@ def compare(
     regressions : RegressionConfig, optional
         Gate the second file against the baseline, and print a regression panel.
         A benchmark that the baseline measured and that failed in the second file
-        fails the gate. One skipped on purpose or missing only warns.
+        fails the gate even if another repetition succeeded. A missing benchmark
+        or an intentional skip only produces a warning.
     counters : Iterable[CounterRule], default ()
         Which direction is an improvement per counter, as ``[[tool.mew.counters]]``
         configures it. The first matching rule wins. Without one, only
@@ -828,7 +839,9 @@ def compare(
     for (path, run), short in zip(specs, shorts, strict=True):  # the baseline first
         source = f"{path}@{run}" if run else str(path)
         selected = conditions if run is None else [*conditions, (("run", "id"), f"{run}*")]
-        samples, ctx, skipped = load_column(path, metric, selected)
+        samples, ctx, skipped = load_column(
+            path, metric, selected, gated_candidate=regressions is not None and len(columns) == 1
+        )
         if run is not None and (runs := ctx.get("runs", 1)) > 1:
             raise ValueError(
                 f"{source}: {runs} runs have an id starting with {run!r}\n"
