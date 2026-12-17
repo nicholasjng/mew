@@ -799,3 +799,30 @@ def test_run_with_an_empty_reporter_list_reports_nothing(capsys):
 
     assert mew.run(reporter=[]) == 1
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("concurrent", [False, True])
+def test_overlapping_run_is_rejected(concurrent):
+    from concurrent.futures import ThreadPoolExecutor
+
+    errors = []
+
+    def attempt():
+        with pytest.raises(RuntimeError, match="a benchmark run is already in progress") as exc:
+            mew.run(entries=[], reporter=Capture())
+        errors.append(str(exc.value))
+
+    @mew.benchmark(iterations=1)
+    def bench_outer(state):
+        if concurrent:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(attempt).result()
+        else:
+            attempt()
+        for _ in state:
+            pass
+
+    cap = Capture()
+    mew.run(reporter=cap)
+    assert errors == ["a benchmark run is already in progress"]
+    assert cap.runs[0]["skip"] is None

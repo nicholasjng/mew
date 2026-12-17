@@ -20,7 +20,7 @@ namespace {
 
 // `Type: message`, led by `line N: ` for the traceback's last line in the benchmark's `file`.
 // The traceback goes to stderr, as it holds paths a shared result file shouldn't.
-std::string skip_message(const nb::python_error& e, nb::handle file) noexcept {
+std::string skip_message(const nb::python_error& e, nb::handle file) {
     std::string message = "the benchmark raised an exception";
     try {
         nb::module_ traceback = nb::module_::import_("traceback");
