@@ -62,12 +62,19 @@ def _values(row: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
     """A row's metrics as ``(key, value)``, only those it has: faster than a lookup per metric."""
     yield "real_time", row.get("real_time")
     yield "cpu_time", row.get("cpu_time")
-    for c in row.get("counters") or ():
-        if isinstance(c, dict):
-            yield f"counters.{c.get('name')}", c.get("value")
+    for c in _counters(row):
+        yield f"counters.{c['name']}", c.get("value")
     if isinstance(mem := row.get("memory"), dict):
         for f in MEMORY_FIELDS:
             yield f"memory.{f}", mem.get(f)
+
+
+def _counters(row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """A row's counter records, without any that aren't a record with a name."""
+    counters = row.get("counters")
+    if not isinstance(counters, list):
+        return []
+    return [c for c in counters if isinstance(c, dict) and isinstance(c.get("name"), str)]
 
 
 def _band(meds: list[float | None], ends: list[float | None]) -> list[int | None]:
@@ -544,7 +551,7 @@ def _read(path: Path, where: Where) -> tuple[list[_RunData], dict[str, Any], set
             continue
         name = r["name"]
         run.versions[name] = r.get("version")
-        for c in r.get("counters") or []:
+        for c in _counters(r):
             formats.setdefault(c["name"], c.get("format"))
         if isinstance(mem := r.get("memory"), dict):
             memory |= {f for f in MEMORY_FIELDS if isinstance(mem.get(f), int | float)}
