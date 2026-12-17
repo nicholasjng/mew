@@ -259,3 +259,16 @@ def test_gate_ignores_failures_the_baseline_shares_or_the_pattern_leaves_out(
     assert compare([base, other], regressions=gate, terminal=Console()) == 0
     other, base = _write_pair(tmp_path, other=[ok, failed], base=[ok, _row("b", 100.0)])
     assert compare([base, other], pattern="a", regressions=gate, terminal=Console()) == 0
+
+
+@pytest.mark.parametrize("extra", [[], [_row("other", 1.0)], [_row("b", 200.0)]])
+@pytest.mark.parametrize("output", ["rich", "markdown"])
+def test_gate_keeps_failures_without_a_shared_sample_or_with_a_success(
+    tmp_path, capsys, extra, output
+):
+    failed = _row("b", 0.0, skip={"reason": "error", "message": "boom"})
+    other, base = _write_pair(tmp_path, other=[failed, *extra], base=[_row("b", 100.0)])
+    term = Console()
+    assert compare([base, other], regressions=RegressionConfig(), terminal=term, format=output) == 3
+    panel = term.export_text() if output == "markdown" else capsys.readouterr().err
+    assert "0 regressions, 0 over-but-allowed, 1 failed." in panel

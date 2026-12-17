@@ -318,12 +318,14 @@ def load_column(
     path: Path,
     metric: str,
     where: Where | None = None,
+    *,
+    gated_candidate: bool = False,
 ) -> tuple[dict[str, Sample], dict[str, Any], dict[str, dict[str, Any]]]:
     """Load one comparison column from a result file: every run in it, reduced.
 
     Returns the samples by name, the provenance of the newest measured row, and
-    the benchmarks the file has only as skipped, by name, with their ``skip``
-    blocks, so a caller can tell a skipped benchmark from a failed or missing one.
+    skip reasons by name. A gated candidate retains errors even when another
+    repetition succeeded or the entire candidate failed.
     Only the rows ``where`` matches count, and only their runs pool.
     """
     # Every run in the file pools into one sample.
@@ -332,7 +334,7 @@ def load_column(
         raise ValueError(f"{path}: no measurements in file")
     _warn_pooled_skew(path, selected)
     measured = [r for r in selected if _is_measurement_row(r)]
-    if not measured:
+    if not measured and not gated_candidate:
         raise ValueError(f"{path}: no measurements, only skipped rows")
     # Repetitions of one benchmark share its `name[label]`.
     groups: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -350,9 +352,15 @@ def load_column(
         for r in selected
         if isinstance(r.get("skip"), dict) and r["name"] not in groups
     }
-    provenance = _provenance(measured)
+    if gated_candidate:
+        # A later success or deliberate skip cannot erase a failed repetition.
+        for row in selected:
+            skip = row.get("skip")
+            if isinstance(skip, dict) and skip.get("reason") == "error":
+                skipped[row["name"]] = skip
+    provenance = _provenance(measured or selected)
     # The provenance is the newest run's, so say how many runs there were.
-    if (runs := len({run_key(r) for r in measured})) > 1:
+    if (runs := len({run_key(r) for r in (selected if gated_candidate else measured)})) > 1:
         provenance["runs"] = runs
     return samples, provenance, skipped
 
