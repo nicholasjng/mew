@@ -106,9 +106,10 @@ function buildItems() {
 function prepare(it) {
   const ss = it.cases.map(S), breaks = new Set(), steps = new Map();
   for (const s of ss) {
+    // A dirty run's version is of its uncommitted edits, which the history never had.
     let prev;
     for (let i = 0; i < s.m.length; i++) {
-      if (s.m[i] == null) continue;
+      if (s.m[i] == null || !usable(i)) continue;
       if (prev !== undefined && s.v[i] !== prev) breaks.add(i);
       prev = s.v[i];
     }
@@ -449,7 +450,8 @@ function drawSpark(cv, it) {
   const [a, b] = cur(), i0 = Math.max(0, Math.ceil(a)), i1 = Math.min(nRuns() - 1, Math.floor(b));
   const lines = it.family ? it.norm : [S(it.cases[0]).m], cs = it.family ? colors() : [css('--s1')];
   let lo = Infinity, hi = -Infinity;
-  for (const l of lines) for (let i = i0; i <= i1; i++) if (l[i] != null) { lo = Math.min(lo, l[i]); hi = Math.max(hi, l[i]); }
+  // Scale to the points it draws, as a dirty run can lie anywhere and flatten the line.
+  for (const l of lines) for (let i = i0; i <= i1; i++) if (l[i] != null && usable(i)) { lo = Math.min(lo, l[i]); hi = Math.max(hi, l[i]); }
   if (!isFinite(lo)) return;
   // Span at least the step threshold either side of the middle, so noise on a flat
   // benchmark draws flat instead of filling the row like a real change.
