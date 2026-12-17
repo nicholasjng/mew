@@ -5,6 +5,7 @@
 #include <nanobind/stl/string.h>
 
 #include <bit>
+#include <cstdint>
 #include <string>
 
 #include "bindings.h"
@@ -191,6 +192,7 @@ void register_state(nb::module_& m) {
     pause_scope_spec.name = pause_scope_name.c_str();
     pause_scope_type = reinterpret_cast<PyTypeObject*>(PyType_FromSpec(&pause_scope_spec));
     if (!pause_scope_type) throw nb::python_error();
+    // Keep the original reference for state_pause(), even if the module attribute is deleted.
     m.attr("PauseScope") = nb::borrow(reinterpret_cast<PyObject*>(pause_scope_type));
 
     nb::class_<benchmark::State>(

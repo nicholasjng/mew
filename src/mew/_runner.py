@@ -14,8 +14,8 @@ import threading
 import time
 import uuid
 import warnings
-from collections.abc import Iterable, Mapping, Sequence
-from contextlib import ExitStack
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from typing import Any, BinaryIO
 
@@ -101,6 +101,21 @@ def _gb_argv(
     ]
 
 
+# Google Benchmark shares its registry and managers across all runs.
+_run_lock = threading.Lock()
+
+
+@contextmanager
+def _exclusive_run() -> Generator[None]:
+    if not _run_lock.acquire(blocking=False):
+        raise RuntimeError("a benchmark run is already in progress")
+    try:
+        yield
+    finally:
+        _run_lock.release()
+
+
+@_exclusive_run()
 def run(
     entries: Sequence[Entry] | None = None,
     *,
@@ -121,6 +136,10 @@ def run(
 
     Each call is one run, whose time-ordered ID every row carries, so several
     runs can share a result file.
+
+    A memory or profiler pass can raise or call ``skip_with_error()``.
+    The row reports the error and retains its measured times.
+    A failed memory pass skips the profiler pass for that repetition.
 
     Parameters
     ----------
@@ -187,7 +206,7 @@ def run(
     ValueError
         If a run option is out of range, or ``run_name`` is empty.
     RuntimeError
-        With ``strict``, if threaded benchmarks are selected on a GIL build.
+        If a run is in progress or strict mode selects threaded benchmarks on a GIL build.
     """
     cli = _gb_argv(min_time, min_warmup_time, repetitions, random_interleaving, dry_run)
     if run_name is not None:

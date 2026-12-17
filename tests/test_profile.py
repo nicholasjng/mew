@@ -1008,3 +1008,34 @@ def test_memray_counts_python_objects(tmp_path):
     # 5,000 dicts and strings are well over 500 KiB, but untraced the peak was ~40 KiB.
     assert memory["peak_bytes"] > 500 * 1024
     assert memory["allocations_per_iteration"] > 5_000
+
+
+@pytest.mark.parametrize("kind", ["memory", "profiler"])
+@pytest.mark.parametrize("raises", [True, False])
+def test_failed_pass_keeps_measured_times(kind, raises):
+    calls = 0
+
+    @mew.benchmark(iterations=4, use_manual_time=True)
+    def bench_failed_pass(state):
+        nonlocal calls
+        calls += 1
+        for _ in state:
+            if calls == 2:
+                if raises:
+                    raise ValueError("unavailable")
+                state.skip_with_error("unavailable")
+                return
+            state.set_iteration_time(0.001)
+
+    cap = Capture()
+    profiler = FakeProfilerManager()
+    memory = FakeMemoryManager() if kind == "memory" else None
+    mew.run(reporter=cap, memory_manager=memory, profiler_manager=profiler)
+    (row,) = cap.runs
+    assert row["skip"]["reason"] == "error"
+    assert row["skip"]["message"].startswith(f"{kind} pass: ")
+    assert row["skip"]["message"].endswith("unavailable")
+    assert row["real_time"] == pytest.approx(1e6)
+    assert row["iterations"] == 4
+    assert row["memory"] is row["cpu_profile"] is None
+    assert calls == 2

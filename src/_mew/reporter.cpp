@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "abort.h"
@@ -111,7 +112,7 @@ nb::dict run_to_dict(const Run& r, const nb::dict& params, const nb::dict& versi
     return d;
 }
 
-class PyReporter : public BenchmarkReporter {
+class PyReporter final : public BenchmarkReporter {
    public:
     // Constructed and destroyed by `run_benchmarks` while it holds the GIL.
     PyReporter(nb::object py, nb::dict run_context, nb::dict params, nb::dict versions,
