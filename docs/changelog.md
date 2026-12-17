@@ -67,6 +67,7 @@ The [stability policy](reference/stability.md) says what counts as a break.
   A `--baseline` before the oldest run is relative to the first run, where it was an error.
 - `mew report` warns when the repository lacks the commits of runs, as a shallow clone does, and the page names those commits.
   Each of their steps said "not in the history of HEAD".
+- In `mew report`'s table, a dirty run no longer flattens a benchmark's sparkline, and its benchmark version no longer marks the code as changed.
 
 ## Version 0.5.0 (Dec 2, 2026)
 
