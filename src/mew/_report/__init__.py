@@ -84,9 +84,14 @@ def _sig(v: float | None) -> float | None:
     return None if v is None else float(f"{v:.4g}")
 
 
+# sys.platform's names, as people know them.
+_OS_NAMES = {"linux": "Linux", "darwin": "macOS", "win32": "Windows"}
+
+
 def machine_label(ctx: Mapping[str, Any]) -> str:
     """Machine and interpreter: the context results shouldn't be pooled across.
 
+    The OS counts, as CI runners of different OSes often share a CPU model.
     Where the OS names no CPU, as Linux on Arm, the architecture stands in, so
     that an Arm machine isn't pooled with every other machine of its CPU count.
     """
@@ -97,6 +102,7 @@ def machine_label(ctx: Mapping[str, Any]) -> str:
     ft = " free-threaded" if py.get("free_threaded_build") else ""
     parts = [
         ctx.get("host"),
+        _OS_NAMES.get(ctx.get("os"), ctx.get("os")),
         ctx.get("cpu_model") or (f"{ctx['arch']} CPU" if ctx.get("arch") else "unknown CPU"),
         f"{ctx['num_cpus']} CPUs" if ctx.get("num_cpus") else None,
         " ".join(p for p in (impl, minor) if p) + ft,
