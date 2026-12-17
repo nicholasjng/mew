@@ -309,7 +309,8 @@ function openCompare(it, a, b) {
       const s = S(c), x = s.m[a], y = s.m[b], nm = it.family ? label(it, c) : shortName(it);
       if (x == null || y == null) return `<li><span class="delta hint">–</span>${esc(nm)}: not measured at both points</li>`;
       const d = rel(x, y), apart = s.hi[a] < s.lo[b] || s.hi[b] < s.lo[a];
-      return `<li><span class="delta ${stepClass(d)}">${pct(d)}</span>${esc(nm)}: ${fmt(x)} → ${fmt(y)} ` +
+      // Repetitions that overlap are no evidence of a change, so it isn't coloured as one.
+      return `<li><span class="delta ${apart ? stepClass(d) : 'hint'}">${pct(d)}</span>${esc(nm)}: ${fmt(x)} → ${fmt(y)} ` +
         `<span class="hint">(repetitions ${apart ? "don't overlap" : 'overlap'})</span></li>`;
     });
     const cs = between(a, b);
