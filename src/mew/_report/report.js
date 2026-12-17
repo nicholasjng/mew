@@ -229,7 +229,7 @@ function valueHTML(it, pos) {
     return `${at}: <b>${fmt(s.m[p])}</b> (${fmt(s.lo[p])} – ${fmt(s.hi[p])})`;
   }
   const cs = colors();
-  return `${at}: ` + it.cases.map((c, j) => `<span class="lg"><i style="background:${cs[j]}"></i>${esc(label(it, c))} <b>${fmt(S(c).m[p])}</b></span>`).join('');
+  return `${at}: ` + it.cases.map((c, j) => `<span class="lg"><i style="background:${cs[j]}"></i>${esc(label(it, c))} <b>${fmt(S(c).m[p])}</b></span>`).join(' ');
 }
 function makePlot(el, valEl, it) {
   const cs = colors(), card = css('--card');
