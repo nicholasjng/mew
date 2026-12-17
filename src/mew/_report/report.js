@@ -45,7 +45,11 @@ function rangeText(a, b) {
   // Without the repository there is no history: name the point's own commit.
   if (!D.chain.length) return run(b).c ? `${commitLink(run(b).c)} <span class="subj">${esc(run(b).s)}</span>` : `<span class="hint">#${b + 1}</span>`;
   const cs = between(a, b);
-  if (!cs) return `<span class="hint">not in the history of ${esc(D.rev)}</span>`;
+  if (!cs) {
+    // A step's points are on the history unless the repository lacks one, as a shallow clone does.
+    const r = run(b), why = r.miss ? 'missing from the repository' : run(a).miss ? 'the point before is missing from the repository' : `not in the history of ${esc(D.rev)}`;
+    return (r.c ? commitLink(r.c) + (r.s ? ` <span class="subj">${esc(r.s)}</span>` : '') + ' ' : '') + `<span class="hint">${why}</span>`;
+  }
   if (cs.length === 1) return `${commitLink(cs[0][0])} <span class="subj">${esc(cs[0][1])}</span>`;
   const link = D.compareUrl ? ` <a href="${esc(D.compareUrl.replace('{base}', run(a).c).replace('{head}', run(b).c))}" target="_blank" rel="noopener">compare</a>` : '';
   return `<code>${esc(run(a).c.slice(0, 7))}..${esc(run(b).c.slice(0, 7))}</code> <span class="subj" title="${esc(cs.map(([h, t]) => h.slice(0, 7) + ' ' + t).join('\n'))}">${cs.length} commits</span>${link}`;
@@ -280,7 +284,7 @@ function showInfo(pos, it) {
   const r = run(pos), s = it && !it.family ? S(it.cases[0]) : null, ver = s && s.v[pos] != null ? D.versions[s.v[pos]] : null;
   let prev = pos - 1; while (prev >= 0 && !usable(prev)) prev--;
   const since = usable(pos) && prev >= 0 ? between(prev, pos) : null;
-  const flags = [r.k > 1 && `${r.k} runs pooled`, r.dirty && 'dirty: uncommitted edits', r.off && `not in the history of ${esc(D.rev)}`, r.rw && 'rewritten since it ran'].filter(Boolean);
+  const flags = [r.k > 1 && `${r.k} runs pooled`, r.dirty && 'dirty: uncommitted edits', r.off && `not in the history of ${esc(D.rev)}`, r.miss && 'missing from the repository', r.rw && 'rewritten since it ran'].filter(Boolean);
   el.innerHTML = `<b>#${pos + 1}</b> · <b>${esc(r.c.slice(0, 10))}</b> ${esc(r.s)}` + (r.t ? ` · committed ${esc(r.t)}` : '') + ` · ran ${esc(r.d)}` + (r.n ? ` · ${esc(r.n)}` : '') +
     (since && since.length > 1 ? ` · ${since.length} commits since the previous point` : '') +
     flags.map(f => ` · <span class="flag">${f}</span>`).join('') + (ver ? ` · ${esc(ver)}` : '');
@@ -311,7 +315,8 @@ function openCompare(it, a, b) {
     const commits = cs
       ? `<details${cs.length <= 8 ? ' open' : ''}><summary>${cs.length} commit${cs.length === 1 ? '' : 's'} after #${a + 1}, up to #${b + 1}</summary>` +
         `<ol>${cs.slice(-300).map(([h, t]) => `<li>${commitLink(h)} ${esc(t)}</li>`).join('')}</ol></details>`
-      : `<p class="hint">${D.chain.length ? `A point is not in the history of ${esc(D.rev)}, so there is no commit range between them.` : "Run mew report from the project's repository to list the commits between the points."}</p>`;
+      : `<p class="hint">${run(a).miss || run(b).miss ? 'A point is missing from the repository, so there is no commit range between them. A shallow clone lacks older commits.'
+        : D.chain.length ? `A point is not in the history of ${esc(D.rev)}, so there is no commit range between them.` : "Run mew report from the project's repository to list the commits between the points."}</p>`;
     el.innerHTML = `<div class="cmp-head"><span><b>#${a + 1}</b> ${commitLink(run(a).c)} → <b>#${b + 1}</b> ${commitLink(run(b).c)} · ${esc(it.key)}</span>${close}</div>` +
       `<ul class="cmp-rows">${rows.join('')}</ul>${commits}` +
       `<ul class="cmp-rows">${runIds(a)}${runIds(b)}</ul>`;
@@ -550,8 +555,9 @@ function rebuild() {
   if (lastN) { state.range = lastN < nRuns() ? [nRuns() - lastN, nRuns() - 1] : null; lastN = null; }
   if (state.range && state.range[1] >= nRuns()) state.range = null;
   items = buildItems();
-  const m = M(), benchmarks = items.reduce((n, it) => n + it.cases.length, 0);
+  const m = M(), benchmarks = items.reduce((n, it) => n + it.cases.length, 0), missing = m.points.reduce((n, p) => n + (p.miss ? p.k : 0), 0);
   $('#meta').textContent = `${m.points.length} points (${m.points.reduce((n, p) => n + p.k, 0)} runs) on this machine, ordered ${D.chain.length ? `along the first-parent history of ${D.rev}` : 'by date'}, runs from ${run(0).d.slice(0, 10)} to ${run(nRuns() - 1).d.slice(0, 10)} · ` +
+    (missing ? `${missing} run${missing === 1 ? '' : 's'} at commits missing from the repository, placed by date · ` : '') +
     `${benchmarks} benchmarks in ${items.length} charts · median of repetitions, band min–max · ` +
     `steps: ≥${+(D.threshold * 100).toPrecision(4)}% and ≥${D.noiseK}× the noise between the medians of ${D.window} points each side, every point past every other (p < 0.01)`;
   for (const o of $('#metric').options) o.disabled = !Object.values(m.bench).some(b => b[o.value]);

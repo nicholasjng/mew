@@ -255,6 +255,7 @@ class _Run:
     rewritten: bool = False
     ci: int | None = None  # index in the history, None if off it or unknown
     off: bool = False  # a commit the repository has, but not in the history
+    missing: bool = False  # a commit the repository lacks, as a shallow clone does
     key: tuple = ()
     committed: int | None = None  # the repository's commit time, else the recorded one
 
@@ -266,6 +267,7 @@ class _Point:
     subject: str
     dirty: bool
     off: bool
+    missing: bool
     ci: int | None
     key: tuple
     committed: int | None
@@ -335,6 +337,7 @@ def _place(
         info.ci = index.get(info.commit)
         # A commit unknown to the repository, as in a shallow clone, isn't off the history.
         info.off = info.ci is None and info.commit in desc
+        info.missing = bool(info.commit) and info.commit not in desc
         if info.ci is not None:
             # In the history, commits sort by position and their reruns by date.
             info.key = (info.ci, 0, info.ts, n)
@@ -372,6 +375,7 @@ def _points(members: list[int], infos: list[_Run]) -> list[_Point]:
                 subject=info.subject,
                 dirty=info.dirty,
                 off=info.off,
+                missing=info.missing,
                 ci=info.ci,
                 key=info.key,
                 committed=info.committed,
@@ -635,6 +639,7 @@ def _point_data(p: _Point, infos: list[_Run], chain_start: int) -> dict[str, Any
         "dirty": p.dirty,
         "ci": None if p.ci is None else p.ci - chain_start,
         "off": p.off,
+        "miss": p.missing,
         "rw": any(infos[g].rewritten for g in p.runs),
         "ids": [infos[g].id for g in p.runs],
     }
@@ -750,6 +755,7 @@ class Summary:
     machines: int
     runs: int
     committed: int  # runs that recorded a commit
+    missing: int  # runs at a commit the repository lacks
     steps: int  # in real time
     size: int  # bytes
 
@@ -804,4 +810,5 @@ def write(
     points = [p for m in data["machines"] for p in m["points"]]
     runs = sum(p["k"] for p in points)
     committed = sum(p["k"] for p in points if p["c"])
-    return Summary(len(data["machines"]), runs, committed, steps, len(page.encode()))
+    missing = sum(p["k"] for p in points if p["miss"])
+    return Summary(len(data["machines"]), runs, committed, missing, steps, len(page.encode()))

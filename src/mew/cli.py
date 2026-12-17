@@ -536,6 +536,12 @@ def report(
             "no run recorded a commit, so the page orders runs by date\n"
             "hint: mew run records context.vcs in a git or jj working copy"
         )
+    elif s.missing:
+        warn(
+            f"the page places {plural(s.missing, 'run')} by date, "
+            "as the repository lacks their commits\n"
+            "hint: fetch a shallow clone's history with git fetch --unshallow"
+        )
 
 
 def _unique_prefix_width(ids: list[str]) -> int:
