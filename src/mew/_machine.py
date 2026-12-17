@@ -123,19 +123,19 @@ def machine_context() -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        These keys:
+        The machine and interpreter, under the keys below.
 
-        - ``os``: the platform, as :data:`sys.platform` names it, such as
+        - ``os`` is the platform, as :data:`sys.platform` names it, such as
           ``"linux"``.
-        - ``arch``: the machine's architecture, as :func:`platform.machine`
+        - ``arch`` is the machine's architecture, as :func:`platform.machine`
           names it, such as ``"x86_64"`` or ``"arm64"``, or ``None`` where
           Python can't tell.
-        - ``cpu_model``: the name the OS gives the CPU, such as ``"Apple M2"``,
-          or ``None`` where it gives none, as on Linux on Arm.
-        - ``num_cpus``: the number of CPUs.
-        - ``cpu_scaling_enabled``: ``True`` only when frequency scaling was
+        - ``cpu_model`` is the name the OS gives the CPU, such as
+          ``"Apple M2"``, or ``None`` where it gives none, as on Linux on Arm.
+        - ``num_cpus`` is the number of CPUs.
+        - ``cpu_scaling_enabled`` is ``True`` only when frequency scaling was
           detected.
-        - ``python``: the interpreter's ``version``, ``implementation``,
+        - ``python`` holds the interpreter's ``version``, ``implementation``,
           ``free_threaded_build`` and ``gil_enabled``.
     """
     with _silence_native_stderr():
@@ -254,7 +254,7 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any] | None:
     Parameters
     ----------
     cwd : Path, optional
-        Directory to inspect. Defaults to the current directory.
+        Directory to inspect. The default is the current directory.
 
     Returns
     -------
@@ -263,8 +263,9 @@ def vcs_context(cwd: Path | None = None) -> dict[str, Any] | None:
         ``commit`` is the last commit the working copy builds on, ``HEAD`` in
         git and ``@-`` in jj, and ``dirty`` says whether it has edits on top.
         ``commit_date`` is when that commit was committed, in UTC.
-        jj also records the ``change_id``: the parent's for a clean working
-        copy, else the working copy's own, which survives rewrites. ``dirty``
-        is left out when ``git status`` fails, e.g. times out.
+        jj also records the ``change_id``, which survives rewrites. It is the
+        parent's for a clean working copy, else the working copy's own.
+        ``dirty`` is left out when ``git status`` fails, such as when it times
+        out.
     """
     return _jj(cwd) or _git(cwd) or None

@@ -80,7 +80,7 @@ class Entry:
     tags : frozenset[str]
         Selection tags.
     version : str, optional
-        The rows' ``version``: the decorator's, else a hash of the source.
+        The rows' ``version``, which is the decorator's, else a hash of the source.
     """
 
     name: str
@@ -202,13 +202,13 @@ class Registry:
         Parameters
         ----------
         pattern : str, optional
-            Name regex, searched for (``re.search``). A match on some cases of a
+            Name regex, matched with ``re.search``. A match on some cases of a
             family narrows the family to those cases.
         tags : Iterable[str], optional
             Selects entries with any of these tags.
         literal : bool, default False
-            Match ``pattern`` as plain text, e.g. to keep a ``name[label]``'s
-            brackets.
+            Match ``pattern`` as plain text, so that a ``name[label]``'s brackets
+            match themselves.
 
         Returns
         -------

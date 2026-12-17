@@ -18,7 +18,7 @@
 ## DuckDB macros
 
 `load_macros()` runs `mew/results.sql`, which ships with mew, on a DuckDB connection.
-Each macro takes what `read_json` takes: a path, a glob, or a list of paths.
+Each macro takes what `read_json` takes, such as a path, a glob or a list of paths.
 
 | Macro | Rows |
 | --- | --- |

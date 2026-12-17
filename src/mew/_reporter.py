@@ -228,23 +228,23 @@ class RichReporter(Reporter):
     """Print results as a table, a row per result as it arrives.
 
     The header prints before the first result, so the columns are chosen up
-    front. Below a row, an indented line lists what has no column: a label the
-    benchmark set, its counters and, with ``show_cpu``, its CPU profile. When the
-    run ends, a second table sums up each repeated benchmark: the median times,
-    and the stddev and cv (stddev over the mean) of the real time. The terminal
-    width is read once per run.
+    front. Below a row, an indented line lists what has no column, which is a
+    label the benchmark set, its counters and, with ``show_cpu``, its CPU
+    profile. When the run ends, a second table sums up each repeated benchmark
+    with its median times and the stddev and cv of its real time. The cv is the
+    stddev over the mean. The terminal width is read once per run.
 
     Parameters
     ----------
     terminal : mew.Terminal, optional
-        Where to print, stdout by default, colored when it is a terminal.
+        Where to print, colored when it is a terminal. The default is stdout.
     show_memory : bool, default False
         Add a ``Peak Mem`` column.
     show_cpu : bool, default False
         List each row's sample count and hottest function.
     name_width : int, optional
         Width of the name column, such as the longest name the run will report.
-        By default, all the width the other columns leave.
+        The default is all the width the other columns leave.
     show_repetitions : bool, default True
         Print each repetition of a repeated benchmark. Without them, it appears
         only in the closing summary. Result files keep every repetition either way.

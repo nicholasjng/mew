@@ -695,9 +695,9 @@ def compare(
     Parameters
     ----------
     files : Sequence[str or Path]
-        JSON, JSONL or gzipped JSONL result files, the baseline first:
+        JSON, JSONL or gzipped JSONL result files, the baseline first.
         ``compare(["base.json", "head.json"])`` compares head against base. A
-        file is one sample: the runs appended to it pool as repetitions,
+        file is one sample, so the runs appended to it pool as repetitions,
         with a warning when they differ in machine, interpreter, mew version
         or commit. ``file@id`` is the one run of ``file`` whose id starts with
         ``id``, as ``mew log`` shows it, so two runs of an archive compare as
@@ -707,13 +707,13 @@ def compare(
         memory figures, ``"memory.peak_bytes"`` or
         ``"memory.allocations_per_iteration"``. The latter compares
         implementations of different speed. ``"counters.<name>"`` compares the
-        counter ``<name>``, e.g. ``"counters.items_per_second"``, in the
+        counter ``<name>``, such as ``"counters.items_per_second"``, in the
         direction ``counters`` gives it. Without one, the delta is neither
         good nor bad, and the counter can't be gated on.
     pattern : str, optional
         Regex searched for in benchmark names.
     literal : bool, default False
-        Match ``pattern`` as plain text, e.g. to keep a ``name[label]``'s brackets.
+        Match ``pattern`` as plain text, so that a ``name[label]``'s brackets match themselves.
     regressions : RegressionConfig, optional
         Gate the second file against the baseline, and print a regression panel.
         A benchmark that the baseline measured and that failed in the second file
@@ -721,8 +721,8 @@ def compare(
     counters : Iterable[CounterRule], default ()
         Which direction is an improvement per counter, as ``[[tool.mew.counters]]``
         configures it. The first matching rule wins. Without one, only
-        ``items_per_second`` and ``bytes_per_second`` have a direction: higher is
-        better.
+        ``items_per_second`` and ``bytes_per_second`` have a direction, in which
+        higher is better.
     layout : {"auto", "full", "compact", "long"}, default "auto"
         ``"full"`` shows each file's value, delta and ratio. ``"compact"`` shows
         one cell per file, its delta marked ``▲`` or ``▼`` where significant
@@ -736,7 +736,7 @@ def compare(
         Compare only the rows these conditions match in every file, as
         :func:`mew.results.read_results` takes them.
     terminal : mew.Terminal, optional
-        Where to print, stdout by default.
+        Where to print. The default is stdout.
 
     Returns
     -------
