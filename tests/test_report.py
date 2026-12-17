@@ -92,12 +92,30 @@ def _steps(data: dict, name: str = "b", machine: int = 0) -> list[list]:
 
 
 def test_a_step_is_found_at_its_point_and_names_the_point_before(tmp_path):
-    """+20% from point 15 on: one step, at 15, after 14, with the delta and p."""
+    """+20% from point 15 on: one step, at 15, after 14, with the delta."""
     values = _noisy(15, 100, 0.005) + _noisy(15, 120, 0.005, seed=2)
-    [[i, prev, delta, p, allowed]] = _steps(_build(tmp_path, _history(values)))
+    [[i, prev, delta, allowed]] = _steps(_build(tmp_path, _history(values)))
     assert (i, prev, allowed) == (15, 14, 0)
     assert delta == pytest.approx(0.2, abs=0.02)
-    assert p < 0.01
+
+
+def test_a_step_is_found_where_points_tie():
+    """Whole numbers, as of peak memory, tie. A Mann-Whitney test's normal
+    approximation puts these windows at p = 0.012, though no point overlaps."""
+    meds: list[float | None] = [
+        1000.0,
+        1000.0,
+        1001.0,
+        1002.0,
+        1003.0,
+        3000.0,
+        3000.0,
+        3001.0,
+        3002.0,
+        3003.0,
+    ]
+    steps = _report.find_steps(meds, [0] * 10, [True] * 10, 0.05, None)
+    assert steps == [[5, 4, pytest.approx(2.0, abs=0.01)]]
 
 
 def test_a_step_near_the_newest_points_is_placed_at_its_own_point(tmp_path):
@@ -175,9 +193,9 @@ def test_allowlist_marks_a_worse_step_allowed_and_a_stricter_rule_finds_smaller_
     ]
     data = _build(tmp_path, rows, cfg)
     bench = data["machines"][0]["bench"]
-    assert [s[4] for s in _steps(data, "lax")] == [1]
+    assert [s[3] for s in _steps(data, "lax")] == [1]
     assert bench["lax"]["real_time"]["rule"] == [30.0, "known cost"]
-    assert [s[4] for s in _steps(data, "strict")] == [0]
+    assert [s[3] for s in _steps(data, "strict")] == [0]
     assert _steps(data, "plain") == []
 
 

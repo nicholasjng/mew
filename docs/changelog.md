@@ -56,6 +56,8 @@ The [stability policy](reference/stability.md) says what counts as a break.
 
 - `mew report` keeps machines apart by OS.
   It pooled the runs of CI runners with different OSes and the same CPU into one series.
+- `mew report` finds steps in metrics whose values tie, such as peak memory.
+  It found a 3× jump in whole numbers about one time in ten.
 
 ## Version 0.5.0 (Dec 2, 2026)
 

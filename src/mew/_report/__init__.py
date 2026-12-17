@@ -38,7 +38,6 @@ from mew._results import (
     MEMORY_METRICS,
     ROW_STAMP_FIELDS,
     iter_rows,
-    mannwhitney_p,
     run_key,
 )
 from mew.config import Config
@@ -51,11 +50,12 @@ MEMORY_LABELS = {
 MEMORY_FIELDS = sorted(m.partition(".")[2] for m in MEMORY_METRICS)
 
 # Medians of WINDOW points on each side differ by the threshold and NOISE_K times the noise.
-# Every point must also be past every other, with an exact Mann-Whitney p < ALPHA.
-# With fewer points p < 0.01 can't happen, as 3 against 3 is at best p = 0.1.
+# Every point must also be past every other.
+# For 5 against 5 that is an exact Mann-Whitney p < 0.01, with ties or without.
+# mannwhitney_p() approximates p where points tie, and misses such steps.
 # Medians of 5 differ with a standard error of about 0.76 noise, so 2x noise is about 2.6 errors.
 # 3x would only find steps of 6% on a typical +-2% CI runner.
-WINDOW, ALPHA, NOISE_K = 5, 0.01, 2
+WINDOW, NOISE_K = 5, 2
 
 
 def _values(row: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
@@ -406,12 +406,13 @@ def find_steps(
     noise (load, thermal state), so pooling them overstates significance. Both
     windows must be full and within one version, so the newest points wait for
     confirmation. Dirty points and points off the history don't take part. A step
-    must clear ``threshold`` and ``NOISE_K`` times the noise ``sd``.
+    must clear ``threshold`` and ``NOISE_K`` times the noise ``sd``, and every
+    point on one side must be past every point on the other.
 
     A window can pass one point off the step, so each step is then placed by
     least squares within its two windows.
 
-    Returns ``[point, previous usable point, delta, p]`` per step: the step lies
+    Returns ``[point, previous usable point, delta]`` per step: the step lies
     in the commits after the previous point, up to the point.
     """
     least = max(threshold, NOISE_K * (sd or 0))
@@ -423,25 +424,26 @@ def find_steps(
             continue
         a = [m for j in left if (m := meds[j]) is not None]
         b = [m for j in right if (m := meds[j]) is not None]
+        if not (max(a) < min(b) or max(b) < min(a)):
+            continue
         ml = statistics.median(a)
         if not ml:
             continue
         delta = statistics.median(b) / ml - 1
-        if abs(delta) >= least and (p := mannwhitney_p(a, b)) < ALPHA:
-            # Ties in p go to the larger gap between the windows' means.
+        if abs(delta) >= least:
             # Unlike a median, a mean moves when a window holds a point from the other side.
-            score = (p, -abs(statistics.fmean(b) - statistics.fmean(a)) / ml, k)
-            cands.append((k, p, score))
+            score = (-abs(statistics.fmean(b) - statistics.fmean(a)) / abs(ml), k)
+            cands.append((k, score))
     # A step shows in every window straddling it, so keep the split that separates best.
-    keep = [c for c in cands if all(c[2] <= o[2] for o in cands if abs(o[0] - c[0]) < WINDOW)]
+    keep = [c for c in cands if all(c[1] <= o[1] for o in cands if abs(o[0] - c[0]) < WINDOW)]
     steps: dict[int, list[Any]] = {}
-    for k, p, _ in keep:
+    for k, _ in keep:
         seg = pts[k - WINDOW : k + WINDOW]
         vals = [m for j in seg if (m := meds[j]) is not None]
         s = min(range(1, len(vals)), key=lambda s: _sse(vals[:s]) + _sse(vals[s:]))
         delta = statistics.median(vals[s:]) / statistics.median(vals[:s]) - 1
         # Two windows can place the same step, so keep the first.
-        steps.setdefault(seg[s], [seg[s], seg[s - 1], round(delta, 4), float(f"{p:.2g}")])
+        steps.setdefault(seg[s], [seg[s], seg[s - 1], round(delta, 4)])
     return [steps[i] for i in sorted(steps)]
 
 
