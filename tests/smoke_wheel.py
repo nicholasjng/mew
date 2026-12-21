@@ -23,7 +23,7 @@ assert _core.BENCHMARK_VERSION, "Google Benchmark version missing from _core"
 assert mew.__version__, "mew.__version__ is empty"  # ty: ignore[redundant-condition]
 
 # Declared package data, which the wheel lacks if wheel.packages ever drifts.
-for data in ("py.typed", "_core.pyi"):
+for data in ("py.typed", "_core.pyi", "results.sql"):
     assert (resources.files("mew") / data).is_file(), f"{data} missing from wheel"
 # `mew report` inlines its page's files into every page it writes.
 for data in ("page.html", "report.css", "report.js", "uPlot.iife.min.js", "uPlot.min.css"):

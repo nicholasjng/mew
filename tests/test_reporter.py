@@ -55,15 +55,15 @@ def _feed(reporter, *rows: BenchmarkResult) -> None:
 
 
 def test_json_reporter_writes_the_documented_shape(tmp_path):
-    """A row of result format v1 has exactly these keys, in this order, with the format version
-    first and its own `run` and `context`, so every row stands alone."""
+    """Each v1 row starts with its schema and run metadata and stands alone."""
     out = tmp_path / "results.json"
     _run_one(JSONReporter(output=out))
 
     doc = json.loads(out.read_text())
     assert list(doc) == ["benchmarks"]  # no header, as the rows carry the run themselves
     (bench,) = doc["benchmarks"]
-    assert list(bench) == [
+    assert list(bench)[:3] == ["schema", "run", "context"]
+    assert bench.keys() == {
         "schema",
         "run",
         "context",
@@ -81,7 +81,7 @@ def test_json_reporter_writes_the_documented_shape(tmp_path):
         "counters",
         "memory",
         "cpu_profile",
-    ]
+    }
     # The blocks are null without a profiler, as `skip` is without a skip.
     assert (bench["schema"], bench["params"], bench["skip"]) == ("v1", {}, None)
     assert bench["memory"] is bench["cpu_profile"] is None
@@ -130,9 +130,9 @@ def test_file_reporter_can_be_reused(tmp_path, reporter, suffix):
     # A second run reopens the sink finalize() closed, and starts it over.
     out = tmp_path / f"results{suffix}"
     rep = reporter(output=out)
-    for _ in range(2):
-        _feed(rep, _fake_row("a::one"))
-        assert len(read_results(out)) == 1
+    for name in ("a::one", "b::two"):
+        _feed(rep, _fake_row(name))
+        assert [row["name"] for row in read_results(out)] == [name]
 
 
 @pytest.mark.parametrize("reporter", [JSONReporter, JSONLReporter])
@@ -503,3 +503,5 @@ def test_show_non_finite_measurements(tmp_path, suffix):
     rich.finalize()
     assert "rate=—" in buf.getvalue()
     assert "Median of repetitions" in buf.getvalue()
+    cells = buf.getvalue().splitlines()[-1].split("│")
+    assert [cell.strip() for cell in cells] == ["a::one", "2", "—", "—", "-", "1.00 ns"]

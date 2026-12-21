@@ -38,18 +38,19 @@ def test_run_records_its_context_beside_the_machines():
 def test_context_is_captured_at_run_start():
     """Reporters get the context as it was when `mew.run` started, not as a benchmark changed
     the dict it was given."""
-    context = {"phase": "before"}
+    context = {"inputs": {"phases": ["before"]}}
 
     @mew.benchmark
     def bench_x(state):
-        context["phase"] = "during"
+        context["inputs"]["phases"].append("during")
         for _ in state:
             pass
 
     cap = Capture()
     mew.run(min_time="1x", reporter=cap, context=context)
     assert cap.context is not None
-    assert cap.context["context"]["phase"] == "before"
+    assert context["inputs"]["phases"] == ["before", "during"]
+    assert cap.context["context"]["inputs"] == {"phases": ["before"]}
 
 
 class _Model:
