@@ -403,7 +403,7 @@ def run(
         failures = _Failures()
         reporters.append(failures)
         try:
-            _run(
+            count = _run(
                 entries,
                 reporter=reporters,
                 min_time=min_time,
@@ -424,6 +424,9 @@ def run(
             reason = e.strerror.lower() if e.strerror else str(e)
             error(f"{e.filename}: {reason}" if e.filename else reason)
             raise SystemExit(2) from e
+
+        if not count:
+            raise SystemExit(1)
 
         # Rendered from what the run already recorded, without running the suite again.
         if profile_dir is not None:

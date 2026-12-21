@@ -10,7 +10,7 @@ For examples, see [running benchmarks](../basics/running.md), [saving results](.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success. |
-| `1` | Nothing matched: no benchmark selected, a `mew show` filter matched none, or the files in a comparison share no benchmark. |
+| `1` | No benchmark was selected or runnable, a `mew show` filter matched nothing, or the files being compared share no benchmark. |
 | `2` | Usage, configuration, import, environment, or result-file error, explained on stderr. |
 | `3` | `mew compare --gate` found a regression, or a benchmark that newly failed. |
 | `4` | `mew run` ran a benchmark that raised or called `state.skip_with_error()`. The others still run, and result files are complete. |
