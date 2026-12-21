@@ -50,7 +50,7 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-        run: MEW_UBSAN=1 uv sync --group test --group duckdb --reinstall-package=mew-bench
+        run: MEW_UBSAN=1 uv sync --locked --no-default-groups --group test --group duckdb --reinstall-package=mew-bench
 
       # Preload the GCC runtime and libstdc++ used by the instrumented extension.
       - name: Run tests under UndefinedBehaviorSanitizer

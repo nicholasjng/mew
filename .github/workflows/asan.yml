@@ -84,7 +84,7 @@ jobs:
           CC: gcc
           CXX: g++
         run: |
-          MEW_ASAN=1 uv sync \
+          MEW_ASAN=1 uv sync --locked --no-default-groups \
             --python "$CPYTHON_PREFIX/bin/python3" \
             --group test --group duckdb \
             --reinstall-package=mew-bench
