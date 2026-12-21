@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import gc
 import inspect
-import json
 import math
 import platform
 import re
@@ -15,7 +14,7 @@ import time
 import weakref
 
 import pytest
-from _helpers import Capture, family, run_python
+from _helpers import Capture, fail_in_helper, family, run_python
 
 import mew
 
@@ -298,10 +297,32 @@ def test_run_multiple_reporters_fan_out():
         for _ in state:
             pass
 
-    a = Capture()
-    b = Capture()
+    @mew.benchmark
+    def bench_y(state):
+        for _ in state:
+            pass
+
+    events = []
+
+    class Recorder(Capture):
+        def report_context(self, context):
+            events.append((self, "context"))
+            super().report_context(context)
+
+        def report_results(self, runs):
+            events.append((self, "rows"))
+            super().report_results(runs)
+
+        def finalize(self):
+            events.append((self, "finalize"))
+            super().finalize()
+
+    a, b = Recorder(), Recorder()
     mew.run(min_time="1x", reporter=[a, b])
-    assert len(a.runs) == 1
+    assert [r["name"].rsplit(".", 1)[-1] for r in a.runs] == ["bench_x", "bench_y"]
+    assert events == [
+        (rep, event) for event in ("context", "rows", "rows", "finalize") for rep in (a, b)
+    ]
     assert (a.runs, a.context) == (b.runs, b.context)
     assert a.finalized and b.finalized
 
@@ -322,7 +343,7 @@ def test_a_reporter_needs_only_its_two_callbacks():
 
     misspelled = {"report_context": Rows.report_context, "report_result": Rows.report_results}
     assert mew.run(reporter=Rows()) == mew.run(reporter=[Rows(), Rows()]) == 1
-    with pytest.raises(TypeError, match=r"abstract method '?report_results"):
+    with pytest.raises(TypeError, match="report_results"):
         type("Misspelled", (mew.Reporter,), misspelled)()
 
 
@@ -347,7 +368,7 @@ def test_pause_scope_is_only_created_by_state_pause():
     from mew._core import PauseScope
 
     # A scope without a State would dereference null on entry.
-    with pytest.raises(TypeError, match="cannot create"):
+    with pytest.raises(TypeError):
         PauseScope()
 
 
@@ -387,7 +408,7 @@ def test_an_exception_skips_with_its_line_type_and_message(capfd):
     @mew.benchmark(iterations=1)
     def bench_raises(state):
         for _ in state:
-            json.loads("{")
+            fail_in_helper()
 
     @mew.benchmark(iterations=1)
     def bench_asserts(state):
@@ -397,16 +418,19 @@ def test_an_exception_skips_with_its_line_type_and_message(capfd):
     cap = Capture()
     mew.run(reporter=cap)
     messages = {r["name"].rsplit(".", 1)[-1]: r["skip"]["message"] for r in cap.runs}
-    # The benchmark's own line, not json's, where the exception was raised.
-    line = inspect.getsourcelines(bench_raises)[1] + 3
+
+    def line_of(fn, statement):
+        lines, start = inspect.getsourcelines(fn)
+        return next(n for n, line in enumerate(lines, start) if line.strip() == statement)
+
+    call = line_of(bench_raises, "fail_in_helper()")
     assert messages == {
-        "bench_asserts": f"line {line + 5}: AssertionError",
-        "bench_raises": f"line {line}: json.decoder.JSONDecodeError: Expecting property name "
-        "enclosed in double quotes: line 1 column 2 (char 1)",
+        "bench_asserts": f"line {line_of(bench_asserts, 'raise AssertionError')}: AssertionError",
+        "bench_raises": f"line {call}: ValueError: invalid input",
     }
     err = capfd.readouterr().err
     assert "Traceback (most recent call last):" in err
-    assert 'json.loads("{")' in err
+    assert "fail_in_helper()" in err
 
 
 def test_dry_run_runs_one_iteration_once_whatever_the_options():

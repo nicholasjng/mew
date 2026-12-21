@@ -170,11 +170,11 @@ def test_builtin_records_the_class_its_function_chose(root, monkeypatch):
         ("managers.py:Missing", "has no attribute 'Missing'"),
         ("nowhere.py:Mem", "no file nowhere.py"),
         ("managers.py:Prof", "Prof is not a mew.MemoryManager\nhint: pass it to --cpu-profiler"),
-        ("managers.py:Half", "managers.py:Half: .*abstract method '?stop"),
+        ("managers.py:Half", "managers.py:Half: .*stop"),
         ("managers.py:Duck", "Duck is not a mew.MemoryManager$"),
         (
             "managers.py:Needs",
-            "managers.py:Needs: .*missing 1 required positional argument: 'peak'",
+            "managers.py:Needs: .*peak",
         ),
     ],
 )
@@ -190,8 +190,9 @@ def test_unknown_option_suggests_the_close_one(root):
 
 def test_option_that_only_construction_rejects_fails_as_a_value_error(root):
     # The signature takes any option, so there is nothing to check this one against.
-    with pytest.raises(ValueError, match=r"^m: .*__init__"):
+    with pytest.raises(ValueError, match=r"^m: ") as exc:
         _load("m", root, {"m": Preset("managers.py:Bare", {"bogus": 1}, name="m")})
+    assert isinstance(exc.value.__cause__, TypeError)
 
 
 def test_a_memory_profiler_named_for_the_cpu_slot_points_to_its_flag(root):

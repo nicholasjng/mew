@@ -167,3 +167,20 @@ def write_pair(
     writer(other_path, other, context=other_context)
     writer(base_path, base, context=base_context)
     return other_path, base_path
+
+
+# Let calibration adapt the sampling workload to the interpreter.
+SAMPLE_TIME = "0.1s"
+
+
+def sample_work() -> int:
+    # Self time must land in `sample_work` itself, so loop in Python rather than
+    # deferring to a C builtin like sum().
+    total = 0
+    for i in range(20_000):
+        total += i
+    return total
+
+
+def fail_in_helper():
+    raise ValueError("invalid input")
