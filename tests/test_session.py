@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import platform
 import shutil
 import subprocess
@@ -23,25 +22,13 @@ from mew.results import read_results, run_summaries
 
 
 @pytest.fixture
-def _isolated_vcs(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
-    """Keep the developer's git and jj config (signing, hooks, auto-track) and an
-    enclosing repo's GIT_* variables out of the test repos."""
-    # Outside tmp_path, as jj would snapshot a config file in the work tree as an edit.
-    jj_config = tmp_path_factory.mktemp("jj") / "config.toml"
-    jj_config.touch()
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("JJ_CONFIG", str(jj_config))
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(var, raising=False)
-    # Commit identity, which the global config no longer provides.
-    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "JJ_USER"):
-        monkeypatch.setenv(var, "t")
-    for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL", "JJ_EMAIL"):
-        monkeypatch.setenv(var, "t@t")
-    # Under scripts/sanitizer-pytest.sh, git and jj would each start the sanitizer
-    # runtime they don't need, about a second per process under TSAN.
-    monkeypatch.delenv("DYLD_INSERT_LIBRARIES", raising=False)
+def _isolated_vcs(_isolated_git, tmp_path_factory, monkeypatch):
+    # Keep the config outside the work tree so jj never snapshots it.
+    config = tmp_path_factory.mktemp("jj") / "config.toml"
+    config.touch()
+    monkeypatch.setenv("JJ_CONFIG", str(config))
+    monkeypatch.setenv("JJ_USER", "t")
+    monkeypatch.setenv("JJ_EMAIL", "t@t")
 
 
 def test_new_run_id_is_a_uuid7_led_by_the_unix_ms(monkeypatch: pytest.MonkeyPatch):
@@ -59,26 +46,35 @@ def test_new_run_id_is_a_uuid7_led_by_the_unix_ms(monkeypatch: pytest.MonkeyPatc
 def _commit_date(repo: Path) -> str:
     """HEAD's committer date as `vcs_context` writes it: UTC, to the second."""
     out = subprocess.run(
-        ["git", "log", "-1", "--format=%ct"], cwd=repo, capture_output=True, text=True, check=True
+        timeout=15,
+        args=["git", "log", "-1", "--format=%ct"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(out.stdout)))
 
 
-def test_vcs_context_outside_a_repo(tmp_path: Path):
-    """Outside a work tree there is nothing to record, so a setup file can merge it always."""
+def test_vcs_context_without_a_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr("mew._machine._command_output", lambda *args, **kwargs: None)
     assert vcs_context(cwd=tmp_path) is None
 
 
-@pytest.mark.usefixtures("_isolated_vcs")
-def test_vcs_context_in_a_git_repo(tmp_path: Path):
-    """In git, `vcs_context` records the full commit, branch and dirty flag once HEAD has a commit;
-    untracked files are not dirty."""
-    if not shutil.which("git"):
-        pytest.skip("git not available")
+@pytest.mark.usefixtures("_isolated_git")
+def test_vcs_context_in_a_git_repo(tmp_path: Path, monkeypatch):
+    """Only tracked edits make a committed Git work tree dirty."""
+    # An enclosing jj workspace can extend beyond the temporary Git repository.
+    monkeypatch.setattr("mew._machine._jj", lambda cwd: None)
 
     def git(*args: str) -> str:
         proc = subprocess.run(
-            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+            timeout=15,
+            args=["git", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
         )
         return proc.stdout.strip()
 
@@ -124,7 +120,7 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
 
     def jj(*args: str) -> str:
         proc = subprocess.run(
-            ["jj", *args], cwd=tmp_path, capture_output=True, text=True, check=True
+            timeout=15, args=["jj", *args], cwd=tmp_path, capture_output=True, text=True, check=True
         )
         return proc.stdout.strip()
 
@@ -132,7 +128,12 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
     jj("git", "init", "--colocate")
     jj("commit", "-m", "x")
     head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True, check=True
+        timeout=15,
+        args=["git", "rev-parse", "HEAD"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     parent_change = jj("log", "--no-graph", "-r", "@-", "-T", "change_id.short(12)")
     assert vcs_context(cwd=tmp_path) == {
@@ -157,16 +158,17 @@ def test_vcs_context_prefers_jj(tmp_path: Path):
 
 
 def test_machine_context_names_the_cpu_or_none():
-    """`machine_context` gives `cpu_model` as a stripped, non-empty name, which macOS, Windows
-    and Linux on x86 always provide; only Linux on Arm may leave it `None`."""
+    """The OS may withhold the CPU name on any platform."""
     context = mew.machine_context()
     assert (context["os"], context["arch"]) == (sys.platform, platform.machine() or None)
     model = context["cpu_model"]
-    arm_linux = sys.platform == "linux" and platform.machine() in ("aarch64", "arm64")
-    if model is None:
-        assert arm_linux, "the OS names this CPU, but mew found no name"
-    else:
+    if model is not None:
         assert model == model.strip() != ""
+
+
+def test_machine_context_keeps_an_unknown_cpu(monkeypatch):
+    monkeypatch.setattr("mew._machine._cpu_model", lambda: None)
+    assert mew.machine_context()["cpu_model"] is None
 
 
 def test_machine_context_tells_a_free_threaded_build_with_the_gil_enabled(

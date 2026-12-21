@@ -12,7 +12,6 @@ import math
 import os
 import random
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -23,22 +22,6 @@ from mew import _report
 from mew.cli import main
 from mew.config import Config
 from mew.regressions import AllowRule, RegressionConfig
-
-
-@pytest.fixture
-def _isolated_git(monkeypatch: pytest.MonkeyPatch):
-    """Keep the developer's git config and an enclosing repo's GIT_* variables out."""
-    if not shutil.which("git"):
-        pytest.skip("git not available")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(var, raising=False)
-    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
-        monkeypatch.setenv(var, "t")
-    for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
-        monkeypatch.setenv(var, "t@t")
-    monkeypatch.delenv("DYLD_INSERT_LIBRARIES", raising=False)
 
 
 def _run_rows(
@@ -260,7 +243,13 @@ def test_points_follow_the_history_not_the_run_dates(tmp_path):
         # A branch run goes after the history's commit made just before its own.
         env = {**os.environ, "GIT_COMMITTER_DATE": f"{1_700_000_000 + at} +0000"}
         return subprocess.run(
-            ["git", *args], cwd=tmp_path, env=env, check=True, capture_output=True, text=True
+            timeout=15,
+            args=["git", *args],
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     git("init", "-q", "-b", "main")
@@ -300,12 +289,14 @@ def test_a_commit_dated_too_early_does_not_cut_the_history(tmp_path):
     """A commit made on a machine whose clock was a year behind, between runs.
     The history before the oldest run counts too, for a baseline."""
     commits = []
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    subprocess.run(timeout=15, args=["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     for i in range(4):
         at = 1_700_000_000 + (i - 400 if i == 2 else i) * 86400
         env = {**os.environ, "GIT_COMMITTER_DATE": f"{at} +0000"}
         args = ["--allow-empty", "-m", f"c{i}"]
-        subprocess.run(["git", "commit", "-q", *args], cwd=tmp_path, env=env, check=True)
+        subprocess.run(
+            timeout=15, args=["git", "commit", "-q", *args], cwd=tmp_path, env=env, check=True
+        )
         commits.append(_report.Repo(tmp_path).resolve("HEAD") or "")
     rows = [r for n in (1, 3) for r in _run_rows(n, 100, commit=commits[n])]
     repo = _report.Repo.find(tmp_path)
@@ -320,10 +311,10 @@ def test_subjects_with_line_breaks(tmp_path):
     """git's subject joins a message's lines, but keeps a form feed or a carriage return."""
     subjects = ["form\ffeed", "carriage\rreturn", "line\u2028separator", "", "plain"]
     commits = []
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    subprocess.run(timeout=15, args=["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     for subject in subjects:
         args = ["--allow-empty", "--allow-empty-message", "--cleanup=verbatim", "-m", subject]
-        subprocess.run(["git", "commit", "-q", *args], cwd=tmp_path, check=True)
+        subprocess.run(timeout=15, args=["git", "commit", "-q", *args], cwd=tmp_path, check=True)
         commits.append(_report.Repo(tmp_path).resolve("HEAD") or "")
     rows = [r for n, c in enumerate(commits) for r in _run_rows(n, 100, commit=c)]
     data = _build(tmp_path, rows, repo=_report.Repo.find(tmp_path))
@@ -358,6 +349,7 @@ def _page_data(page: str) -> dict:
     return json.loads(gzip.decompress(base64.b64decode(blob[1])))
 
 
+@pytest.mark.usefixtures("project")
 def test_report_writes_a_reproducible_self_contained_page(tmp_path, monkeypatch, capsys):
     values = _noisy(15, 100, 0.005) + _noisy(15, 120, 0.005, seed=2)
     write_jsonl(tmp_path / "history.jsonl.gz", _history(values))
@@ -377,6 +369,7 @@ def test_report_writes_a_reproducible_self_contained_page(tmp_path, monkeypatch,
     assert len(data["machines"][0]["points"]) == 30
 
 
+@pytest.mark.usefixtures("project")
 def test_report_where_selects_rows(tmp_path, monkeypatch):
     write_jsonl(
         tmp_path / "h.jsonl", [*_history([100] * 3, host="a"), *_history([100] * 4, host="b")]
@@ -401,10 +394,16 @@ def test_the_suite_index_is_relative_to_the_first_point(tmp_path):
 
 
 @pytest.mark.usefixtures("_isolated_git")
+@pytest.mark.usefixtures("project")
 def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkeypatch, capsys):
     def git(*args: str) -> str:
         return subprocess.run(
-            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+            timeout=15,
+            args=["git", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     git("init", "-q", "-b", "main")
@@ -430,10 +429,16 @@ def test_baseline_sets_the_point_the_suite_index_is_relative_to(tmp_path, monkey
 
 
 @pytest.mark.usefixtures("_isolated_git")
+@pytest.mark.usefixtures("project")
 def test_report_warns_of_commits_the_repository_lacks(tmp_path, monkeypatch, capsys):
     """As in a shallow clone, which CI checks out by default."""
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=tmp_path, check=True)
+    subprocess.run(timeout=15, args=["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(
+        timeout=15,
+        args=["git", "commit", "-q", "--allow-empty", "-m", "x"],
+        cwd=tmp_path,
+        check=True,
+    )
     head = _report.Repo(tmp_path).resolve("HEAD")
     rows = [*_run_rows(0, 100, commit="f" * 40), *_run_rows(1, 100, commit=head or "")]
     write_jsonl(tmp_path / "h.jsonl", rows)
@@ -446,9 +451,15 @@ def test_report_warns_of_commits_the_repository_lacks(tmp_path, monkeypatch, cap
 
 
 @pytest.mark.usefixtures("_isolated_git")
+@pytest.mark.usefixtures("project")
 def test_report_rejects_an_unknown_revision(tmp_path, monkeypatch, capsys):
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=tmp_path, check=True)
+    subprocess.run(timeout=15, args=["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(
+        timeout=15,
+        args=["git", "commit", "-q", "--allow-empty", "-m", "x"],
+        cwd=tmp_path,
+        check=True,
+    )
     write_jsonl(tmp_path / "h.jsonl", _history([100] * 3))
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit) as e:
@@ -457,6 +468,7 @@ def test_report_rejects_an_unknown_revision(tmp_path, monkeypatch, capsys):
     assert "--revision: no commit 'nope'" in capsys.readouterr().err
 
 
+@pytest.mark.usefixtures("project")
 def test_report_names_an_unwritable_output(tmp_path, monkeypatch, capsys):
     write_jsonl(tmp_path / "h.jsonl", _history([100] * 3))
     monkeypatch.chdir(tmp_path)
@@ -475,6 +487,7 @@ def test_the_page_is_named_after_the_archive(archive, page):
     assert _report.page_path(Path(archive)) == Path(page)
 
 
+@pytest.mark.usefixtures("project")
 def test_report_writes_only_an_html_file(tmp_path, monkeypatch, capsys):
     """So that -o can't overwrite the archive."""
     write_jsonl(tmp_path / "h.jsonl", _history([100] * 3))
@@ -489,6 +502,7 @@ def test_report_writes_only_an_html_file(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.usefixtures("_isolated_git")
+@pytest.mark.usefixtures("project")
 def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, capsys):
     write_jsonl(tmp_path / "h.jsonl", _history([100]))
     monkeypatch.chdir(tmp_path)
