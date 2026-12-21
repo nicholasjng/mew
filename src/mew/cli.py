@@ -170,7 +170,11 @@ def _collect(
     root = cfg.project_root
     stdin = "-" in paths
     paths = [p for p in paths if p != "-"]
-    lines = [line.strip() for line in sys.stdin.read().splitlines()] if stdin else []
+    lines = [
+        line.rstrip("\r\n") if "::=" in line else line.strip()
+        for line in (sys.stdin if stdin else ())
+        if line.strip()
+    ]
     # Keep each filter with its path, or a.py::x and b.py::y would also select a.py::y and b.py::x.
     # Compiled before any import, so a bad pattern fails before benchmark code runs.
     with _usage_error(ValueError):
@@ -224,6 +228,7 @@ def list_(
     pattern: str | None,
     literal: bool,
     tag: list[str],
+    selectors: bool = False,
 ) -> None:
     """List discovered benchmarks without running them, a family's cases one by one."""
     with _registry.discovered():
@@ -235,9 +240,12 @@ def list_(
             literal=literal,
         )
         for e in entries:
-            names = [e.name] if e._family is None else [n for _, n in selected_cases(e)]
-            for name in names:
-                print(name)
+            prefix = f"{e.file}::=" if selectors else ""
+            if e._family is None:
+                print(prefix + e.name)
+            else:
+                for _, name in selected_cases(e):
+                    print(prefix + name)
 
 
 def _build_reporters(
@@ -837,6 +845,11 @@ def _add_list_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument("paths", nargs="*", default=[], metavar="<path>", help=_PATHS_HELP)
     _add_filter_args(p, verb="List")
     _add_tag_arg(p)
+    p.add_argument(
+        "--selectors",
+        action="store_true",
+        help="Print exact file selectors for use with mew run -, including custom names.",
+    )
     p.set_defaults(_func=list_)
 
 

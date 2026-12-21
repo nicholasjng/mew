@@ -129,7 +129,9 @@ def longest_row_name(entries: Iterable[Entry]) -> int:
     return longest
 
 
-def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | None:
+def narrow_entry(
+    entry: Entry, filters: Iterable[re.Pattern[str]], exact: set[str] | None = None
+) -> Entry | None:
     """Narrow an entry to the cases any of ``filters`` selects, or return ``None``.
 
     A family whose own name matches keeps all its cases. A view narrows further, so
@@ -139,6 +141,10 @@ def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | No
     n = len(entry._family.labels) if entry._family else 1
     current = set(range(n)) if entry._cases is None else set(entry._cases)
     selected: set[int] = set()
+    if exact:
+        if entry.name in exact:
+            return entry
+        selected.update(i for i, name in selected_cases(entry) if name in exact)
     for rx in filters:
         # A plain benchmark, or a family whose own name matches, is selected whole.
         if rx.search(entry.name):
@@ -258,6 +264,7 @@ class Selector:
     path: Path
     is_directory: bool
     pattern: re.Pattern[str] | None
+    exact: str | None = None
 
 
 def select_entries(
@@ -271,21 +278,30 @@ def select_entries(
     selectors that include it form an OR group, and an unfiltered path selects
     everything beneath it. Family filters produce views without changing entries.
     """
+    # Piping a large family back into mew should take one lookup per case.
+    exact: dict[Path, set[str]] = {}
+    regular = []
+    for sel in selectors:
+        if sel.exact is None:
+            regular.append(sel)
+        else:
+            exact.setdefault(sel.path, set()).add(sel.exact)
     selected = []
     for entry, source in candidates:
+        names = exact.get(source) if source else None
         applicable = [
             sel.pattern
-            for sel in selectors
+            for sel in regular
             if source is not None
             and (source == sel.path or (sel.is_directory and source.is_relative_to(sel.path)))
         ]
-        if not applicable:
+        if not applicable and not names:
             continue
         if None in applicable:
             selected.append(entry)
             continue
         filters = [f for f in applicable if f is not None]
-        if (narrowed := narrow_entry(entry, filters)) is not None:
+        if (narrowed := narrow_entry(entry, filters, names)) is not None:
             selected.append(narrowed)
     return selected
 
@@ -319,6 +335,8 @@ def parse(
     path = (root / raw if root is not None else Path(raw)).resolve()  # absolute replaces root
     if fallback is not None and not path.exists() and (alt := (fallback / raw).resolve()).exists():
         path = alt
+    if flt.startswith("=") and not path.is_dir():
+        return Selector(path, False, None, exact=flt[1:])
     return Selector(path, path.is_dir(), compile_name_filter(flt, literal=literal) if flt else None)
 
 
