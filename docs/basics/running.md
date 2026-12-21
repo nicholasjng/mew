@@ -100,6 +100,29 @@ A benchmark that raises or calls `state.skip_with_error()` doesn't stop the othe
 `mew run` finishes the suite, saves the results, and then exits with code 4.
 A benchmark skipped with `state.skip_with_message()` doesn't count as failed.
 
+## Timeouts
+
+```console
+$ mew run --timeout 30s
+```
+
+Limit each benchmark call to 30 seconds of elapsed time.
+The limit includes setup, teardown and time spent in `state.pause()`.
+Workers in a threaded call share a deadline.
+Each calibration, warm-up, repetition, dry run and profiling call gets a fresh limit.
+Choose a limit comfortably above the expected elapsed time, since `--min-time` can count CPU time or manual time.
+
+On expiry, mew prints the case name to standard error and stops the entire process with status 5.
+Python cleanup handlers and reporter finalizers do not run.
+Captured output and pending results may be lost.
+Flushed rows in plain JSONL remain readable.
+A JSON document or gzip stream may be incomplete.
+
+The default is unlimited.
+`--timeout` overrides `timeout` in `[tool.mew]`.
+The Python API ignores this setting.
+Keep a separate CI job limit for hangs outside benchmark calls, such as during imports or reporting.
+
 ## Checking that a suite runs
 
 `--dry-run`, or `-n`, runs each benchmark once, for one iteration, whatever its options say:

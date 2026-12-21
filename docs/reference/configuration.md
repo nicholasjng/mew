@@ -11,7 +11,13 @@ Without one, the defaults apply, relative to the repository root, else to the wo
 benchpaths = ["benchmarks"]                # searched when no path is given
 python-files = ["bench_*.py", "*_bench.py"]  # file name patterns for discovery
 setup = "benchmarks/conf.py"               # imported before any benchmark file
+timeout = "30s"                           # wall-clock limit per benchmark call
 ```
+
+`timeout` accepts a positive duration such as `30`, `"500ms"`, `"30s"` or `"1m"`.
+Bare numbers denote seconds.
+By default, calls have no time limit.
+[`mew run --timeout`](../basics/running.md#timeouts) overrides the configured value.
 
 | Table | Purpose | Documented in |
 | --- | --- | --- |

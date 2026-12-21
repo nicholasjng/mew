@@ -45,6 +45,21 @@ def parse_seconds(text: str) -> float:
     return float(text.removesuffix("s"))
 
 
+def parse_timeout(value: object) -> float:
+    """Return a positive wall-clock limit representable in signed nanoseconds."""
+    if isinstance(value, str) or is_number(value):
+        try:
+            seconds = parse_seconds(str(value))
+        except ValueError:
+            pass
+        else:
+            if seconds >= 2**63 / 1e9:
+                raise ValueError("duration out of range")
+            if seconds > 0:
+                return seconds
+    raise ValueError(f"expected a positive duration, got {value!r}")
+
+
 def parse_min_time(value: str | float) -> str:
     """Convert a minimum time to Google Benchmark's syntax, ``"0.5s"`` or ``"100x"``.
 

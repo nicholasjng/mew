@@ -28,6 +28,8 @@ def run_benchmarks(
     params: dict[str, dict[str, Any]] = {},
     versions: dict[str, str | None] = {},
     capture: mew._runner._OutputCapture | None = None,
+    timeout: float = 0.0,
+    stderr_fd: int = -1,
 ) -> int:
     """
     Initialize Google Benchmark with `argv` and run all registered benchmarks,

@@ -222,7 +222,8 @@ nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC NB_DOMAIN mew
     src/_mew/module.cpp
     src/_mew/registry.cpp
     src/_mew/reporter.cpp
-    src/_mew/state.cpp)
+    src/_mew/state.cpp
+    src/_mew/timeout.cpp)
 # No -Werror: a newer compiler or nanobind must not break the build.
 if(MSVC)
     target_compile_options(_core PRIVATE /W4)

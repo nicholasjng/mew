@@ -115,7 +115,6 @@ def _exclusive_run() -> Generator[None]:
         _run_lock.release()
 
 
-@_exclusive_run()
 def run(
     entries: Sequence[Entry] | None = None,
     *,
@@ -208,6 +207,43 @@ def run(
     RuntimeError
         If a run is in progress or strict mode selects threaded benchmarks on a GIL build.
     """
+    return _run(
+        entries,
+        reporter=reporter,
+        min_time=min_time,
+        min_warmup_time=min_warmup_time,
+        repetitions=repetitions,
+        random_interleaving=random_interleaving,
+        run_name=run_name,
+        context=context,
+        strict=strict,
+        memory_manager=memory_manager,
+        profiler_manager=profiler_manager,
+        capture_output=capture_output,
+        dry_run=dry_run,
+        timeout=None,
+    )
+
+
+@_exclusive_run()
+def _run(
+    entries: Sequence[Entry] | None = None,
+    *,
+    timeout: float | None,
+    reporter: Reporter | Iterable[Reporter] | None = None,
+    min_time: str | float | None = None,
+    min_warmup_time: str | float | None = None,
+    repetitions: int | None = None,
+    random_interleaving: bool = False,
+    run_name: str | None = None,
+    context: Mapping[str, Any] | None = None,
+    strict: bool = False,
+    memory_manager: MemoryManager | None = None,
+    profiler_manager: ProfilerManager | None = None,
+    capture_output: bool = True,
+    dry_run: bool = False,
+) -> int:
+    """Run the suite. Only the CLI can opt into process termination."""
     cli = _gb_argv(min_time, min_warmup_time, repetitions, random_interleaving, dry_run)
     if run_name is not None:
         check_run_name(run_name)
@@ -232,7 +268,7 @@ def run(
             f"{names_of(skipped)}\n"
             "hint: threads need a free-threaded interpreter",
             RuntimeWarning,
-            stacklevel=3,  # Skip run() and the contextlib wrapper for _exclusive_run().
+            stacklevel=4,  # Skip _run(), contextlib and the public or CLI wrapper.
         )
         selected = [e for e in selected if not is_threaded(e.options)]
         if not selected:
@@ -305,11 +341,17 @@ def run(
         if profiler_manager is not None:
             _core.register_profiler_manager(profiler_manager)
             stack.callback(_core.unregister_profiler_manager)
+        stderr_fd = -1
+        if timeout is not None:
+            stderr_fd = os.dup(2)
+            stack.callback(os.close, stderr_fd)
         capture = None
         if capture_output:
             capture = _OutputCapture(stack.enter_context(tempfile.TemporaryFile()))
             stack.callback(capture.close)
-        return _core.run_benchmarks(cli, rep, run_context, params, versions, capture)
+        return _core.run_benchmarks(
+            cli, rep, run_context, params, versions, capture, timeout or 0.0, stderr_fd
+        )
 
 
 class _OutputCapture:
