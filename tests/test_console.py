@@ -104,3 +104,17 @@ def test_terminal_width_asks_stdout_then_stderr_then_the_tty(monkeypatch, sizes,
     monkeypatch.setattr(os, "open", open_tty)
     monkeypatch.setattr(os, "close", lambda fd: None)
     assert _terminal_width() == width
+
+
+def test_table_on_a_redirected_windows_stream():
+    with io.TextIOWrapper(io.BytesIO(), encoding="cp1252") as stream:
+        table = Table()
+        table.add_column("Name")
+        table.add_column("Time")
+        table.add_row("café[λ]", "1 ns")
+        Terminal(file=stream, width=80, color=False).print(table)
+        stream.flush()
+        text = stream.buffer.getvalue().decode("cp1252")
+        assert "Name" in text and "Time" in text
+        assert r"café[\u03bb] | 1 ns" in text
+        assert stream.errors == "strict"
