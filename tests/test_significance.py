@@ -58,7 +58,7 @@ def test_u_counts_match_enumeration(n1: int, n2: int) -> None:
     counts = [0] * (n1 * n2 + 1)
     for ranks in combinations(range(1, n1 + n2 + 1), n1):
         counts[sum(ranks) - n1 * (n1 + 1) // 2] += 1
-    assert _u_counts(n1, n2) == counts
+    assert _u_counts(n1, n2) == tuple(counts)
 
 
 def test_mannwhitney_approximates_past_the_exact_size() -> None:
