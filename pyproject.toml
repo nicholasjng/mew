@@ -48,7 +48,7 @@ memory = [ "memray>=1.15.0; sys_platform != 'win32'" ]
 [dependency-groups]
 build = [
     "nanobind>=3.0",  # for creating clangd compilation databases.
-    "ruff>=0.17.0",  # for CMake's post-build stub formatting step.
+    "ruff>=0.17.0",  # for the CMake stub targets.
     "ty>=1.0.0",
 ]
 docs = [
@@ -143,9 +143,10 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-extend-select = ["UP", "B", "SIM", "RET", "PIE", "C4", "FURB", "PERF", "PT", "RUF", "E501"]
+extend-select = [
+    "B", "C4", "E501", "FURB", "I", "PERF", "PGH", "PIE", "PT", "PYI", "RET", "RUF", "SIM", "UP",
+]
 ignore = [
-    "PLW1510",  # don't require check=False on subprocesses bound to a variable.
     "PT018",  # allow `assert a and b`.
     "RUF001",  # `×` in strings is deliberate.
     "RUF003",  # the same in comments.
@@ -156,11 +157,21 @@ ignore = [
 combine-as-imports = true
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = ["C408"]  # allow dict(...) literals.
+# Keep binding docstrings and enum defaults available to editors.
+"_core.pyi" = ["PYI011", "PYI021"]
+# Tests inspect exit codes themselves and use dict(...) for row fixtures.
+"tests/*.py" = ["C408", "PLW1510"]
 
 [tool.ty.src]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts", "docs/conf.py"]
 
-[tool.ty.analysis]
-# Tachyon (mew.cpu) is standard library from Python 3.15 only.
-allowed-unresolved-imports = ["_remote_debugging", "profiling.**"]
+[[tool.ty.overrides]]
+include = ["src/mew/cpu.py"]
+
+[tool.ty.overrides.analysis]
+# Only Tachyon uses these CPython modules, available together from 3.15.
+allowed-unresolved-imports = [
+    "_remote_debugging",
+    "profiling.sampling.constants",
+    "profiling.sampling.stack_collector",
+]
