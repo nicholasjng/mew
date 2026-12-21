@@ -1439,3 +1439,14 @@ def test_output_error_exits_2(mew_cli, benchdir, tmp_path, monkeypatch, callback
     res = mew_cli("run", str(benchdir), "--min-time", "1x", "-o", "results.jsonl", cwd=tmp_path)
     assert res.returncode == 2
     assert res.stderr.strip() == "mew: error: results.jsonl: no space left on device"
+
+
+@pytest.mark.filterwarnings("always:skipped 1 threaded benchmark")
+def test_run_without_runnable_benchmarks_exits_1(mew_cli, tmp_path, monkeypatch):
+    monkeypatch.setattr("mew._options._gil_enabled", lambda: True)
+    (tmp_path / "bench_t.py").write_text(
+        "import mew\n@mew.benchmark(threads=2)\ndef bench_t(state): pass\n"
+    )
+    res = mew_cli("run", "bench_t.py", cwd=tmp_path)
+    assert res.returncode == 1
+    assert res.stderr.startswith("mew: warning: skipped 1 threaded benchmark")
