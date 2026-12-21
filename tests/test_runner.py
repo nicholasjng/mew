@@ -10,11 +10,12 @@ import math
 import platform
 import re
 import sys
+import textwrap
 import time
 import weakref
 
 import pytest
-from _helpers import Capture, family
+from _helpers import Capture, family, run_python
 
 import mew
 
@@ -126,17 +127,21 @@ def test_parse_min_time_renders_google_benchmark_syntax(value, flag):
     assert parse_min_time(value) == flag
 
 
-def test_a_benchmarks_own_warmup_needs_no_min_time_of_its_own():
-    """A benchmark's `min_warmup_time` takes effect without a `min_time` on the benchmark."""
+@pytest.mark.parametrize(("warmup", "calls"), [(0, 1), (0.2, 2)])
+def test_decorator_warmup_without_a_decorator_min_time(warmup, calls):
+    """One manual iteration covers either budget, so only warm-up adds a call."""
+    invocations = []
 
-    @mew.benchmark(min_warmup_time=0.2)
+    @mew.benchmark(min_warmup_time=warmup, use_manual_time=True)
     def bench_warm(state):
+        invocations.append(state.max_iterations)
         for _ in state:
-            pass
+            state.set_iteration_time(1.0)
 
-    start = time.perf_counter()
-    mew.run(min_time="0.01s", reporter=Capture())
-    assert time.perf_counter() - start >= 0.2
+    cap = Capture()
+    mew.run(min_time="0.01s", reporter=cap)
+    assert invocations == [1] * calls
+    assert [r["iterations"] for r in cap.runs] == [1]
 
 
 @pytest.mark.parametrize(
@@ -807,28 +812,33 @@ def test_run_with_an_empty_reporter_list_reports_nothing(capsys):
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("concurrent", [False, True])
-def test_overlapping_run_is_rejected(concurrent):
-    from concurrent.futures import ThreadPoolExecutor
+@pytest.mark.parametrize("mode", ["recursive", "concurrent"])
+def test_overlapping_run_is_rejected(project, mode):
+    """A blocking run lock would deadlock both cases, so bound the entire process."""
+    script = """
+        import sys
+        from concurrent.futures import ThreadPoolExecutor
+        import mew
 
-    errors = []
+        def attempt():
+            try:
+                mew.run(entries=[])
+            except RuntimeError as exc:
+                print(exc)
 
-    def attempt():
-        with pytest.raises(RuntimeError, match="a benchmark run is already in progress") as exc:
-            mew.run(entries=[], reporter=Capture())
-        errors.append(str(exc.value))
+        @mew.benchmark(iterations=1)
+        def bench_outer(state):
+            if sys.argv[1] == "concurrent":
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(attempt).result()
+            else:
+                attempt()
+            for _ in state:
+                pass
 
-    @mew.benchmark(iterations=1)
-    def bench_outer(state):
-        if concurrent:
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                pool.submit(attempt).result()
-        else:
-            attempt()
-        for _ in state:
-            pass
-
-    cap = Capture()
-    mew.run(reporter=cap)
-    assert errors == ["a benchmark run is already in progress"]
-    assert cap.runs[0]["skip"] is None
+        assert mew.run(reporter=[], capture_output=False) == 1
+    """
+    res = run_python("-c", textwrap.dedent(script), mode, cwd=project)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "a benchmark run is already in progress"
+    assert not res.stderr

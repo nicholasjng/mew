@@ -8,12 +8,32 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import mew
 from mew._console import Terminal
 from mew._registry import Entry, Family
+
+
+def python_env() -> dict[str, str]:
+    """Use the same encoding at both ends of a redirected Python stream."""
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}
+
+
+def run_python(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """Run the current interpreter with a deadline independent of the code under test."""
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=cwd,
+        env=python_env(),
+        capture_output=True,
+        encoding="utf-8",
+        timeout=15,
+    )
 
 
 class Console(Terminal):
