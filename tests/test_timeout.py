@@ -9,19 +9,16 @@ import sys
 import textwrap
 
 import pytest
+from _helpers import python_env, run_python
 
 from mew._machine import _gil_enabled
+
+pytestmark = pytest.mark.usefixtures("project")
 
 
 def _run(root, source, *args):
     (root / "bench_a.py").write_text("import mew, time\n" + textwrap.dedent(source))
-    return subprocess.run(
-        [sys.executable, "-m", "mew", "run", "bench_a.py", *args],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
+    return run_python("-m", "mew", "run", "bench_a.py", "--format=jsonl", *args, cwd=root)
 
 
 @pytest.mark.parametrize("args", [(), ("--no-capture",), ("--dry-run",)])
@@ -148,6 +145,7 @@ def test_blocked_stderr_does_not_prevent_exit(tmp_path):
             [sys.executable, "-m", "mew", "run", "bench_a.py", "--timeout=.05"],
             cwd=tmp_path,
             stderr=write,
+            env=python_env(),
             timeout=15,
         )
         assert res.returncode == 5
@@ -207,13 +205,7 @@ def test_cli_timeout_does_not_leak_into_python_runs(tmp_path):
 
         assert mew.run() == 1
     """
-    res = subprocess.run(
-        [sys.executable, "-c", textwrap.dedent(script)],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
+    res = run_python("-c", textwrap.dedent(script), cwd=tmp_path)
     assert res.returncode == 0, res.stderr
 
 

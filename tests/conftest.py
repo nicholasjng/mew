@@ -47,3 +47,10 @@ def _clean_globals():
     REGISTRY.clear()
     yield
     REGISTRY.clear()
+
+
+@pytest.fixture
+def project(tmp_path):
+    """Anchor discovery here even when --basetemp is inside another project."""
+    (tmp_path / "pyproject.toml").touch()
+    return tmp_path

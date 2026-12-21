@@ -20,7 +20,9 @@ from pathlib import Path
 import pytest
 from _helpers import (
     counter_row,
+    python_env,
     row as _row,
+    run_python,
     write_json as _write_json,
     write_jsonl as _write_jsonl,
     write_pair as _write_pair,
@@ -66,7 +68,7 @@ class _Result:
 
 
 @pytest.fixture
-def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+def invoke_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     """Invoke `mew.cli.main` in-process; returns a subprocess-shaped result."""
     from mew.cli import main
 
@@ -96,6 +98,12 @@ def mew_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str])
     return invoke
 
 
+@pytest.fixture
+def mew_cli(project, invoke_cli):
+    """Use a fresh project unless the test exercises root discovery itself."""
+    return invoke_cli
+
+
 @pytest.mark.parametrize(
     ("args", "expected"),
     [
@@ -119,19 +127,15 @@ def test_list_selects_and_expands(mew_cli, benchdir, tmp_path, args, expected):
     assert [line.rsplit("::", 1)[-1] for line in res.stdout.splitlines()] == expected
 
 
-def test_python_m_mew_runs_the_cli(tmp_path):
+def test_python_m_mew_runs_the_cli(project):
     """`python -m mew` is the `mew` command: the same output, and its exit code."""
-    (tmp_path / "bench_x.py").write_text(
+    (project / "bench_x.py").write_text(
         "import mew\n\n@mew.benchmark\ndef bench_x(state):\n    for _ in state:\n        pass\n"
     )
 
-    def python_m_mew(*args: str) -> subprocess.CompletedProcess[str]:
-        cmd = [sys.executable, "-m", "mew", *args]
-        return subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True, check=False)
-
-    res = python_m_mew("list", "bench_x.py")
+    res = run_python("-m", "mew", "list", "bench_x.py", cwd=project)
     assert (res.returncode, res.stdout) == (0, "bench_x.py::bench_x\n"), res.stderr
-    res = python_m_mew("rnu")
+    res = run_python("-m", "mew", "rnu", cwd=project)
     assert res.returncode == 2
     assert "mew: error: invalid command: 'rnu'" in res.stderr
 
@@ -433,7 +437,7 @@ def test_run_stdin_selects_one_case_literally(mew_cli, benchdir):
     )
     assert res.returncode == 0, res.stderr
     (row,) = json.loads(res.stdout)["benchmarks"]
-    assert row["name"] == "bench_fixture.py::bench_two[n=2]"
+    assert row["name"] == "benchmarks/bench_fixture.py::bench_two[n=2]"
 
 
 def test_run_stdin_empty_runs_nothing(mew_cli, benchdir):
@@ -476,6 +480,7 @@ def test_run_prints_the_table_beside_an_output_file(mew_cli, benchdir, tmp_path)
 
 
 @pytest.mark.parametrize(("flag", "captured"), [(None, True), ("--no-capture", False)])
+@pytest.mark.usefixtures("project")
 def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, flag, captured):
     """Benchmark output is captured and printed after the run by default; `--no-capture` shows
     it live."""
@@ -1062,11 +1067,16 @@ def test_completions_zsh_repeatable_options_star_form(mew_cli, tmp_path):
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
 def test_completions_parse_in_their_shell(mew_cli, tmp_path, shell):
     """Each generated completion script parses without syntax errors in its own shell."""
-    if (exe := shutil.which(shell)) is None:
+    exe = _BASH if shell == "bash" else shutil.which(shell)
+    if exe is None:
         pytest.skip(f"{shell} not installed")
     script = tmp_path / f"mew.{shell}"
-    script.write_text(mew_cli("completions", shell, cwd=tmp_path).stdout)
-    assert subprocess.run([exe, "-n", str(script)]).returncode == 0  # parse only
+    script.write_text(
+        mew_cli("completions", shell, cwd=tmp_path).stdout, encoding="utf-8", newline="\n"
+    )
+    assert (
+        subprocess.run([exe, "-n", script.name], cwd=tmp_path, timeout=15).returncode == 0
+    )  # parse only
 
 
 def test_setup_file_context_hook_applies_to_a_single_file_run(mew_cli, benchdir, tmp_path):
@@ -1213,6 +1223,7 @@ def test_directory_selectors_keep_filters_scoped_with_global_pattern(mew_cli, tm
     ]
 
 
+@pytest.mark.usefixtures("project")
 def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
     """Benchmark output from `print` and fd 1 goes to stderr, so JSON on stdout stays valid."""
     (tmp_path / "bench_noisy.py").write_text(
@@ -1231,14 +1242,7 @@ def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
             """
         )
     )
-    res = subprocess.run(
-        [sys.executable, "-m", "mew.cli", "run", "bench_noisy.py", "--format", "json"],
-        cwd=tmp_path,
-        capture_output=True,
-        encoding="utf-8",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        check=False,
-    )
+    res = run_python("-m", "mew.cli", "run", "bench_noisy.py", "--format", "json", cwd=tmp_path)
     assert res.returncode == 0, res.stderr
     assert len(json.loads(res.stdout)["benchmarks"]) == 1
     assert "from print" in res.stderr and "from fd 1" in res.stderr
@@ -1246,41 +1250,51 @@ def test_e2e_benchmark_output_cannot_corrupt_json_on_stdout(tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGPIPE to mirror")
 @pytest.mark.parametrize("fmt", ["rich", "jsonl"])
-def test_e2e_run_stops_quietly_when_stdout_closes(tmp_path, fmt):
-    """When stdout's reader leaves, as `| head -1` does, the run stops with 141, as a shell
-    reports for SIGPIPE, without a traceback, and closes its result files intact."""
-    (tmp_path / "bench_slow.py").write_text(
-        textwrap.dedent(
-            """
-            import mew
+def test_e2e_run_stops_quietly_when_stdout_closes(project, fmt):
+    """Closing the pipe stops the run, but both result files keep the same complete rows."""
+    import select
 
-            @mew.parametrize(mew.grid(n=[1, 2, 3, 4]))
-            def bench_slow(state, n):
-                for _ in state:
-                    pass
-            """
-        )
+    (project / "bench_pipe.py").write_text(
+        textwrap.dedent("""
+        import sys
+        import mew
+
+        @mew.parametrize(mew.grid(n=[1, 2, 3]), iterations=1)
+        def bench_pipe(state, n):
+            if n == 2:
+                sys.stdin.read()  # EOF only after the parent has closed stdout.
+            for _ in state:
+                pass
+    """)
     )
-    args = ["run", "bench_slow.py", "--min-time", "0.1s", "--format", fmt]
-    args += ["-o", "r.json", "-o", "r.jsonl.gz"]
-    proc = subprocess.Popen(
+    args = ["run", "bench_pipe.py", "--format", fmt, "-o", "r.json", "-o", "r.jsonl.gz"]
+    with subprocess.Popen(
         [sys.executable, "-m", "mew.cli", *args],
-        cwd=tmp_path,
+        cwd=project,
+        env=python_env(),
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
-    )
-    assert proc.stdout is not None and proc.stderr is not None
-    # Each later write waits for a benchmark of at least 0.1 s, so it meets a closed pipe.
-    assert proc.stdout.readline()
-    proc.stdout.close()
-    assert proc.wait(timeout=60) == 141
-    with proc.stderr:
-        assert proc.stderr.read() == ""
-    rows = json.loads((tmp_path / "r.json").read_text())["benchmarks"]
-    with gzip.open(tmp_path / "r.jsonl.gz", "rt") as fh:
-        assert [json.loads(line)["name"] for line in fh] == [r["name"] for r in rows]
-    assert 1 <= len(rows) < 4  # the run stopped early
+    ) as proc:
+        try:
+            assert proc.stdout and proc.stdin and proc.stderr
+            assert select.select([proc.stdout], [], [], 15)[0], "no output from mew"
+            assert os.read(proc.stdout.fileno(), 4096)
+            proc.stdout.close()
+            proc.stdin.close()
+            assert proc.wait(timeout=15) == 141
+            assert proc.stderr.read() == ""
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+    rows = json.loads((project / "r.json").read_text(encoding="utf-8"))["benchmarks"]
+    with gzip.open(project / "r.jsonl.gz", "rt", encoding="utf-8") as fh:
+        assert [json.loads(line) for line in fh] == rows
+    # The rich banner can be visible before the first row.
+    assert 1 <= len(rows) <= 2
+    assert [r["params"]["n"] for r in rows] == list(range(1, len(rows) + 1))
 
 
 def test_run_leaves_the_registry_as_it_found_it(mew_cli, benchdir, tmp_path):
@@ -1337,7 +1351,9 @@ def test_bash_completion_keeps_file_names_with_spaces_whole(mew_cli, tmp_path):
     """File completion splits on newlines only, while choice lists still split on spaces."""
     script = tmp_path / "mew.bash"
     # "\n" line ends on every platform, as bash reads a "\r" as part of the line.
-    script.write_text(mew_cli("completions", "bash", cwd=tmp_path).stdout, newline="\n")
+    script.write_text(
+        mew_cli("completions", "bash", cwd=tmp_path).stdout, encoding="utf-8", newline="\n"
+    )
     (tmp_path / "my benches").mkdir()
     probe = (
         # Relative, as bash runs in tmp_path and a Windows path's backslashes are escapes.
@@ -1347,7 +1363,9 @@ def test_bash_completion_keeps_file_names_with_spaces_whole(mew_cli, tmp_path):
         't mew run my\nt mew run --format ""\n'
     )
     assert _BASH is not None  # for the type checker, as the test is skipped without bash
-    res = subprocess.run([_BASH, "-c", probe], cwd=tmp_path, capture_output=True, text=True)
+    res = subprocess.run(
+        [_BASH, "-c", probe], cwd=tmp_path, capture_output=True, encoding="utf-8", timeout=15
+    )
     assert res.returncode == 0, res.stderr
     assert res.stdout.splitlines() == ["[my benches]", "[rich][json][jsonl]"]
 
@@ -1395,21 +1413,25 @@ def _write_bench(path: Path) -> None:
 
 
 @pytest.mark.parametrize("marker", ["pyproject.toml", ".git", ".jj"])
-def test_names_from_list_select_from_a_subdirectory(mew_cli, tmp_path, marker):
+def test_names_from_list_select_from_a_subdirectory(invoke_cli, tmp_path, marker, monkeypatch):
     """Names relative to the project, else the repository, root select from below it,
     as `mew run -` lines and as positional selectors."""
     if marker == "pyproject.toml":
         (tmp_path / marker).write_text("")
     else:
         (tmp_path / marker).mkdir()
+        # A parent pyproject.toml takes precedence over a repository marker.
+        ancestors = {parent / "pyproject.toml" for parent in tmp_path.parents}
+        is_file = Path.is_file
+        monkeypatch.setattr(Path, "is_file", lambda p: p not in ancestors and is_file(p))
     _write_bench(tmp_path / "x" / "sub" / "bench_sort.py")
     expected = ["x/sub/bench_sort.py::bench_sort"]
     for cwd in (tmp_path, tmp_path / "x" / "sub"):
-        listing = mew_cli("list", str(tmp_path / "x"), cwd=cwd)
+        listing = invoke_cli("list", str(tmp_path / "x"), cwd=cwd)
         assert listing.stdout.split() == expected
     sub = tmp_path / "x" / "sub"
     for args, stdin in ((("-",), listing.stdout), (tuple(expected), None)):
-        res = mew_cli("run", *args, "--min-time", "1x", "--format", "json", stdin=stdin, cwd=sub)
+        res = invoke_cli("run", *args, "--min-time", "1x", "--format", "json", stdin=stdin, cwd=sub)
         assert res.returncode == 0, res.stderr
         assert [r["name"] for r in json.loads(res.stdout)["benchmarks"]] == expected
 
