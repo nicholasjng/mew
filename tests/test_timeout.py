@@ -79,14 +79,16 @@ def test_timeout_resets_on_each_repetition(tmp_path):
         """
         @mew.benchmark(iterations=1, repetitions=4)
         def bench_short(state):
-            time.sleep(.08)
+            time.sleep(.15)
             for _ in state:
                 pass
         """,
         "--timeout",
-        ".25",
+        ".5",
     )
     assert res.returncode == 0, res.stderr
+    rows = [json.loads(line) for line in res.stdout.splitlines()]
+    assert [row["repetition"] for row in rows] == [0, 1, 2, 3]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX sleep")
@@ -209,19 +211,52 @@ def test_cli_timeout_does_not_leak_into_python_runs(tmp_path):
     assert res.returncode == 0, res.stderr
 
 
-@pytest.mark.parametrize("args", [("--min-warmup-time", "1ms"), ("--timeout=1e-10",)])
-def test_setup_overrun(tmp_path, args):
+def test_timeout_covers_warmup_calibration(tmp_path):
+    # One iteration satisfies measurement. Only warm-up needs a larger batch.
+    res = _run(
+        tmp_path,
+        """
+        @mew.benchmark(use_manual_time=True)
+        def bench_warmup(state):
+            if state.max_iterations > 1:
+                time.sleep(30)
+            for _ in state:
+                state.set_iteration_time(.02)
+        """,
+        "--min-time=1ms",
+        "--min-warmup-time=200ms",
+        "--timeout=.25",
+    )
+    assert res.returncode == 5, res.stderr
+    assert "bench_warmup" in res.stderr
+
+
+def test_timeout_covers_setup(tmp_path):
     res = _run(
         tmp_path,
         """
         @mew.benchmark
         def bench_setup(state):
-            time.sleep(.15)
+            time.sleep(30)
             for _ in state:
                 pass
         """,
-        "--timeout=.05",
-        *args,
+        "--timeout=.1",
     )
     assert res.returncode == 5, res.stderr
     assert "bench_setup" in res.stderr
+
+
+def test_sub_nanosecond_timeout_expires(tmp_path):
+    res = _run(
+        tmp_path,
+        """
+        @mew.benchmark(iterations=1)
+        def bench_short(state):
+            for _ in state:
+                pass
+        """,
+        "--timeout=1e-10",
+    )
+    assert res.returncode == 5, res.stderr
+    assert "bench_short" in res.stderr
