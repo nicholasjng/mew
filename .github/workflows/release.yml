@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - LICENSE
+      - licenses/**
+      - README.md
       - src/**
       - patches/**
       - cmake/**
@@ -40,6 +43,7 @@ jobs:
         with:
           name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
+          if-no-files-found: error
 
   sdist:
     name: sdist
@@ -55,11 +59,21 @@ jobs:
           python-version: "3.12"
           enable-cache: false
 
-      - run: uv build
+      # uv builds the wheel from the new archive. Smoke-test that wheel
+      # separately from the cibuildwheel artifacts built from the checkout.
+      - name: Build and test the source distribution
+        run: |
+          uv build
+          uv venv --python 3.12
+          uv pip install --python .venv/bin/python --no-deps dist/*.whl
+          .venv/bin/python -I tests/smoke_wheel.py
+          .venv/bin/mew --version
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: sdist
           path: dist/*.tar.gz
+          if-no-files-found: error
 
   publish:
     name: publish · pypi
@@ -78,6 +92,8 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
+          test -f "dist/mew_bench-${TAG#v}.tar.gz"
+          compgen -G 'dist/*.whl' > /dev/null
           for f in dist/*; do
             case "${f##*/}" in
               mew_bench-"${TAG#v}"-*.whl | mew_bench-"${TAG#v}".tar.gz) ;;

@@ -4,7 +4,9 @@
 Tags are `vX.Y.Z`.
 The version lives in `src/mew/__init__.py` (scikit-build-core reads it from there) and `uv.lock` does not pin it.
 
-Wheels come from cibuildwheel on four runners — `cp311`, a `cp312` stable-ABI wheel covering 3.12+, `cp314t` and `cp315t` — plus an sdist.
+cibuildwheel builds `cp311`, `cp312` (stable ABI for 3.12+), `cp314t` and `cp315t` wheels.
+The sdist job installs and tests a wheel built from the source archive.
+Only the archive from that job is published.
 Everything else installs from source.
 
 ## 1. Bump the version
