@@ -6,15 +6,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-if(NOT CMAKE_BUILD_TYPE)
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
 # Opt-in, so an isolated package build doesn't overwrite the source root's copy
 # with paths into its temporary environment.
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 option(MEW_SYNC_COMPILE_COMMANDS "Copy compile_commands.json to the source root" OFF)
 if(PROJECT_IS_TOP_LEVEL AND MEW_SYNC_COMPILE_COMMANDS)
+    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
     add_custom_target(sync_compile_commands ALL
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_BINARY_DIR}/compile_commands.json
@@ -56,10 +56,9 @@ endif()
 
 # Bounds-check the standard library (operator[], front() on an empty container,
 # ...) in Debug builds. Neither macro changes the ABI.
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    add_compile_definitions(_GLIBCXX_ASSERTIONS
-                            _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
-endif()
+add_compile_definitions(
+    $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>
+    $<$<CONFIG:Debug>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG>)
 
 # --- Python and nanobind ------------------------------------------------------
 # SABI is optional so a build outside scikit-build-core, which doesn't define
@@ -76,8 +75,9 @@ endif()
 execute_process(
     COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
     OUTPUT_VARIABLE nanobind_ROOT
-    OUTPUT_STRIP_TRAILING_WHITESPACE)
-find_package(nanobind CONFIG REQUIRED)
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY)
+find_package(nanobind 3 CONFIG REQUIRED)
 
 # --- Google Benchmark ---------------------------------------------------------
 include(FetchContent)
@@ -106,6 +106,9 @@ set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
 # Applied in name order; later patches build on earlier ones.
 file(GLOB MEW_BENCHMARK_PATCHES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/patches/*.patch")
+if(NOT MEW_BENCHMARK_PATCHES)
+    message(FATAL_ERROR "missing Google Benchmark patches in ${CMAKE_CURRENT_SOURCE_DIR}/patches")
+endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${MEW_BENCHMARK_PATCHES})
 
 # FetchContent re-runs the patch step only when its command changes, so the
@@ -214,8 +217,7 @@ string(REGEX REPLACE "-dirty$" "" MEW_BENCHMARK_VERSION "${MEW_BENCHMARK_VERSION
 string(APPEND MEW_BENCHMARK_VERSION "+mew")
 
 # --- _core extension ----------------------------------------------------------
-# nanobind keeps whichever of STABLE_ABI and FREE_THREADED fits the interpreter;
-# the limited API has no free-threaded variant.
+# Let nanobind select the ABI supported by the target interpreter.
 nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC NB_DOMAIN mew
     src/_mew/abort.cpp
     src/_mew/managers.cpp
@@ -244,23 +246,24 @@ install(FILES src/mew/_core.pyi DESTINATION mew)
 set(_mew_stub "${CMAKE_CURRENT_BINARY_DIR}/_core.pyi")
 set(_mew_checked_in_stub "${CMAKE_CURRENT_SOURCE_DIR}/src/mew/_core.pyi")
 nanobind_add_stub(mew_core_stub
+    VERBOSE
     MODULE _core
     OUTPUT ${_mew_stub}
     PATTERN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/_mew/stubgen.pat
     PYTHON_PATH $<TARGET_FILE_DIR:_core>
     DEPENDS _core)
 
-execute_process(COMMAND ${Python_EXECUTABLE} -m ruff --version
-    RESULT_VARIABLE _no_ruff OUTPUT_QUIET ERROR_QUIET)
-if(NOT _no_ruff)
-    add_custom_command(TARGET mew_core_stub POST_BUILD
-        COMMAND ${Python_EXECUTABLE} -m ruff check --fix --exit-zero --quiet ${_mew_stub}
-        COMMAND ${Python_EXECUTABLE} -m ruff format --quiet ${_mew_stub}
-        VERBATIM)
-endif()
+# nanobind adds the target to ALL. Only maintainers need to import the
+# extension and run Ruff, and both steps require a host interpreter.
+set_property(TARGET mew_core_stub PROPERTY EXCLUDE_FROM_ALL TRUE)
+set(_mew_ruff "${Python_EXECUTABLE}" -m ruff)
+set(_mew_ruff_config "${CMAKE_CURRENT_SOURCE_DIR}/pyproject.toml")
+add_custom_command(TARGET mew_core_stub POST_BUILD
+    COMMAND ${_mew_ruff} check --config "${_mew_ruff_config}" --fix-only "${_mew_stub}"
+    COMMAND ${_mew_ruff} format --config "${_mew_ruff_config}" --quiet "${_mew_stub}"
+    COMMAND ${_mew_ruff} check --config "${_mew_ruff_config}" --quiet "${_mew_stub}"
+    VERBATIM)
 
-# A maintainer's refresh, and CI's staleness check, which needs ruff to give the
-# generated stub its canonical formatting.
 add_custom_target(update_mew_core_stub
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_mew_stub} ${_mew_checked_in_stub}
     DEPENDS mew_core_stub

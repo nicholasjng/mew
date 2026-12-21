@@ -38,7 +38,8 @@ The editable install does not load this tree's extension, so run the `uv sync` a
 $ cmake --build build/clangd
 ```
 
-The normal build generates `_core.pyi` in the build tree, while installs use the checked-in, formatted copy.
+Package builds install the checked-in `_core.pyi`.
+Only the stub targets import the extension and run Ruff.
 The `_core stub` prek hook refreshes that copy from `build/clangd` when a file in `src/_mew/` changes, and configures the tree first if it is missing.
 Run the update target to refresh the stub by hand:
 
