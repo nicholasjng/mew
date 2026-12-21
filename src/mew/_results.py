@@ -12,6 +12,7 @@ import zlib
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from functools import cache
 from itertools import groupby
 from pathlib import Path
 from typing import Any, Literal, TextIO, cast
@@ -421,7 +422,8 @@ def _average_ranks(values: list[float]) -> tuple[list[float], float]:
 _EXACT_MAX = 20
 
 
-def _u_counts(n1: int, n2: int) -> list[int]:
+@cache
+def _u_counts(n1: int, n2: int) -> tuple[int, ...]:
     """How many of the ``C(n1 + n2, n1)`` rank orders give each U, from 0 to ``n1 * n2``.
 
     The counts are the coefficients of the Gaussian binomial
@@ -437,7 +439,7 @@ def _u_counts(n1: int, n2: int) -> list[int]:
         for j in range(i, len(poly)):  # divided by (1 - q**i)
             poly[j] += poly[j - i]
         del poly[i * n2 + 1 :]  # terms past the quotient's degree are zero
-    return poly
+    return tuple(poly)
 
 
 def mannwhitney_p(a: list[float], b: list[float]) -> float:
@@ -451,7 +453,7 @@ def mannwhitney_p(a: list[float], b: list[float]) -> float:
     ranks, tie_term = _average_ranks([*a, *b])
     u1 = sum(ranks[:n1]) - n1 * (n1 + 1) / 2
     if not tie_term and max(n1, n2) <= _EXACT_MAX:
-        counts = _u_counts(n1, n2)
+        counts = _u_counts(min(n1, n2), max(n1, n2))
         # Without ties U is a whole number and its distribution is symmetric.
         tail = sum(counts[: round(min(u1, n1 * n2 - u1)) + 1])
         return min(1.0, 2 * tail / sum(counts))
