@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mew.config import Config, load
+from mew.config import Config, Preset, load
 from mew.regressions import CounterRule, RegressionConfig
 
 
@@ -36,6 +36,10 @@ def test_load_reads_every_setting(tmp_path: Path):
         'benchpaths = "perf"\n'
         'python-files = ["bench_*.py", "*_perf.py"]\n'
         'setup = "benchmarks/conf.py"\n'
+        'timeout = "500ms"\n'
+        "[tool.mew.profilers.fine]\n"
+        'class = "mew.cpu:TachyonManager"\n'
+        "interval = 1e-5\n"
         "[tool.mew.regressions]\n"
         "default-threshold = 7.5\n"
         "[[tool.mew.counters]]\n"
@@ -49,6 +53,8 @@ def test_load_reads_every_setting(tmp_path: Path):
         benchpaths=["perf"],
         python_files=["bench_*.py", "*_perf.py"],
         setup="benchmarks/conf.py",
+        timeout=0.5,
+        profilers={"fine": Preset("mew.cpu:TachyonManager", {"interval": 1e-5}, name="fine")},
         regressions=RegressionConfig(default_threshold=7.5),
         counters=(CounterRule("*_misses", False), CounterRule("*_per_second", True)),
         project_root=tmp_path.resolve(),
@@ -123,3 +129,11 @@ def test_load_skips_a_directory_named_pyproject_toml(tmp_path: Path):
     _write(tmp_path, '[tool.mew]\nsetup = "conf.py"\n')
     (tmp_path / "sub" / "pyproject.toml").mkdir(parents=True)
     assert load(tmp_path / "sub").setup == "conf.py"
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"1x"', "inf"])
+def test_load_rejects_invalid_timeout(tmp_path, value):
+    _write(tmp_path, f"[tool.mew]\ntimeout = {value}\n")
+    reason = "duration out of range" if value == "inf" else "expected a positive duration"
+    with pytest.raises(ValueError, match=f"timeout: {reason}"):
+        load(tmp_path)
