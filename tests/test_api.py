@@ -93,6 +93,10 @@ def test_min_time_takes_run_syntax_and_nx_fixes_the_iteration_count():
         # A bool is an int, but not a count.
         ({"repetitions": True}, TypeError, "repetitions must be an integer"),
         ({"iterations": 2.5}, TypeError, "iterations must be an integer"),
+        ({"iterations": 2**63}, ValueError, "iterations must be <="),
+        ({"min_time": f"{2**63}x"}, ValueError, "iteration count out of range"),
+        ({"threads": [1, 2**31]}, ValueError, "threads must be <="),
+        ({"repetitions": 2**31}, ValueError, "repetitions must be <="),
         ({"iterations": 0}, ValueError, "iterations must be >= 1"),
         ({"repetitions": -1}, ValueError, "repetitions must be >= 1"),
         ({"threads": True}, TypeError, "threads must be an int or"),

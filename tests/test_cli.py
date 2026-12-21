@@ -347,6 +347,8 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
             "--min-time: expected a positive duration or Nx iterations, got '0x'",
         ),
         (("run", "--min-warmup-time", "-1"), "--min-warmup-time: expected a duration, got '-1'"),
+        (("run", "--min-time", f"{2**63}x"), "--min-time: iteration count out of range"),
+        (("run", "-r", str(2**31)), "--repetitions: must be <= 2147483647"),
         (("run", "--repetitions", "0"), "--repetitions: expected a positive integer"),
         # Checked before reading the result files, which don't exist here.
         # The `=` keeps argparse from taking `-1%` for an option.

@@ -78,6 +78,8 @@ def test_run_reports_rows_and_the_run_context():
 @pytest.mark.parametrize(
     ("kwargs", "error", "message"),
     [
+        ({"repetitions": 2**31}, ValueError, "repetitions must be <="),
+        ({"min_time": f"{2**63}x"}, ValueError, "iteration count out of range"),
         ({"repetitions": 0}, ValueError, "repetitions must be >= 1"),
         ({"min_time": "forever"}, ValueError, "min_time: expected a positive duration"),
         ({"min_warmup_time": -1}, ValueError, "min_warmup_time: expected a duration"),
@@ -114,6 +116,7 @@ def test_run_rejects_invalid_options(kwargs, error, message):
         ("500ms", "0.5s"),
         ("1m", "60.0s"),
         ("7x", "7x"),
+        (f"{2**63 - 1}x", f"{2**63 - 1}x"),
     ],
 )
 def test_parse_min_time_renders_google_benchmark_syntax(value, flag):

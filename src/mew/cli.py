@@ -48,6 +48,7 @@ from mew._console import (
     warn,
 )
 from mew._options import (
+    check_count,
     check_run_name,
     check_strict,
     parse_min_time,
@@ -732,18 +733,20 @@ def _min_time(value: str) -> str:
     try:
         return parse_min_time(value)
     except ValueError as e:
-        raise argparse.ArgumentTypeError(
-            f"expected a positive duration or Nx iterations, got {value!r}"
-        ) from e
+        raise argparse.ArgumentTypeError(str(e).removeprefix("min_time: ")) from e
 
 
-def _positive_int(value: str) -> int:
+def _repetitions(value: str) -> int:
     try:
         parsed = int(value)
         if parsed < 1:
             raise ValueError
     except ValueError:
         raise argparse.ArgumentTypeError(f"expected a positive integer, got {value!r}") from None
+    try:
+        check_count(parsed, "repetitions")
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e).removeprefix("repetitions ")) from e
     return parsed
 
 
@@ -872,7 +875,7 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "-r",
         "--repetitions",
-        type=_positive_int,
+        type=_repetitions,
         metavar="<n>",
         help="Repeat each benchmark <n> times.",
     )
