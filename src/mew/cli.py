@@ -1113,7 +1113,7 @@ def _show_warning(
 ) -> None:
     """Print mew's own warnings as ``mew: warning: ...``, others with ``default``.
 
-    mew warns with ``stacklevel=2``, so from the CLI the location is mew's own
+    mew attributes warnings to the caller, so from the CLI the location is its own
     code, which tells the user nothing.
     """
     if Path(filename).is_relative_to(Path(__file__).parent):
