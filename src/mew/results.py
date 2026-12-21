@@ -1,4 +1,4 @@
-"""Read result files: their rows as stored, a summary of each run in them, and DuckDB macros."""
+"""Read result rows, summarize runs and load DuckDB macros."""
 
 from __future__ import annotations
 
@@ -43,28 +43,28 @@ class RunSummary:
 def run_summaries(path: str | Path, *, where: Mapping[str, str] | None = None) -> list[RunSummary]:
     """Summarize every run in a result file, newest first.
 
-    ``rows`` counts every stored row of the run, and ``benchmarks`` the
-    distinct measured benchmarks, without skipped rows.
+    ``rows`` counts all stored rows.
+    ``benchmarks`` counts distinct benchmarks with measurements.
 
     Parameters
     ----------
     path : str or Path
         Result file to read, a ``.json``, ``.jsonl`` or ``.jsonl.gz`` file.
     where : Mapping[str, str], optional
-        Summarize only the rows these conditions match, as :func:`read_results`
-        takes them. A run none of whose rows match is left out.
+        Summarize only the rows these conditions match, as :func:`read_results` takes them.
+        A run none of whose rows match is left out.
 
     Returns
     -------
     list[RunSummary]
-        One summary per run. Runs with the same date are ordered by their
-        time-ordered id.
+        One summary per run.
+        Runs with the same date are ordered by their time-ordered id.
 
     Raises
     ------
     ValueError
-        If the file has another extension or is not a mew result file, if a
-        ``where`` path is malformed, or if no row matches ``where``.
+        If the extension, file format or a ``where`` path is invalid.
+        Also raised if no row matches ``where``.
     OSError
         If the file can't be read, :class:`FileNotFoundError` if it doesn't exist.
     """
@@ -90,19 +90,19 @@ def read_results(
 ) -> list[BenchmarkResult]:
     """Read result rows in file order.
 
-    Accepts JSON, JSONL, and gzip-compressed results. Every row carries its own
-    ``run`` and ``context``.
+    Accepts JSON, JSONL, and gzip-compressed results.
+    Every row carries its own ``run`` and ``context``.
 
     Parameters
     ----------
     path : str or Path
         Result file to read.
     where : Mapping[str, str], optional
-        Read only the rows whose value at each path matches its glob, such as
-        ``{"context.vcs.commit": "abc*", "run.name": "nightly"}``. A dot
-        nests, and a key holding a dot is quoted, as in ``'context."a.b"'``. A
-        string matches as it is, and a number, boolean or null as JSON writes
-        it. A path that is missing or holds a list or mapping doesn't match.
+        Read rows matching every path's glob.
+        For example, use ``{"context.vcs.commit": "abc*", "run.name": "nightly"}``.
+        A dot nests, and a key holding a dot is quoted, as in ``'context."a.b"'``.
+        A string matches as it is, and a number, boolean or null as JSON writes it.
+        A path that is missing or holds a list or mapping doesn't match.
 
     Returns
     -------
@@ -112,8 +112,8 @@ def read_results(
     Raises
     ------
     ValueError
-        If the file has another extension or is not a mew result file, if a
-        ``where`` path is malformed, or if no row matches ``where``.
+        If the extension, file format or a ``where`` path is invalid.
+        Also raised if no row matches ``where``.
     OSError
         If the file can't be read, :class:`FileNotFoundError` if it doesn't exist.
     """
@@ -131,19 +131,18 @@ DuckDBConnection = TypeVar("DuckDBConnection", bound=_SQLExecutor)
 def load_macros(con: DuckDBConnection) -> DuckDBConnection:
     """Define mew's table macros, ``mew_rows`` and ``mew_counters``, on a DuckDB connection.
 
-    DuckDB infers a column's type from the values it reads, so an archive whose
-    counters are all empty reads them as untyped JSON. The macros read result
-    files with ``read_json(..., union_by_name := true)`` and cast ``counters``
-    and ``memory`` to their full types, so a query works on every archive.
+    DuckDB infers column types from values.
+    An archive with only empty counter lists gives DuckDB no counter type to infer.
+    The macros use ``read_json(..., union_by_name := true)`` to combine files.
+    They cast ``counters`` and ``memory`` to their full types even in sparse archives.
 
-    - ``mew_rows(src)`` returns one row per stored row. A field a file never
-      wrote, such as ``memory.total_bytes``, is ``NULL``.
-    - ``mew_counters(src)`` returns one row per counter, with every other
-      column of its row, and the counter's ``counter``, ``value`` and
-      ``format``.
+    - ``mew_rows(src)`` returns one row per stored row.
+      A field a file never wrote, such as ``memory.total_bytes``, is ``NULL``.
+    - ``mew_counters(src)`` returns one row per counter.
+      It keeps the other columns and adds ``counter``, ``value`` and ``format``.
 
-    ``src`` is anything ``read_json`` takes, such as a path, a glob or a list
-    of paths. A row of a result schema other than ``v1`` fails the query.
+    ``src`` is anything ``read_json`` takes, such as a path, a glob or a list of paths.
+    A row of a result schema other than ``v1`` fails the query.
 
     mew doesn't depend on DuckDB, and only runs SQL on a connection you made.
     Loading twice is harmless.

@@ -1,4 +1,4 @@
-"""mew: microbenchmarking for Python via Google Benchmark."""
+"""Microbenchmark Python code with Google Benchmark."""
 
 import atexit
 

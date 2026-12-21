@@ -102,17 +102,17 @@ class PauseScope:
 
 class State:
     """
-    The state of a running benchmark. Iterating it runs the timed loop.
+    The state of a running benchmark.
 
-    Only the body of ``for _ in state:`` is timed. Code before and after the
-    loop is setup and teardown.
+    Iterate over the state to run the timed loop.
+    Only the body of ``for _ in state:`` is timed.
+    Code before and after the loop handles setup and teardown.
 
     Warnings
     --------
-    A State, and the pause scopes and batch iterators it returns, are valid
-    only while the benchmark function runs. Using one kept past its return,
-    such as in a global or a closure, is undefined behavior. It reads freed
-    memory, and may return garbage or crash the interpreter.
+    Use the state, pause scopes and batch iterators only during the benchmark call.
+    Using them after the function returns reads freed memory and is undefined behavior.
+    It can return garbage or crash the interpreter.
     """
 
     def __iter__(self, /) -> Self: ...
@@ -121,13 +121,17 @@ class State:
         """
         Return a context manager that pauses timing for its ``with`` block.
 
-        Inside another pause it does nothing. Entering it outside the benchmark
-        loop, or again while it is active, raises :class:`RuntimeError`.
+        A nested pause leaves the outer pause in effect.
 
         Returns
         -------
         PauseScope
-            The pause scope.
+            A context manager that resumes timing on exit if it paused the timer.
+
+        Raises
+        ------
+        RuntimeError
+            If entered outside the loop or reentered while active.
         """
 
     def batches(self, n: int) -> BatchIter:
@@ -142,7 +146,8 @@ class State:
         Yields
         ------
         int
-            ``n`` at each step. The final batch may exceed the iteration budget.
+            ``n`` at each step.
+            The final batch may exceed the iteration budget.
 
         Raises
         ------
@@ -152,7 +157,7 @@ class State:
 
     def skip_with_error(self, msg: str) -> None:
         """
-        Abort this benchmark and mark it failed. The row reports as skipped.
+        Abort this benchmark and mark the row as skipped with an error.
 
         Parameters
         ----------
@@ -177,7 +182,7 @@ class State:
         Parameters
         ----------
         label : str
-            The label. It replaces one set before.
+            The new label replaces any previous label.
         """
 
     def set_iteration_time(self, seconds: float) -> None:
@@ -229,17 +234,15 @@ class State:
         value : float
             Its value, before ``flags`` apply.
         flags : CounterFlags, default CounterFlags.kDefaults
-            How Google Benchmark normalizes the value, such as into a rate, and
-            whether the console shows it in exponent notation.
+            How Google Benchmark normalizes the value.
+            Flags also control whether the console uses exponent notation.
         one_k : CounterOneK, default CounterOneK.kIs1000
             Whether the console scales the value with decimal or binary prefixes.
         """
 
     @property
     def iterations(self) -> int:
-        """
-        Iterations completed so far, equal to the total iteration count once the loop finishes.
-        """
+        """Iterations completed so far, or the total once the loop ends."""
 
     @property
     def threads(self) -> int:
@@ -261,9 +264,7 @@ class State:
 
     @property
     def error_occurred(self) -> bool:
-        """
-        Whether :meth:`skip_with_error`, not :meth:`skip_with_message`, skipped it.
-        """
+        """Whether :meth:`skip_with_error` ended this benchmark."""
 
     @property
     def max_iterations(self) -> int:

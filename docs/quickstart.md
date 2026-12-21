@@ -6,7 +6,8 @@ Install mew in the environment that contains the code you want to measure:
 $ pip install mew-bench
 ```
 
-mew requires Python 3.11 or later. The package imports as `mew` and installs the `mew` command.
+mew requires Python 3.11 or later.
+The package imports as `mew` and installs the `mew` command.
 
 ## Write a benchmark
 
@@ -23,7 +24,8 @@ def bench_sorted(state: mew.State) -> None:
         sorted(data)
 ```
 
-The loop measures sorting an existing list. Code before and after the loop is excluded from timing.
+The loop measures sorting an existing list.
+Code before and after the loop is excluded from timing.
 
 ## Run and compare
 
@@ -44,7 +46,8 @@ $ mew run --repetitions 10 -o candidate.json
 $ mew compare baseline.json candidate.json
 ```
 
-The first file is the baseline. A positive time delta means the candidate is slower.
+The first file is the baseline.
+A positive time delta means the candidate is slower.
 Repetitions show how much measurements vary.
 Read [trusting the numbers](basics/reliability.md) before interpreting small changes.
 

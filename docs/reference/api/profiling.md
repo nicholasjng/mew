@@ -13,12 +13,14 @@ From Python, pass managers to {func}`mew.run` as `profiler_manager=` and `memory
 A custom manager only has to define the methods that start and stop it.
 The other hooks do nothing unless overridden.
 
-- A memory manager's `stop()` returns {class}`mew.typing.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`. A float, such as a sampler's estimate, is rounded up to an integer, and an optional figure set to `None` counts as omitted.
-  `None` means it measured nothing, and the row gets no `memory` block.
-  A missing required key or a value that isn't an int fails the run with `TypeError`.
+- A memory manager's `stop()` returns {class}`mew.typing.MemoryMetrics`, a dict of numbers with `peak_bytes` and `total_allocations` and optionally `total_bytes` and `net_heap_growth`.
+  mew rounds floats up to integers.
+  An optional figure set to `None` counts as omitted.
+  `None` means it measured nothing, and the row stores `None` in `memory`.
+  A missing required key or a nonnumeric value for a required field fails the run with `TypeError`.
   Other keys are ignored.
 - A profiler's `get_result()` summary becomes the row's `cpu_profile` block, even when empty.
-  `None` leaves the block out.
+  A return value of `None` sets the block to `None`.
 - `pause()` and `resume()` come in pairs, and a manager never stops while paused.
 - `write_outputs(directory)` writes a manager's files, such as HTML reports, after the run.
   `mew run --profile-dir DIR` passes `DIR/cpu` and `DIR/memory`.

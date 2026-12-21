@@ -1124,7 +1124,24 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Parse ``argv`` and dispatch to the selected command. Returns the exit code."""
+    """Parse command-line arguments and run the selected command.
+
+    Parameters
+    ----------
+    argv : list[str], optional
+        Arguments after the program name.
+        Defaults to ``sys.argv[1:]``.
+
+    Returns
+    -------
+    int
+        The command's exit status.
+
+    Raises
+    ------
+    SystemExit
+        If the parser prints help, reports the version or rejects the arguments.
+    """
     parser = _build_parser()
     args_in = list(sys.argv[1:] if argv is None else argv)
     if args_in[:1] == ["compare"]:

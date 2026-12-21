@@ -55,7 +55,8 @@ class Preset:
     Attributes
     ----------
     spec : str
-        ``module:attr`` or ``path.py:attr``. A path is relative to the project root.
+        ``module:attr`` or ``path.py:attr``.
+        A path is relative to the project root.
     options : dict
         Keyword arguments for the callable, in snake_case.
     name : str or None

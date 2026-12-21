@@ -219,22 +219,22 @@ def benchmark(
     Parameters
     ----------
     fn : BenchmarkFn, optional
-        The function, when the decorator is used bare as ``@benchmark``. It is
-        omitted when options are given, as in ``@benchmark(min_time=...)``.
+        The function, when the decorator is used bare as ``@benchmark``.
+        It is omitted when options are given, as in ``@benchmark(min_time=...)``.
     name : str, optional
-        Replaces the default name, ``path/to/file.py::qualname``. It can't
-        contain ``::``, brackets or newlines, which mew's selectors use.
+        Replaces the default name, ``path/to/file.py::qualname``.
+        It can't contain ``::``, brackets or newlines, which mew's selectors use.
     tags : Iterable[str] or str, optional
-        Tags to select the benchmark by, as :meth:`Registry.filter` does. A string
-        is one tag.
+        Tags to select the benchmark by, as :meth:`Registry.filter` does.
+        A string is one tag.
     version : str, optional
-        The rows' ``version``, which ``mew compare`` checks to tell a changed
-        benchmark from a slower one. It compares versions only for equality,
-        so any string will do. The default is ``sha256:`` and a short hash of the
-        function's code, without its formatting, comments, docstring and
-        decorators. Set it to keep history across a refactor, or to mark a
-        change in code the function calls, which the hash doesn't cover.
-    **options
+        The version lets ``mew compare`` distinguish code changes from slowdowns.
+        Only equality matters.
+        Use any nonempty, single-line string.
+        The default is ``sha256:`` followed by a short hash of the function's code.
+        The hash excludes formatting, comments, the docstring and decorators.
+        Set a version to preserve history across refactors or track changes in callees.
+    **options : Unpack[BenchmarkOptions]
         Google Benchmark options, which :class:`~mew.typing.BenchmarkOptions` lists.
 
     Returns
@@ -247,10 +247,9 @@ def benchmark(
     TypeError
         If an option is unknown or has the wrong type, or ``version`` isn't a string.
     ValueError
-        If an option is out of range or contradicts another, ``name``
-        contains ``::``, brackets or a newline, ``version`` is empty or
-        spans lines, or a benchmark of that name is
-        already registered, as when another decorator registered the function.
+        If options conflict or fall outside their ranges, or the name is already registered.
+        Names must exclude ``::``, brackets and newlines.
+        Versions must be nonempty and fit on one line.
 
     Examples
     --------
@@ -341,8 +340,8 @@ def parametrize(
 ) -> Callable[[F], F]:
     """Register a family of benchmark cases, one per parameter dict.
 
-    Each case calls the function with its dict as keyword arguments, and is
-    named after the family plus ``[label]``.
+    Each case passes its dict as keyword arguments.
+    Its name appends ``[label]`` to the family name.
 
     Parameters
     ----------
@@ -352,14 +351,13 @@ def parametrize(
     name : str, optional
         Replaces the family's default name.
     ids : Sequence[str], optional
-        One label per case, instead of labels made from the values, such as
-        ``n=10-algo=merge``.
+        One label per case, instead of labels made from the values, such as ``n=10-algo=merge``.
     tags : Iterable[str] or str, optional
         Tags for every case.
     version : str, optional
-        Every case's ``version``, as for :func:`benchmark`. The default hash
-        leaves out the decorator, so adding a case doesn't change the others'.
-    **options
+        Every case's ``version``, as for :func:`benchmark`.
+        The default hash leaves out the decorator, so adding a case doesn't change the others'.
+    **options : Unpack[BenchmarkOptions]
         Google Benchmark options for every case, as for :func:`benchmark`.
 
     Returns
@@ -370,11 +368,10 @@ def parametrize(
     Raises
     ------
     ValueError
-        If there are no cases, ``ids`` doesn't have one label per case, two
-        labels are equal, a name or label contains ``::``, brackets or a
-        newline, ``version`` is empty or spans lines, an option is out of
-        range or contradicts another, or a benchmark of that name is already
-        registered.
+        If cases are empty, labels repeat or the number of IDs differs from the case count.
+        Names and labels must exclude ``::``, brackets and newlines.
+        Versions must be nonempty and fit on one line.
+        Options must agree and fall within range, and the name must be unique.
     TypeError
         If an option is unknown or has the wrong type, or ``version`` isn't a string.
 
@@ -402,14 +399,15 @@ def parametrize(
 def grid(**axes: Iterable[Any]) -> list[dict[str, Any]]:
     """Every combination of the axes' values, as cases for :func:`parametrize`.
 
-    Cases follow :func:`itertools.product`, so the last axis varies fastest. A grid
-    is a plain list, so ``+`` joins grids and a comprehension filters one, for
-    when only some combinations make sense.
+    Cases follow :func:`itertools.product`, so the last axis varies fastest.
+    A grid is a list.
+    Use ``+`` to join grids or a comprehension to filter combinations.
 
     Parameters
     ----------
     **axes : Iterable
-        Each parameter's values, by name. Generators are read once, here.
+        Each parameter's values, by name.
+        Generators are read once, here.
 
     Returns
     -------
@@ -419,8 +417,8 @@ def grid(**axes: Iterable[Any]) -> list[dict[str, Any]]:
     Raises
     ------
     TypeError
-        If no axis is given, or an axis is a string or not iterable. A string
-        would split into its characters.
+        If no axis is given, or an axis is a string or not iterable.
+        A string would split into its characters.
 
     Examples
     --------
@@ -428,7 +426,7 @@ def grid(**axes: Iterable[Any]) -> list[dict[str, Any]]:
     ... def bench_sort(state, n, algo):
     ...     ...
 
-    Linux on every version, the other platforms on the oldest and newest only:
+    Test every version on Linux and only the oldest and newest on other platforms:
 
     >>> cases = mew.grid(os=["linux"], py=["3.11", "3.13", "3.15"]) + mew.grid(
     ...     os=["macos", "windows"], py=["3.11", "3.15"]

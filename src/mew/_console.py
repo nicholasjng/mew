@@ -117,20 +117,20 @@ _ASCII_TABLE = str.maketrans({"│": "|", "─": "-", "…": ".", "—": "-", "�
 class Terminal:
     """An output stream with a width in columns and a color setting.
 
-    Unless given, the width follows the terminal at each print, and colors
-    follow the stream and the ``NO_COLOR`` and ``FORCE_COLOR`` variables.
+    By default, each print uses the current terminal width.
 
     Parameters
     ----------
     file : TextIO, optional
         The stream to write to, ``sys.stdout`` by default.
     width : int, optional
-        A fixed width in columns. By default, each print reads ``COLUMNS``, else
-        the width of the terminal on stdout, stderr or ``/dev/tty``, else uses 80.
+        A fixed width in columns.
+        By default, check ``COLUMNS``, then stdout, stderr and ``/dev/tty`` in order.
+        Fall back to 80 columns.
     color : bool, optional
-        Whether to print ANSI colors. By default, colors are off when
-        ``NO_COLOR`` is set, on when ``FORCE_COLOR`` is set, and otherwise on
-        when ``file`` is a terminal.
+        Whether to print ANSI colors.
+        By default, ``NO_COLOR`` disables colors and otherwise ``FORCE_COLOR`` enables them.
+        With neither set, use colors if ``file`` is a terminal.
     """
 
     def __init__(
@@ -160,8 +160,8 @@ class Terminal:
         Parameters
         ----------
         obj : object, default ""
-            What to write, as ``str(obj)``. mew's own tables lay themselves out
-            over several lines, within :attr:`width`.
+            Write ``str(obj)``.
+            mew lays out tables across lines within :attr:`width`.
         """
         lines = obj.render(self.width, color=self._color) if isinstance(obj, Table) else [str(obj)]
         for line in lines:

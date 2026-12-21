@@ -125,18 +125,14 @@ def machine_context() -> dict[str, Any]:
     dict[str, Any]
         The machine and interpreter, under the keys below.
 
-        - ``os`` is the platform, as :data:`sys.platform` names it, such as
-          ``"linux"``.
-        - ``arch`` is the machine's architecture, as :func:`platform.machine`
-          names it, such as ``"x86_64"`` or ``"arm64"``, or ``None`` where
-          Python can't tell.
-        - ``cpu_model`` is the name the OS gives the CPU, such as
-          ``"Apple M2"``, or ``None`` where it gives none, as on Linux on Arm.
+        - ``os`` is the platform, as :data:`sys.platform` names it, such as ``"linux"``.
+        - ``arch`` comes from :func:`platform.machine`, for example ``"x86_64"`` or ``"arm64"``.
+          It is ``None`` if unknown.
+        - ``cpu_model`` is the CPU name the OS reports, such as ``"Apple M2"``, or ``None``.
         - ``num_cpus`` is the number of CPUs.
-        - ``cpu_scaling_enabled`` is ``True`` only when frequency scaling was
-          detected.
-        - ``python`` holds the interpreter's ``version``, ``implementation``,
-          ``free_threaded_build`` and ``gil_enabled``.
+        - ``cpu_scaling_enabled`` is ``True`` only when frequency scaling was detected.
+        - ``python`` gives the interpreter's ``version`` and ``implementation``.
+          It also records ``free_threaded_build`` and ``gil_enabled``.
     """
     with _silence_native_stderr():
         info = _core.cpu_info()
@@ -247,25 +243,25 @@ def _git(cwd: Path | None) -> dict[str, Any] | None:
 def vcs_context(cwd: Path | None = None) -> dict[str, Any] | None:
     """Return source-control provenance for a working directory.
 
-    Tries jj, then git. Returns ``None`` outside a work tree or when neither
-    tool is installed. :func:`mew.run` records it for the current directory as
-    ``context.vcs``.
+    Tries jj, then git.
+    Returns ``None`` outside a work tree or when neither tool is installed.
+    :func:`mew.run` records it for the current directory as ``context.vcs``.
 
     Parameters
     ----------
     cwd : Path, optional
-        Directory to inspect. The default is the current directory.
+        Directory to inspect.
+        The default is the current directory.
 
     Returns
     -------
     dict[str, Any] or None
         The backend, commit and dirty state, or ``None``.
-        ``commit`` is the last commit the working copy builds on, ``HEAD`` in
-        git and ``@-`` in jj, and ``dirty`` says whether it has edits on top.
+        ``commit`` identifies the base commit, ``HEAD`` in git or ``@-`` in jj.
+        ``dirty`` indicates edits on top of it.
         ``commit_date`` is when that commit was committed, in UTC.
-        jj also records the ``change_id``, which survives rewrites. It is the
-        parent's for a clean working copy, else the working copy's own.
-        ``dirty`` is left out when ``git status`` fails, such as when it times
-        out.
+        jj also records the ``change_id``, which survives rewrites.
+        It is the parent's for a clean working copy, else the working copy's own.
+        ``dirty`` is left out when ``git status`` fails, such as when it times out.
     """
     return _jj(cwd) or _git(cwd) or None

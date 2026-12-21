@@ -734,78 +734,75 @@ def compare(
 ) -> int:
     """Print a table comparing result files against the first one, the baseline.
 
-    Each value shows its repetitions' spread, ``±N%`` of their mean. Each other
-    file's column shows its value, the delta and the speedup. The rows are the
-    benchmarks the baseline and the second file share. Another file that lacks
-    one shows dashes in its row. A line under the table sums up the second file
-    against the baseline.
+    Each value shows its repetitions' spread, ``±N%`` of their mean.
+    Each other file's column shows its value, the delta and the speedup.
+    The rows are the benchmarks the baseline and the second file share.
+    Another file that lacks one shows dashes in its row.
+    A line under the table sums up the second file against the baseline.
 
     Parameters
     ----------
     files : Sequence[str or Path]
         JSON, JSONL or gzipped JSONL result files, the baseline first.
-        ``compare(["base.json", "head.json"])`` compares head against base. A
-        file is one sample, so the runs appended to it pool as repetitions,
-        with a warning when they differ in machine, interpreter, mew version
-        or commit. ``file@id`` is the one run of ``file`` whose id starts with
-        ``id``, as ``mew log`` shows it, so two runs of an archive compare as
-        ``["history.jsonl@01a2329", "history.jsonl@01a2331"]``.
+        ``compare(["base.json", "head.json"])`` compares head against base.
+        Each file pools its runs as repetitions of one sample.
+        mew warns if the machine, interpreter, mew version or commit differs.
+        Use ``file@id`` to select one run by the ID prefix shown by ``mew log``.
+        For example, compare ``["history.jsonl@01a2329", "history.jsonl@01a2331"]``.
     metric : str, default "real_time"
-        ``"real_time"``, ``"cpu_time"``, or, for results with
-        memory figures, ``"memory.peak_bytes"`` or
-        ``"memory.allocations_per_iteration"``. The latter compares
-        implementations of different speed. ``"counters.<name>"`` compares the
-        counter ``<name>``, such as ``"counters.items_per_second"``, in the
-        direction ``counters`` gives it. Without one, the delta is neither
-        good nor bad, and the counter can't be gated on.
+        Choose ``"real_time"`` or ``"cpu_time"`` for timings.
+        For memory data use ``"memory.peak_bytes"`` or ``"memory.allocations_per_iteration"``.
+        The latter compares implementations of different speed.
+        Use ``"counters.<name>"`` for a counter, such as ``"counters.items_per_second"``.
+        The ``counters`` rules specify the direction of improvement.
+        Without one, the delta is neither good nor bad, and the counter can't be gated on.
     pattern : str, optional
         Regex searched for in benchmark names.
     literal : bool, default False
         Match ``pattern`` as plain text, so that a ``name[label]``'s brackets match themselves.
     regressions : RegressionConfig, optional
         Gate the second file against the baseline, and print a regression panel.
-        A benchmark that the baseline measured and that failed in the second file
-        fails the gate even if another repetition succeeded. A missing benchmark
-        or an intentional skip only produces a warning.
+        A failure in the second file fails the gate if the baseline measured that benchmark.
+        This holds even if another repetition succeeded.
+        A missing benchmark or an intentional skip only produces a warning.
     counters : Iterable[CounterRule], default ()
-        Which direction is an improvement per counter, as ``[[tool.mew.counters]]``
-        configures it. The first matching rule wins. Without one, only
-        ``items_per_second`` and ``bytes_per_second`` have a direction, in which
-        higher is better.
+        Which direction is an improvement per counter, as ``[[tool.mew.counters]]`` configures it.
+        The first matching rule wins.
+        By default only ``items_per_second`` and ``bytes_per_second`` have a direction.
+        Higher is better for both.
     layout : {"auto", "full", "compact", "long"}, default "auto"
-        ``"full"`` shows each file's value, delta and ratio. ``"compact"`` shows
-        one cell per file, its delta marked ``▲`` or ``▼`` where significant
-        and dim where not. ``"long"`` gives each file its own line under each
-        benchmark. ``"auto"`` picks the first of these that fits the width.
+        ``"full"`` shows each file's value, delta and ratio.
+        ``"compact"`` shows one cell per file.
+        It marks significant deltas with ``▲`` or ``▼`` and dims the others.
+        ``"long"`` gives each file its own line under each benchmark.
+        ``"auto"`` picks the first of these that fits the width.
     format : {"rich", "markdown"}, default "rich"
         ``"markdown"`` writes GitHub-flavored Markdown for a PR comment or CI summary.
         It includes the context table, full results table and summary.
         Regression verdicts appear inline instead of on standard error.
         It ignores ``layout``.
     show_context : Sequence[str], default ()
-        Context fields to show above the table, by path or glob, such as
-        ``"vcs.commit"`` or ``"jax.*"``. A path selects every field below it.
+        Context fields to show above the table by path or glob, such as ``"vcs.commit"``.
+        A path selects every field below it.
         Without one, only each file's run name, date and run count show.
     where : Mapping[str, str], optional
-        Compare only the rows these conditions match in every file, as
-        :func:`mew.results.read_results` takes them.
+        Filter every file as in :func:`mew.results.read_results`.
     terminal : mew.Terminal, optional
-        Where to print. The default is stdout.
+        Where to print.
+        The default is stdout.
 
     Returns
     -------
     int
-        ``0``, or ``1`` when the baseline and the second file share no
-        benchmark, or ``3`` when the regression gate fails.
+        ``0`` on success or ``3`` if the regression gate fails.
+        Return ``1`` if the baseline and second file share no benchmark.
 
     Raises
     ------
     ValueError
-        If an argument, such as ``pattern`` or a ``where`` path, is invalid,
-        if no row of a file matches ``where``, if a ``file@id`` names no run
-        or several, if a file is not a
-        mew result file or holds no measurements, or if ``regressions`` gates
-        on a counter without a direction.
+        If an argument is invalid, a file lacks results or no row matches ``where``.
+        Each ``file@id`` must identify exactly one run.
+        A counter used for regression checks must have a direction.
     OSError
         If a file can't be read, :class:`FileNotFoundError` if it doesn't exist.
     """

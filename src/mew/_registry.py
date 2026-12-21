@@ -64,8 +64,8 @@ class Family:
 class Entry:
     """One registered benchmark or parametrized family.
 
-    The decorators create entries, and :meth:`Registry.filter` may return a family
-    narrowed to some of its cases.
+    Decorators create entries.
+    :meth:`Registry.filter` can narrow a family to selected cases.
 
     Attributes
     ----------
@@ -208,13 +208,12 @@ class Registry:
         Parameters
         ----------
         pattern : str, optional
-            Name regex, matched with ``re.search``. A match on some cases of a
-            family narrows the family to those cases.
+            Name regex, matched with ``re.search``.
+            A match on some cases of a family narrows the family to those cases.
         tags : Iterable[str], optional
             Selects entries with any of these tags.
         literal : bool, default False
-            Match ``pattern`` as plain text, so that a ``name[label]``'s brackets
-            match themselves.
+            Match ``pattern`` as plain text, so that a ``name[label]``'s brackets match themselves.
 
         Returns
         -------

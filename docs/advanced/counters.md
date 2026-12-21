@@ -23,7 +23,7 @@ def bench_lookup(state: mew.State) -> None:
 ## Flags
 
 {class}`mew.CounterFlags` controls how Google Benchmark normalizes a counter before reporting it.
-Combine flags with `|`:
+Combine flags with `|`.
 
 | Flag | Reported value |
 | --- | --- |

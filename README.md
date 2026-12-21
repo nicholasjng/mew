@@ -17,7 +17,7 @@ def bench_sorted(state: mew.State) -> None:
         sorted(data)
 ```
 
-Save this as `benchmarks/bench_sort.py`, then run:
+Save this as `benchmarks/bench_sort.py` and record a baseline:
 
 ```console
 $ mew run --repetitions 10 -o baseline.json

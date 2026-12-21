@@ -7,8 +7,8 @@
 - Python 3.11+
 - CMake ≥ 3.21
 - A C++20 compiler (Clang, GCC, MSVC).
-- [`uv`](https://docs.astral.sh/uv/): recommended for environments and locking.
-- [`prek`](https://github.com/j178/prek): pre-commit runner used in CI.
+- [`uv`](https://docs.astral.sh/uv/) — recommended for environments and locking.
+- [`prek`](https://github.com/j178/prek) — pre-commit runner used in CI.
 
 ## One-time setup
 
@@ -117,7 +117,7 @@ The macOS wrapper prints its reports when pytest exits.
 With Memray installed, macOS ASAN runs can stall during Memray's capture-file teardown, including with the original ASAN settings.
 A focused macOS TSAN run of those integrations also terminated without a sanitizer diagnostic.
 Run those optional integration tests without sanitizers.
-To check the rest of the suite locally:
+Exclude those tests when running the rest of the suite locally:
 
 ```console
 $ scripts/sanitizer-pytest.sh asan -k 'not memray and not flamegraph'
@@ -180,7 +180,7 @@ Instrumenting only mew cannot give complete coverage of interactions with the in
 ### Additional sanitizer diagnostics
 
 Keep the normal settings for routine runs.
-For a focused reproduction, append these options to the existing `ASAN_OPTIONS` or `TSAN_OPTIONS`:
+For a focused reproduction, append these options to the existing `ASAN_OPTIONS` or `TSAN_OPTIONS`.
 
 | Option | Use |
 | --- | --- |
@@ -216,7 +216,9 @@ mew does not compile against an unpatched tree.
    Existing build trees follow the new default and fetch the commit on the next configure.
 2. Rebuild.
    If a patch no longer applies, the configure fails and names it.
-   Rebase it in a scratch clone: check out the new pin, apply the patches before it with `git apply`, commit, redo the failing patch's change by hand, and write `git diff` back to its file.
+   In a scratch clone, check out the new pin.
+   Apply the preceding patches with `git apply` and commit them.
+   Reapply the failing change by hand and save `git diff` to the patch file.
    Repeat for each later patch that fails.
 3. Run the Python suite in the default and the free-threaded environment, and once in the ASAN build, a Debug build where Google Benchmark's checks and asserts are active (see [sanitizer builds](#sanitizer-builds)).
    Refresh the stub with `update_mew_core_stub` (it embeds the version string), and update the pin in `docs/changelog.md`.

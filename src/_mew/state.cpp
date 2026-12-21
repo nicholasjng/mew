@@ -112,13 +112,17 @@ PyMethodDef state_methods[] = {
                "\n"
                "Return a context manager that pauses timing for its ``with`` block.\n"
                "\n"
-               "Inside another pause it does nothing. Entering it outside the benchmark\n"
-               "loop, or again while it is active, raises :class:`RuntimeError`.\n"
+               "A nested pause leaves the outer pause in effect.\n"
                "\n"
                "Returns\n"
                "-------\n"
                "PauseScope\n"
-               "    The pause scope."},
+               "    A context manager that resumes timing on exit if it paused the timer.\n"
+               "\n"
+               "Raises\n"
+               "------\n"
+               "RuntimeError\n"
+               "    If entered outside the loop or reentered while active."},
     {}};
 
 struct BatchIter {
@@ -197,17 +201,17 @@ void register_state(nb::module_& m) {
 
     nb::class_<benchmark::State>(
         m, "State", nb::type_slots(state_slots),
-        "The state of a running benchmark. Iterating it runs the timed loop.\n"
+        "The state of a running benchmark.\n"
         "\n"
-        "Only the body of ``for _ in state:`` is timed. Code before and after the\n"
-        "loop is setup and teardown.\n"
+        "Iterate over the state to run the timed loop.\n"
+        "Only the body of ``for _ in state:`` is timed.\n"
+        "Code before and after the loop handles setup and teardown.\n"
         "\n"
         "Warnings\n"
         "--------\n"
-        "A State, and the pause scopes and batch iterators it returns, are valid\n"
-        "only while the benchmark function runs. Using one kept past its return,\n"
-        "such as in a global or a closure, is undefined behavior. It reads freed\n"
-        "memory, and may return garbage or crash the interpreter.")
+        "Use the state, pause scopes and batch iterators only during the benchmark call.\n"
+        "Using them after the function returns reads freed memory and is undefined behavior.\n"
+        "It can return garbage or crash the interpreter.")
         .def(
             "batches",
             [](benchmark::State& self, int64_t n) {
@@ -225,14 +229,15 @@ void register_state(nb::module_& m) {
             "Yields\n"
             "------\n"
             "int\n"
-            "    ``n`` at each step. The final batch may exceed the iteration budget.\n"
+            "    ``n`` at each step.\n"
+            "    The final batch may exceed the iteration budget.\n"
             "\n"
             "Raises\n"
             "------\n"
             "ValueError\n"
             "    If ``n`` is less than 1.")
         .def("skip_with_error", &benchmark::State::SkipWithError, "msg"_a,
-             "Abort this benchmark and mark it failed. The row reports as skipped.\n"
+             "Abort this benchmark and mark the row as skipped with an error.\n"
              "\n"
              "Parameters\n"
              "----------\n"
@@ -252,7 +257,7 @@ void register_state(nb::module_& m) {
              "Parameters\n"
              "----------\n"
              "label : str\n"
-             "    The label. It replaces one set before.")
+             "    The new label replaces any previous label.")
         .def("set_iteration_time", &benchmark::State::SetIterationTime, "seconds"_a,
              "Report the elapsed time of one iteration yourself.\n"
              "\n"
@@ -295,13 +300,12 @@ void register_state(nb::module_& m) {
             "value : float\n"
             "    Its value, before ``flags`` apply.\n"
             "flags : CounterFlags, default CounterFlags.kDefaults\n"
-            "    How Google Benchmark normalizes the value, such as into a rate, and\n"
-            "    whether the console shows it in exponent notation.\n"
+            "    How Google Benchmark normalizes the value.\n"
+            "    Flags also control whether the console uses exponent notation.\n"
             "one_k : CounterOneK, default CounterOneK.kIs1000\n"
             "    Whether the console scales the value with decimal or binary prefixes.")
         .def_prop_ro("iterations", &benchmark::State::iterations,
-                     "Iterations completed so far, equal to the total iteration count once the "
-                     "loop finishes.")
+                     "Iterations completed so far, or the total once the loop ends.")
         .def_prop_ro("threads", &benchmark::State::threads,
                      "Threads used in this run, 1 without threaded mode or in a profiling pass.")
         .def_prop_ro("thread_index", &benchmark::State::thread_index,
@@ -310,8 +314,7 @@ void register_state(nb::module_& m) {
         .def_prop_ro("skipped", &benchmark::State::skipped,
                      "Whether this benchmark was skipped, by either ``skip_with_*`` call.")
         .def_prop_ro("error_occurred", &benchmark::State::error_occurred,
-                     "Whether :meth:`skip_with_error`, not :meth:`skip_with_message`, "
-                     "skipped it.")
+                     "Whether :meth:`skip_with_error` ended this benchmark.")
         .def_ro("max_iterations", &benchmark::State::max_iterations,
                 "Iteration count Google Benchmark budgeted for this run.");
 }

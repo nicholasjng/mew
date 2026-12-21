@@ -36,8 +36,7 @@ class RunInfo(TypedDict):
     id : str
         A time-ordered UUIDv7, unique to the run.
     date : str
-        When the run started, in UTC with milliseconds, such as
-        ``"2026-11-08T12:24:23.559Z"``.
+        When the run started, in UTC with milliseconds, such as ``"2026-11-08T12:24:23.559Z"``.
     name : str, optional
         The run's name, from :func:`mew.run`'s ``run_name``.
     """
@@ -48,12 +47,12 @@ class RunInfo(TypedDict):
 
 
 class SkipInfo(TypedDict):
-    """Why a benchmark's row has no measurement.
+    """Why a benchmark was skipped or failed.
 
     Attributes
     ----------
     reason : {"error", "skipped"}
-        ``"error"`` for ``state.skip_with_error()`` and a benchmark that raised,
+        ``"error"`` for ``state.skip_with_error()`` or an exception.
         ``"skipped"`` for ``state.skip_with_message()``.
     message : str
         The message, or ``Type: message`` for a benchmark that raised.
@@ -66,23 +65,24 @@ class SkipInfo(TypedDict):
 class BenchmarkResult(TypedDict):
     """The result of one benchmark repetition, with its timings, counters and provenance.
 
-    Every key is present except those marked optional. Result files add
-    ``schema`` to each row.
+    Every key is present except those marked optional.
+    Result files add ``schema`` to each row.
 
     Attributes
     ----------
     name : str
-        The benchmark as mew addresses it. That is the registered name, then
-        ``[case label]`` for a family case and ``/threads:N`` when the benchmark
-        set ``threads``. All repetitions of one benchmark share it.
+        The benchmark as mew addresses it.
+        Family cases append ``[case label]`` to the registered name.
+        Threaded benchmarks append ``/threads:N``.
+        All repetitions of one benchmark share it.
     version : str or None
-        The benchmark's ``version=``, else ``sha256:`` and a hash of its function's
-        code, or ``None`` when mew can't read the source. ``mew compare`` doesn't
-        gate a benchmark whose version differs from the baseline's.
+        The explicit ``version=`` or ``sha256:`` followed by a hash of the function's code.
+        Without an explicit version or readable source, the value is ``None``.
+        ``mew compare`` doesn't gate a benchmark whose version differs from the baseline's.
     params : dict
-        A family case's parameters, ``{}`` for a plain benchmark. Values JSON
-        represents as themselves are kept. Any other is its type's qualified
-        name, such as ``"torch.Tensor"``.
+        A family case's parameters, ``{}`` for a plain benchmark.
+        Values JSON represents as themselves are kept.
+        Any other is its type's qualified name, such as ``"torch.Tensor"``.
     repetition : int
         Which repetition this is, from 0.
     repetitions : int
@@ -98,30 +98,29 @@ class BenchmarkResult(TypedDict):
     label : str
         A label the benchmark set with ``state.set_label()``.
     skip : SkipInfo or None
-        Why the row has no measurement, or ``None`` for a measured row.
+        The reason for a skip or failure, or ``None`` on success.
+        A failed profiling pass leaves the measured times intact.
     counters : list of dict
         The run's counters in name order, each with a ``name`` and a ``value``.
         Google Benchmark has already applied the counter's flags to the value.
         A non-finite counter value reads back from JSON as ``None``.
-        A counter the console shows as more than a plain decimal number also
-        has a ``format``. Its ``one_k`` is 1024 for binary prefixes, ``rate``
-        shows it per second, ``inverted`` shows an inverted rate in seconds,
-        and ``exponent`` shows it in exponent notation.
+        A counter the console shows as more than a plain decimal number also has a ``format``.
+        ``one_k`` is 1024 for binary prefixes.
+        ``rate`` displays a value per second and ``inverted`` an inverted rate in seconds.
+        ``exponent`` selects exponent notation.
     run : RunInfo, optional
         Identity of the run that produced this result.
     context : dict, optional
-        Provenance, which is the mew version as ``mew``,
-        :func:`mew.machine_context`, and what the run's ``context=``, or a
-        setup file's ``context()`` hook, added.
+        The mew version under ``mew`` and the fields from :func:`mew.machine_context`.
+        The run's ``context=`` or the setup file's ``context()`` hook can add fields.
     memory : dict or None
-        The memory manager's figures, or ``None`` when none ran or it measured
-        nothing. They are ``peak_bytes``, ``total_allocations``, ``iterations``
-        and ``allocations_per_iteration``, and optionally ``total_bytes`` and
-        ``net_heap_growth``.
+        The memory manager's figures, or ``None`` when none ran or it measured nothing.
+        The fields include ``peak_bytes``, ``total_allocations`` and ``iterations``.
+        They also include ``allocations_per_iteration``.
+        ``total_bytes`` and ``net_heap_growth`` are optional.
     cpu_profile : dict or None
-        The profiler manager's summary, or ``None`` when none ran or it
-        returned none. The ``mew.cpu`` profilers return a
-        :class:`mew.cpu.CpuProfile`.
+        The profiler manager's summary, or ``None`` when none ran or it returned none.
+        The ``mew.cpu`` profilers return a :class:`mew.cpu.CpuProfile`.
     """
 
     name: str
@@ -146,17 +145,31 @@ class BenchmarkResult(TypedDict):
 class BenchmarkOptions(TypedDict, total=False):
     """Per-benchmark Google Benchmark options.
 
-    All keys are optional. Omit one to fall back to Google Benchmark's default.
-    ``min_time`` takes seconds, such as ``0.5``, ``"0.5s"``, ``"500ms"`` or
-    ``"1m"``. As for :func:`mew.run`, it also takes a fixed iteration count,
-    such as ``"100x"``, which is the same as ``iterations=100``.
-    ``min_warmup_time`` takes a time, but no count. A fixed iteration count
-    cannot be combined with ``min_time`` in seconds or ``min_warmup_time``.
-    ``use_real_time`` cannot be combined with ``use_manual_time``.
+    Omit a key to use Google Benchmark's default.
 
-    ``threads`` requires a free-threaded interpreter. On a GIL build,
-    :func:`mew.run` skips threaded benchmarks unless ``strict=True``. An
-    iterable runs the benchmark once per thread count, such as ``[1, 2, 4, 8]``.
+    Attributes
+    ----------
+    min_time : float or str, optional
+        Minimum duration, such as ``0.5``, ``"0.5s"``, ``"500ms"`` or ``"1m"``.
+        A count such as ``"100x"`` is equivalent to ``iterations=100``.
+    min_warmup_time : float or str, optional
+        Minimum warm-up duration before measurement.
+    iterations : int, optional
+        Fixed iteration count per repetition.
+        A fixed count precludes a minimum duration or warm-up.
+    repetitions : int, optional
+        Number of measurements per benchmark.
+    use_real_time : bool, optional
+        Use elapsed time to determine the iteration count.
+    use_manual_time : bool, optional
+        Use times supplied by :meth:`mew.State.set_iteration_time`.
+        This option is incompatible with ``use_real_time``.
+    measure_process_cpu_time : bool, optional
+        Measure CPU time across the entire process.
+    threads : int or Iterable[int], optional
+        Run the benchmark once per thread count, for example ``[1, 2, 4, 8]``.
+        Threaded benchmarks require a free-threaded interpreter.
+        On GIL builds, :func:`mew.run` skips them or raises if ``strict=True``.
     """
 
     min_time: float | str
@@ -196,11 +209,10 @@ class MemoryMetrics(TypedDict):
 ProfilerSummary: TypeAlias = Mapping[str, Any]
 """The summary :meth:`mew.ProfilerManager.get_result` returns.
 
-It lands in each row's ``cpu_profile`` block, an empty one included. It must be a
-``dict``, a TypedDict such as :class:`mew.cpu.CpuProfile` included. Another mapping
-fails the run with ``TypeError``. Keys are strings and values anything
-:func:`json.dumps` accepts, ``None`` included. A value it rejects, such as a NumPy
-integer, fails the run with ``TypeError``.
+The summary populates the row's ``cpu_profile`` block even when empty.
+Use a dict or a TypedDict such as :class:`mew.cpu.CpuProfile`.
+Keys must be strings and values must be accepted by :func:`json.dumps`.
+Other mappings and unsupported values such as NumPy integers raise ``TypeError``.
 """
 
 
@@ -208,8 +220,8 @@ integer, fails the run with ``TypeError``.
 class BenchmarkFn(Protocol):
     """A benchmark function, called with a :class:`mew.State` and its case's parameters.
 
-    A case of a family from :func:`mew.parametrize` passes
-    its parameters as keyword arguments. A plain benchmark gets none.
+    A case of a family from :func:`mew.parametrize` passes its parameters as keyword arguments.
+    A plain benchmark gets none.
     """
 
     __name__: str
