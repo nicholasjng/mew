@@ -13,7 +13,7 @@ index feafa4c..5900942 100644
  
    void SetIterationTime(double seconds);
 diff --git a/src/benchmark.cc b/src/benchmark.cc
-index e0e009a..a454387 100644
+index 9e79221..a454387 100644
 --- a/src/benchmark.cc
 +++ b/src/benchmark.cc
 @@ -337,6 +337,11 @@ void State::SkipWithError(const std::string& msg) {
@@ -28,16 +28,3 @@ index e0e009a..a454387 100644
  void State::SetIterationTime(double seconds) {
    timer_->SetIterationTime(seconds);
  }
-@@ -362,7 +367,11 @@ void State::FinishKeepRunning() {
-   BM_CHECK(started_ && (!finished_ || skipped()));
-   if (!skipped()) {
-     StopMemoryManager();
--    PauseTiming();
-+    // The loop may end inside a paused region, e.g. a pause scope an ExitStack
-+    // holds open; stopping the timer again would count the paused time twice.
-+    if (timer_->running()) {
-+      PauseTiming();
-+    }
-   }
-   // Total iterations has now wrapped around past 0. Fix this.
-   total_iterations_ = 0;

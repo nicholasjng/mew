@@ -199,6 +199,8 @@ In the macOS wrapper, setting an options variable replaces its tool defaults, so
 ## Google Benchmark patches
 
 `mew` builds against a pinned Google Benchmark commit (`_mew_benchmark_default_commit` in `CMakeLists.txt`) and applies the patches in `patches/` on top of it, in order.
+Keep upstream candidates first, each applicable to the pin on its own.
+Apply mew's profiler result extension last (`0099-profiler-manager-result.patch`).
 FetchContent runs `cmake/apply_patches.cmake` as its patch step.
 A stamp file in the fetched tree records the base commit and each patch's hash.
 When either changes, the script resets the tree to the pin and re-applies the whole series.
