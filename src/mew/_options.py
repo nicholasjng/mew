@@ -16,6 +16,10 @@ from mew.typing import BenchmarkOptions
 if TYPE_CHECKING:
     from mew._registry import Entry
 
+# Google Benchmark uses int64_t for iterations and int for repetitions and threads.
+_MAX_ITERATIONS = 2**63 - 1
+_MAX_COUNT = 2**31 - 1
+
 _OPTION_KEYS = BenchmarkOptions.__required_keys__ | BenchmarkOptions.__optional_keys__
 
 
@@ -52,8 +56,12 @@ def parse_min_time(value: str | float) -> str:
     text = str(value).strip()
     # isdigit alone takes other scripts' digits, which Google Benchmark would read as 0 iterations.
     count = text[:-1]
-    if text.endswith("x") and count.isascii() and count.isdigit() and int(count) > 0:
-        return text
+    if text.endswith("x") and count.isascii() and count.isdigit():
+        digits = count.lstrip("0")
+        if len(digits) > len(str(_MAX_ITERATIONS)) or int(digits or "0") > _MAX_ITERATIONS:
+            raise ValueError("min_time: iteration count out of range")
+        if digits:
+            return f"{digits}x"
     try:
         seconds = parse_seconds(text)
     except ValueError:
@@ -77,9 +85,12 @@ def parse_min_warmup_time(value: str | float) -> float:
 
 
 def check_count(value: object, name: str) -> None:
-    """Reject a count that isn't an integer >= 1. A ``bool`` is not a count."""
+    """Require a positive integer that fits the native count type."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be an integer, got {value!r}")
+    limit = _MAX_ITERATIONS if name == "iterations" else _MAX_COUNT
+    if value > limit:
+        raise ValueError(f"{name} must be <= {limit}")
     if value < 1:
         raise ValueError(f"{name} must be >= 1, got {value!r}")
 
