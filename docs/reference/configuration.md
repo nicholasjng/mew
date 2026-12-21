@@ -59,5 +59,5 @@ A hook that raises or returns anything but a dict with string keys stops the run
 Every selected benchmark gets the same context, and each row records its own case in `params`.
 `mew run --context path=value` adds a string for one run, over what `context()` returns.
 A dot nests, so `--context ci.job=42` sets `job` in the hook's `ci` table and keeps its other keys.
-Quote a key that holds a dot: `--context '"a.b"=1'`.
+Quote a key containing a dot, as in `--context '"a.b"=1'`.
 To have `mew compare` warn when machines differ by name, return a `host`, such as `{"host": os.environ["RUNNER_NAME"]}`.

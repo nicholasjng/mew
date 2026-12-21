@@ -80,10 +80,10 @@ class _RootedRecord:
 class MemrayManager(MemoryManager):
     """Memory manager that tracks allocations with memray.
 
-    It records one capture per benchmark and repetition, covering the timing
-    loop of an extra, untimed, single-threaded pass of at most 16 iterations.
-    ``allocations_per_iteration`` divides by the iterations that ran, which a
-    batched loop can push past that cap.
+    Each benchmark repetition gets a separate, untimed capture on one thread.
+    The memory pass requests at most 16 iterations.
+    A batched loop can exceed the cap.
+    The divisor for ``allocations_per_iteration`` is the actual iteration count.
 
     The capture files live in a temporary directory that goes with the manager.
 
@@ -158,15 +158,13 @@ class MemrayManager(MemoryManager):
     def write_outputs(self, directory: Path) -> None:
         """Write each benchmark's capture as an HTML allocation flame graph.
 
-        The files are numbered in run order and named after the benchmark
-        function, such as ``0-bench_sort.html``, since a case label may hold
-        characters a file name can't. Each is memray's own report, rooted at the
-        benchmark body, with the benchmark's full name as the command line in its
-        Stats dialog.
-        ``index.html`` lists them by that name, with peak memory and
-        allocations. A benchmark's further repetitions, which repeat its first,
-        are left out. When nothing was captured, nothing is written and a
-        warning goes to stderr.
+        Reports use the run order and function name, as in ``0-bench_sort.html``.
+        Case labels may contain characters that filenames cannot.
+        Each memray report starts at the benchmark body.
+        The Stats dialog shows the full benchmark name as the command line.
+        ``index.html`` lists them by that name, with peak memory and allocations.
+        A benchmark's further repetitions, which repeat its first, are left out.
+        When nothing was captured, nothing is written and a warning goes to stderr.
 
         Parameters
         ----------

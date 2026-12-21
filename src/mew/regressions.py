@@ -1,8 +1,7 @@
 """Classify benchmark deltas against regression thresholds.
 
-A *regression* is a benchmark whose delta against the baseline exceeds a threshold
-in the worse direction.
-That is larger for times and memory, and either way for a counter with a direction.
+A benchmark regresses when its performance drops by more than the threshold.
+Higher times and memory use indicate worse performance.
 Per-benchmark allowlist rules replace a benchmark's threshold, with ``inf`` to exempt it.
 They match the full name, with ``*`` and ``?`` as wildcards.
 Counter rules say which direction is an improvement for a counter.
@@ -31,24 +30,28 @@ class Verdict(Enum):
     """A regression gate's classification of one benchmark's delta."""
 
     OK = "ok"
-    """Within the active threshold. It doesn't fail the gate."""
+    """Within the active threshold and passes the gate."""
 
     REGRESSED = "regressed"
-    """Slower than the active threshold, which is a matching rule's, else the default.
-    It fails the gate, and ``mew compare`` exits with status 3."""
+    """The regression exceeds the active threshold.
+
+    The gate fails and ``mew compare`` exits with status 3."""
 
     ALLOWED_OVER = "allowed_over"
-    """Over the default threshold but inside a matching rule's, ``inf`` included.
-    It is listed with the rule's reason, so the allowlist stays visible."""
+    """A matching rule allows a regression above the default threshold.
+
+    The report lists the rule's reason."""
 
     CHANGED = "changed"
-    """The benchmark's ``version`` differs from the baseline's, so its delta
-    compares different code. Listed, but not gated."""
+    """The benchmark version differs from the baseline.
+
+    The report lists the delta and excludes it from the gate."""
 
     FAILED = "failed"
-    """The baseline measured the benchmark, but it raised or called
-    ``state.skip_with_error()`` in the file under test.
-    It fails the gate, and ``mew compare`` exits with status 3."""
+    """A benchmark measured in the baseline failed in the candidate.
+
+    The benchmark raised an exception or called ``state.skip_with_error()``.
+    The gate fails and ``mew compare`` exits with status 3."""
 
 
 def _matches(name: str, pattern: str) -> bool:
@@ -78,13 +81,14 @@ class AllowRule:
     ----------
     pattern : str
         Pattern matched case-sensitively against the full benchmark name.
-        ``*`` and ``?`` are wildcards, and brackets match literally, so
-        ``"*[algo=bubble]"`` selects that case of every family.
+        ``*`` and ``?`` are wildcards and brackets match literally.
+        For example, ``"*[algo=bubble]"`` selects that case in every family.
     reason : str
-        Why this benchmark is allowlisted. Required, so the file explains itself.
+        Why this benchmark is allowlisted.
+        Required, so the file explains itself.
     threshold : float
-        Percent threshold replacing the default for matching benchmarks,
-        stricter or looser. ``math.inf``, or ``inf`` in TOML, exempts them.
+        Percent threshold replacing the default for matching benchmarks, stricter or looser.
+        ``math.inf``, or ``inf`` in TOML, exempts them.
     """
 
     pattern: str
@@ -95,7 +99,7 @@ class AllowRule:
         _check_threshold(self.threshold, "threshold", infinite=True)
 
     def matches(self, name: str) -> bool:
-        """Whether ``name`` falls under this rule's pattern.
+        """Check whether the rule matches a benchmark name.
 
         Parameters
         ----------
@@ -121,12 +125,12 @@ class CounterRule:
     Attributes
     ----------
     pattern : str
-        Pattern matched case-sensitively against a counter's name. ``*`` and
-        ``?`` are wildcards, and brackets match literally, as in :class:`AllowRule`.
+        Pattern matched case-sensitively against a counter's name.
+        ``*`` and ``?`` are wildcards, and brackets match literally, as in :class:`AllowRule`.
     higher_is_better : bool
-        Whether a larger value is an improvement, such as for a transfer rate,
-        or a smaller one, such as for a miss count. A counter no rule matches,
-        such as an input size, has no direction and can't be gated on.
+        Whether higher values are better, as for transfer rates.
+        Use ``False`` for metrics such as miss counts.
+        A counter no rule matches, such as an input size, has no direction and can't be gated on.
     """
 
     pattern: str
@@ -137,7 +141,7 @@ class CounterRule:
             raise TypeError("higher-is-better must be a boolean")
 
     def matches(self, name: str) -> bool:
-        """Whether the counter ``name`` falls under this rule's pattern.
+        """Check whether the rule matches a counter name.
 
         Parameters
         ----------
@@ -195,7 +199,8 @@ class RegressionConfig:
     default_threshold : float, default 5.0
         Percent slowdown tolerated by benchmarks no rule matches.
     rules : tuple[AllowRule, ...]
-        Allowlist rules in file order. The first match wins.
+        Allowlist rules in file order.
+        The first match wins.
     """
 
     default_threshold: float = 5.0
@@ -229,9 +234,9 @@ class RegressionConfig:
         name : str
             The full benchmark name, which the rules' patterns match.
         delta_pct : float
-            Signed percent change against the baseline. Positive means slower
-            for ``real_time`` and ``cpu_time``. For a counter where up is
-            better, pass ``higher_is_better=True``.
+            Signed percent change against the baseline.
+            Positive means slower for ``real_time`` and ``cpu_time``.
+            For a counter where up is better, pass ``higher_is_better=True``.
         higher_is_better : bool
             Invert the sign when computing the regression magnitude.
 

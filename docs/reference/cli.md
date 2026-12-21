@@ -13,9 +13,9 @@ For examples, see [running benchmarks](../basics/running.md), [saving results](.
 | `1` | No benchmark was selected or runnable, a `mew show` filter matched nothing, or the files being compared share no benchmark. |
 | `2` | Usage, configuration, import, environment, or result-file error, explained on stderr. |
 | `3` | `mew compare --gate` found a regression, or a benchmark that newly failed. |
-| `4` | `mew run` ran a benchmark that raised or called `state.skip_with_error()`. The others still run, and result files are complete. |
-| `5` | A benchmark timed out. The run stopped and results may be incomplete. |
-| `141` | Standard output closed early, as `mew run \| head` does: mew stops and closes its result files, as a shell reports for a process SIGPIPE ends. |
+| `4` | A benchmark raised or called `state.skip_with_error()`, but the remaining benchmarks ran and the result files are complete. |
+| `5` | A benchmark timed out and stopped the run, so results may be incomplete. |
+| `141` | Standard output closed early, as in `mew run \| head`, and mew closed its result files before exiting with the shell status for SIGPIPE. |
 
 ## Shell completions
 

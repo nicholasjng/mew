@@ -13,7 +13,8 @@ For a `uv` project, add it as a development dependency and prefix commands with 
 $ uv add --group dev mew-bench
 ```
 
-The package imports as `mew` and provides the `mew` command. It requires Python 3.11 or later.
+The package imports as `mew` and provides the `mew` command.
+It requires Python 3.11 or later.
 
 Wheels are available for macOS ARM, Linux ARM64 and x86, and Windows ARM64 and x86.
 
@@ -36,7 +37,9 @@ See [profiling](advanced/profiling.md) for usage and Python-version support.
 $ mew --version
 ```
 
-The output includes the Google Benchmark revision used to build the extension. Include it when reporting a bug; see [Google Benchmark patches](development/building.md#google-benchmark-patches).
+The output includes the Google Benchmark revision used to build the extension.
+Include it when reporting a bug.
+See [Google Benchmark patches](development/building.md#google-benchmark-patches).
 
 ## Shell completion
 
@@ -57,4 +60,5 @@ Installing from a source checkout or source distribution builds the C++ extensio
 $ pip install .
 ```
 
-The build requires CMake 3.21 or later and a C++20 compiler, and fetches Google Benchmark from GitHub. See [building from source](development/building.md) for developer setup and offline builds.
+The build requires CMake 3.21 or later and a C++20 compiler, and fetches Google Benchmark from GitHub.
+See [building from source](development/building.md) for developer setup and offline builds.

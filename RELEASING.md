@@ -41,7 +41,7 @@ jj git push --bookmark master
 
 ## 5. Publish
 
-Creates the tag and triggers the workflow:
+Publish the release to create the tag and start the workflow:
 
 ```bash
 gh release create vX.Y.Z --target master --title "mew-bench X.Y.Z" --notes "..."
@@ -71,4 +71,5 @@ Add a fresh `## Version X.Y.Z (unreleased)` heading above the release you just c
   Changes to `release.yml` must be on master before you tag the release that should use them.
 - `jj git push` cannot push tags, which is why step 5 lets GitHub create it.
 - The publish job rejects any artifact whose filename doesn't carry the tag's version, so a tag that disagrees with `__version__` fails before upload rather than after.
-- A failed publish cannot be retried against the same version: PyPI filenames are immutable, so bump and release again.
+- PyPI filenames are immutable.
+  After a failed publish, bump the version and release again.

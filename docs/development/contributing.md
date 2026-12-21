@@ -29,7 +29,11 @@ Use Ruff for Python linting and formatting, `ty` for type checking, NumPy style 
 
 ## Documentation
 
-Update the relevant guide or reference page when changing public Python or CLI behavior. Keep prose to one sentence per source line.
+Update the relevant guide or reference page when changing public Python or CLI behavior.
+Use NumPy style for public API docstrings.
+Keep prose to one sentence per source line.
+Avoid mid-sentence colons and semicolons unless the syntax requires them.
+A colon can introduce a code example.
 
 Build the docs with warnings treated as errors:
 

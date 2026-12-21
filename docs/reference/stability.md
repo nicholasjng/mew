@@ -11,7 +11,8 @@ These can change in any release:
 
 - Names and modules that start with an underscore.
 - Printed text, such as tables, warnings and error messages, and the pages `mew report` and the profilers write.
-- Measured times, as Google Benchmark and mew's own loop change. Compare results from the same mew version.
+- Measured times, as Google Benchmark and mew's own loop change.
+  Compare results from the same mew version.
 - The hash in a benchmark's [`version`](results.md), after which `mew compare` treats the benchmark as changed and doesn't gate it.
 - Supported Python versions.
 - Behavior that was a bug.

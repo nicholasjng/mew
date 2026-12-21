@@ -38,17 +38,26 @@ Gzipped archives grow by one gzip member per `--append`.
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | The result format, `"v1"`. mew rejects rows of any other format, so re-run old benchmarks rather than converting their files. |
+| `schema` | The required format version `"v1"`. |
 | `run` | The run's time-ordered UUIDv7 `id`, its start `date` in UTC with milliseconds, and the optional `name` from `--run-name`. |
-| `context` | The mew version, machine, interpreter, the working copy's commit (`vcs`, from {func}`mew.vcs_context`, `null` outside git and jj), profilers, and your own context. Your keys win over mew's. |
-| `name` | The benchmark as mew addresses it, `file.py::func[label]`, relative to the project root, with `/threads:N` for threaded runs. Function names never contain `[`. |
-| `version` | The decorator's `version=`, else `sha256:` and the first 12 hex digits of a hash of the function's code, the same on every Python version. `null` when mew can't read the source, as for code from `exec()`. mew only compares versions for equality, so a set one can be any string. |
+| `context` | The mew version, machine, interpreter, `vcs`, profilers and user context, with user keys taking precedence. |
+| `name` | The project-relative benchmark name `file.py::func[label]`, with `/threads:N` for threaded runs. |
+| `version` | The explicit `version=`, a code hash or `null` if the source is unavailable. |
 | `params` | A parametrized case's arguments. |
 | `real_time`, `cpu_time` | Nanoseconds per iteration. |
-| `skip` | `null` for a measured row, otherwise `{"reason": "error" or "skipped", "message": ...}`. For a benchmark that raised, `message` is `line N: Type: message`, with the last line in the benchmark's file that its traceback passed through. |
+| `skip` | `null` on success or an object with a `reason` of `"error"` or `"skipped"` and a `message`. |
 | `counters` | `{name, value, format}` records, with float values, and `null` for a NaN or infinity, which JSON has no number for. |
-| `memory` | With a memory profiler: `peak_bytes`, `total_allocations`, `iterations`, `allocations_per_iteration`, and optionally `total_bytes` and `net_heap_growth`. `null` without one, or when it measured nothing. |
-| `cpu_profile` | With a CPU profiler: its summary, such as `sample_count` and `top_function`. `null` without one, or when it returned none. |
+| `memory` | The profiler’s `peak_bytes`, `total_allocations`, `iterations`, `allocations_per_iteration` and optional `total_bytes` and `net_heap_growth`, or `null` without a measurement. |
+| `cpu_profile` | The CPU profiler summary, such as `sample_count` and `top_function`, or `null` without a summary. |
+
+mew rejects rows of other versions.
+Rerun older benchmarks to produce compatible results.
+The `vcs` field comes from {func}`mew.vcs_context` and is `null` outside Git and jj work trees.
+Function names cannot contain `[`, which starts a case label.
+The default version is `sha256:` followed by the first 12 hexadecimal digits of a code hash that is stable across Python versions.
+mew compares versions only for equality.
+For exceptions, `skip.message` reads `line N: Type: message`.
+The line number comes from the last traceback frame in the benchmark file.
 
 `context.python.free_threaded_build` records build capability and `context.python.gil_enabled` the runtime state.
 A free-threaded build can have both set to `true` when an extension enabled the GIL.

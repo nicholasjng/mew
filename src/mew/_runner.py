@@ -133,8 +133,8 @@ def run(
 ) -> int:
     """Run benchmarks, by default every registered one.
 
-    Each call is one run, whose time-ordered ID every row carries, so several
-    runs can share a result file.
+    Each call gives every row a shared, time-ordered run ID.
+    Several runs can share a result file.
 
     A memory or profiler pass can raise or call ``skip_with_error()``.
     The row reports the error and retains its measured times.
@@ -143,54 +143,50 @@ def run(
     Parameters
     ----------
     entries : Sequence[Entry], optional
-        Benchmarks to run, such as those :meth:`Registry.filter` returns. ``None``
-        runs every registered benchmark.
+        Benchmarks to run, such as those :meth:`Registry.filter` returns.
+        ``None`` runs every registered benchmark.
     reporter : Reporter, Iterable[Reporter], or None, optional
-        One reporter or several, and none for an empty list. ``None`` prints
-        mew's console table with a :class:`mew.RichReporter`.
+        One reporter or several, and none for an empty list.
+        ``None`` prints mew's console table with a :class:`mew.RichReporter`.
     min_time : str or float, optional
-        Minimum time per benchmark, such as ``0.5``, ``"0.5s"``, ``"500ms"`` or
-        ``"1m"``, or a fixed iteration count, such as ``"100x"``. A benchmark's
-        own ``iterations`` wins over both, and its own ``min_time`` only over a
-        time.
+        Minimum time per benchmark, such as ``0.5``, ``"0.5s"``, ``"500ms"`` or ``"1m"``.
+        Use ``"100x"`` for a fixed iteration count.
+        A benchmark's ``iterations`` overrides both forms.
+        Its ``min_time`` overrides a duration only.
     min_warmup_time : str or float, optional
-        How long each benchmark warms up before it is measured, as a time like
-        ``min_time``'s.
+        Warm-up duration before measurement, in the same units as ``min_time``.
     repetitions : int, optional
-        Runs per benchmark. Statistics across runs need at least 2.
+        Runs per benchmark.
+        Statistics across runs need at least 2.
     random_interleaving : bool, default False
-        Shuffle repetitions across benchmarks, so drift in load or temperature
-        spreads over all of them. Needs ``repetitions > 1``.
+        Shuffle repetitions across benchmarks to spread changes in load or temperature.
+        Needs ``repetitions > 1``.
     run_name : str, optional
-        A name for the run, such as ``"before"``, stored with its ID in every
-        row's ``run`` block.
+        A name for the run, such as ``"before"``, stored with its ID in every row's ``run`` block.
     context : Mapping[str, Any], optional
-        What to record about the run beside the machine and the working copy's
-        commit, such as a dataset, in every row's ``context``. Its keys win over
-        mew's own, so ``{"vcs": mew.vcs_context(path)}`` records another
-        checkout's commit, and ``{"vcs": None}`` none. Nested mappings and lists
-        are kept. A value JSON can't hold is stored as its type's qualified
-        name, a path as its string.
+        Extra fields to record in each row's ``context``, such as the dataset.
+        These fields override mew's own.
+        Use ``{"vcs": mew.vcs_context(path)}`` for another checkout or ``{"vcs": None}`` to omit it.
+        Nested mappings and lists are kept.
+        A value JSON can't hold is stored as its type's qualified name, a path as its string.
     strict : bool, default False
-        Raise when threaded benchmarks are selected on a GIL build, where they
-        can't run. Otherwise mew warns and leaves them out of the results, which
-        in CI can hide a misconfiguration.
+        Raise when threaded benchmarks are selected on a GIL build, where they can't run.
+        Otherwise mew warns and omits those benchmarks, which can hide CI setup errors.
     memory_manager : MemoryManager, optional
-        Measures memory in an extra, untimed pass of at most 16 iterations, as
-        Google Benchmark does, such as :class:`mew.memory.MemrayManager`. Its
-        figures land in each row's ``memory`` block.
+        A manager such as :class:`mew.memory.MemrayManager`.
+        It measures memory in an untimed pass with a budget of at most 16 iterations.
+        Its figures land in each row's ``memory`` block.
     profiler_manager : ProfilerManager, optional
         Profiles an extra, untimed pass, such as :class:`mew.cpu.TachyonManager`.
         Its summary lands in each row's ``cpu_profile`` block.
     capture_output : bool, default True
-        Hold back what benchmarks write to stdout and stderr, native code
-        included, and print it to stderr after the run, so it can't break up
-        the console table or JSON on stdout. Disable it to see output live,
-        such as when debugging a crash, which would lose what was held back.
+        Capture stdout and stderr from Python and native code.
+        Replay both on stderr after the run to keep tables and JSON intact.
+        Disable capture to see output live or to avoid losing it in a crash.
     dry_run : bool, default False
-        Run each benchmark for one iteration, without warm-up or repetitions,
-        whatever its options say, to check that the suite runs. Its rows
-        measure nothing worth keeping.
+        Run one iteration of each benchmark without warm-up or repetitions.
+        This overrides individual benchmark settings.
+        Its rows measure nothing worth keeping.
 
     Returns
     -------
@@ -200,8 +196,7 @@ def run(
     Raises
     ------
     TypeError
-        If a run option has the wrong type, such as a reporter or manager that
-        doesn't subclass mew's class.
+        If an option has the wrong type or a reporter or manager lacks its required base class.
     ValueError
         If a run option is out of range, or ``run_name`` is empty.
     RuntimeError

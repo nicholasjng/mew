@@ -34,30 +34,25 @@ class Config:
     Attributes
     ----------
     benchpaths : list[str]
-        Directories searched when no path argument is given, relative to
-        ``project_root``.
+        Directories searched when no path argument is given, relative to ``project_root``.
     python_files : list[str]
         Glob patterns identifying benchmark files during discovery.
     setup : str or None
-        A Python file, relative to ``project_root``, imported before any
-        benchmark file. It is the place for context every run should record,
-        whichever benchmarks it selects.
+        A Python file, relative to ``project_root``, imported before any benchmark file.
+        It is the place for context every run should record, whichever benchmarks it selects.
     regressions : RegressionConfig
-        The ``[tool.mew.regressions]`` gate, with its default threshold and
-        allowlist rules.
+        The ``[tool.mew.regressions]`` gate, with its default threshold and allowlist rules.
     counters : tuple[CounterRule, ...]
-        The ``[[tool.mew.counters]]`` rules in file order, which say which
-        direction is an improvement per counter. The first match wins.
+        Rules in ``[[tool.mew.counters]]`` give each counter's direction in file order.
+        The first match wins.
     profilers : dict[str, Preset]
         The ``[tool.mew.profilers.<name>]`` presets, by name.
     timeout : float or None
         Wall-clock limit in seconds per benchmark call for ``mew run``.
     project_root : Path
-        Directory of the ``pyproject.toml`` these settings came from. Without
-        one, the defaults are in use, rooted at the repository the search
-        started in, else at the directory it started in. Paths in the
-        settings, and selectors not found from the working directory, resolve
-        against it.
+        Directory of the ``pyproject.toml`` these settings came from.
+        Without one, use defaults rooted at the enclosing repository or the start directory.
+        Resolve settings paths and selectors missing from the working directory against it.
     """
 
     benchpaths: list[str] = field(default_factory=lambda: ["benchmarks"])
@@ -114,22 +109,21 @@ def load(start: Path | None = None) -> Config:
     Parameters
     ----------
     start : Path, optional
-        Directory to start the upward search from. The default is the current
-        directory.
+        Directory to start the upward search from.
+        The default is the current directory.
 
     Returns
     -------
     Config
-        Settings from the first ``pyproject.toml`` found walking upward, or
-        all-default settings if there is none. The first file found wins even
-        when it has no ``[tool.mew]`` table.
+        Settings from the nearest enclosing ``pyproject.toml``, or defaults if none exists.
+        The first file found wins even when it has no ``[tool.mew]`` table.
 
     Raises
     ------
     ValueError
-        If the file is not valid TOML, or a key is unknown, such as a
-        snake_case spelling of a dashed key, or has an invalid value. The
-        message starts with the file's path.
+        If the TOML is invalid, a key is unknown or a value is invalid.
+        Use dashed keys even when the corresponding Python field uses underscores.
+        The message starts with the file's path.
     """
     import tomllib
 

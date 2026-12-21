@@ -1,12 +1,9 @@
 """CPU sampling profilers for benchmark bodies.
 
-Each sampler is a profiler manager: Google Benchmark runs one extra, untimed
-pass per repetition with the sampler active from the first ``for _ in state``
-to loop exit. :func:`manager` picks the
-sampler: Tachyon (:mod:`profiling.sampling`) on Python 3.15+, pyinstrument
-before. Its ``get_result()`` summary reaches reporters as the ``cpu_profile``
-block of a :class:`mew.typing.BenchmarkResult`, a :class:`CpuProfile` with the
-same keys and types whichever sampler and interpreter wrote it.
+Google Benchmark runs an extra untimed pass for each repetition.
+The sampler runs from the first iteration until the loop ends.
+:func:`manager` selects Tachyon on Python 3.15 or later and pyinstrument on earlier versions.
+Both samplers store a :class:`CpuProfile` in the result row's ``cpu_profile`` field.
 """
 
 from __future__ import annotations
@@ -53,8 +50,8 @@ class TopFunction(TypedDict):
     file : str or None
         Its file's name, or ``None`` for a synthetic frame.
     line : int or None
-        Its line with the most time, or ``None`` under pyinstrument, which sees
-        lines only where a call or return happened.
+        The line with the most self time.
+        Pyinstrument reports ``None`` because it sees lines only at calls and returns.
     self_time : float
         Seconds spent in the function itself, not in what it called.
     """
@@ -68,8 +65,8 @@ class TopFunction(TypedDict):
 class CpuProfile(TypedDict):
     """A CPU sampler's summary of one profiling pass.
 
-    Every sampler writes the same keys and types, and a figure the sampler can't
-    measure is ``None``, so archives mixing interpreters keep one column type.
+    Samplers use the same keys and types across interpreter versions.
+    Unavailable figures are ``None``.
 
     Attributes
     ----------
@@ -78,12 +75,11 @@ class CpuProfile(TypedDict):
     wall_time : float
         Seconds sampled, which is the timing loop minus ``state.pause()`` regions.
     sample_count : int
-        Samples taken, 0 for a pass shorter than the sampling interval. Each
-        sampler counts differently, so compare ``wall_time`` and ``self_time``
-        across samplers instead.
+        Samples taken, 0 for a pass shorter than the sampling interval.
+        Sample counts vary by sampler.
+        Compare ``wall_time`` and ``self_time`` across samplers.
     top_function : TopFunction or None
-        The function with the most self time, or ``None`` when no sample caught
-        the body running, as in a pass shorter than the sampling interval.
+        The function with the most self time, or ``None`` if no sample caught the body.
     """
 
     profiler: str
@@ -95,8 +91,8 @@ class CpuProfile(TypedDict):
 def manager(interval: float = 1e-4) -> TachyonManager | PyinstrumentManager:
     """Create the CPU sampler for the running Python, Tachyon on 3.15+ and pyinstrument before.
 
-    Create a :class:`PyinstrumentManager` on 3.15+ to profile a suite with one
-    sampler across interpreter versions. Free-threaded builds need Tachyon.
+    Use :class:`PyinstrumentManager` on 3.15+ to keep one sampler across Python versions.
+    Free-threaded builds need Tachyon.
 
     Parameters
     ----------
@@ -115,8 +111,7 @@ def manager(interval: float = 1e-4) -> TachyonManager | PyinstrumentManager:
     ImportError
         If the sampler is pyinstrument and it is not installed.
     RuntimeError
-        If the sampler can't run here, such as Tachyon in a process it cannot
-        read or pyinstrument on a free-threaded build.
+        If Tachyon cannot read the process or pyinstrument runs on a free-threaded build.
     """
     if sys.version_info >= (3, 15):
         return TachyonManager(interval)
@@ -131,8 +126,8 @@ def _check_interval(interval: float) -> None:
 class PyinstrumentManager(ProfilerManager):
     """Profiler manager that samples with pyinstrument.
 
-    Sampling covers the timing loop minus ``state.pause()`` regions, in a pass
-    outside the measured repetitions, so it never changes the reported times.
+    Sampling runs in a separate pass and excludes ``state.pause()`` regions.
+    It does not affect the reported times.
 
     Parameters
     ----------
@@ -203,8 +198,8 @@ class PyinstrumentManager(ProfilerManager):
         Returns
         -------
         CpuProfile or None
-            The summary, or ``None`` if no pass started. A pass without samples
-            gets one with ``sample_count`` 0 and no ``top_function``.
+            The summary, or ``None`` if no pass started.
+            A pass without samples gets one with ``sample_count`` 0 and no ``top_function``.
         """
         # Cleared, so a pass that skips before its loop can't report the last one's.
         session, self._session = self._session, None
@@ -323,17 +318,17 @@ def _hottest_function(
 class TachyonManager(ProfilerManager):
     """Profiler manager that samples with Tachyon (:mod:`profiling.sampling`).
 
-    A background thread samples the benchmark's thread by reading this process's
-    memory, so the body runs uninstrumented. Sampling covers the timing loop
-    minus ``state.pause()`` regions, in a pass outside the measured repetitions.
+    A background thread reads the process's memory to sample the benchmark thread.
+    The benchmark body runs without instrumentation.
+    Sampling runs in a separate pass and excludes ``state.pause()`` regions.
 
-    Free-threaded builds sample beside the body. On a GIL build every sample
-    needs the GIL, so the pass lowers the switch interval to ``interval``. The
-    body still hands the GIL over only where the interpreter checks for a
-    switch, such as a loop jump. A C call that holds the GIL thus delays the
-    next sample until it returns, so each sample counts as the time since the
-    previous one, and a short Python callback inside such a call can go
-    unsampled.
+    Free-threaded builds sample beside the body.
+    Each sample needs the GIL on GIL builds.
+    The pass lowers the switch interval to ``interval``.
+    The interpreter can hand over the GIL only at switch points such as loop jumps.
+    A C call that holds the GIL delays the next sample until it returns.
+    Each sample accounts for the time since the previous one.
+    The sampler can miss short Python callbacks inside such calls.
 
     Parameters
     ----------
@@ -344,8 +339,8 @@ class TachyonManager(ProfilerManager):
     ----------
     flamegraph : profiling.sampling.stack_collector.FlamegraphCollector
         Every pass's samples, cut at the benchmark body, for :meth:`write_outputs`.
-        Its stacks carry ``<native>`` frames and, on free-threaded builds, each
-        frame's bytecode instructions.
+        Stacks include ``<native>`` frames.
+        On free-threaded builds they also include each frame's bytecode instructions.
 
     Raises
     ------
@@ -466,8 +461,8 @@ class TachyonManager(ProfilerManager):
         Returns
         -------
         CpuProfile or None
-            The summary, or ``None`` if no pass started. A pass without samples
-            gets one with ``sample_count`` 0 and no ``top_function``.
+            The summary, or ``None`` if no pass started.
+            A pass without samples gets one with ``sample_count`` 0 and no ``top_function``.
         """
         # Cleared, so a pass that skips before its loop can't report the last one's.
         result, self._result = self._result, None

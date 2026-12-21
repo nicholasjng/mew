@@ -32,9 +32,9 @@ from mew.typing import BenchmarkResult
 class Reporter(ABC):
     """Receives benchmark results during a run.
 
-    A subclass must define :meth:`report_context` and :meth:`report_results`. All
-    callbacks run on the main thread. One that raises aborts the remaining
-    benchmarks, and the exception propagates out of :func:`mew.run`.
+    A subclass must define :meth:`report_context` and :meth:`report_results`.
+    All callbacks run on the main thread.
+    An exception aborts the remaining benchmarks and propagates out of :func:`mew.run`.
     """
 
     @abstractmethod
@@ -46,8 +46,7 @@ class Reporter(ABC):
         Parameters
         ----------
         context : dict[str, Any]
-            The run's ``run`` block, a :class:`mew.typing.RunInfo`, and its
-            ``context`` block.
+            The run's ``run`` block, a :class:`mew.typing.RunInfo`, and its ``context`` block.
         """
 
     @abstractmethod
@@ -65,8 +64,8 @@ class Reporter(ABC):
     def finalize(self) -> None:
         """Finish the report, such as by closing a file.
 
-        Called once after the last result, also when the run aborts. Does nothing
-        unless overridden.
+        Called once after the last result, also when the run aborts.
+        Does nothing unless overridden.
         """
         return
 
@@ -130,16 +129,15 @@ def _open_sink(
 class JSONReporter(Reporter):
     """Write results as one JSON document, ``{"benchmarks": [...]}``.
 
-    Its rows are the ones :class:`JSONLReporter` writes, each carrying the
-    ``run`` and ``context`` itself. The document is valid JSON only once the
-    run finishes, so prefer :class:`JSONLReporter` where a run may be
-    interrupted.
+    Each row has the same ``run`` and ``context`` fields as a :class:`JSONLReporter` row.
+    The JSON document is complete only when the run finishes.
+    Prefer :class:`JSONLReporter` if the run may be interrupted.
 
     Parameters
     ----------
     output : str, Path, TextIO, or None, optional
-        A path is opened for the run and closed after it. A stream is written
-        as is, and ``None`` writes to ``sys.stdout``.
+        A path is opened for the run and closed after it.
+        A stream is written as is, and ``None`` writes to ``sys.stdout``.
     """
 
     def __init__(self, *, output: str | Path | TextIO | None = None) -> None:
@@ -182,17 +180,15 @@ class JSONReporter(Reporter):
 class JSONLReporter(Reporter):
     """Write results as JSON Lines, one object per row, flushed as rows arrive.
 
-    Every line stands alone, so the file works on pipes and survives an
-    interrupted run.
+    Every line stands alone, so the file works on pipes and survives an interrupted run.
 
     Parameters
     ----------
     output : str, Path, TextIO, or None, optional
-        A path is opened for the run and closed after it, gzip-compressed for
-        ``.gz``. A stream is written as is, and ``None`` writes to ``sys.stdout``.
+        A path is opened for the run and closed after it, gzip-compressed for ``.gz``.
+        A stream is written as is, and ``None`` writes to ``sys.stdout``.
     append : bool, default False
-        Append to a path instead of replacing it, adding the run to those
-        already in the file.
+        Append to a path instead of replacing it, adding the run to those already in the file.
     """
 
     def __init__(
@@ -227,17 +223,19 @@ class JSONLReporter(Reporter):
 class RichReporter(Reporter):
     """Print results as a table, a row per result as it arrives.
 
-    The header prints before the first result, so the columns are chosen up
-    front. Below a row, an indented line lists what has no column, which is a
-    label the benchmark set, its counters and, with ``show_cpu``, its CPU
-    profile. When the run ends, a second table sums up each repeated benchmark
-    with its median times and the stddev and cv of its real time. The cv is the
-    stddev over the mean. The terminal width is read once per run.
+    The header prints before the first result, so the columns are chosen up front.
+    An indented line below each row shows its label and counters.
+    With ``show_cpu`` it also shows the CPU profile.
+    A second table summarizes repeated benchmarks at the end of the run.
+    It shows median times and the standard deviation and coefficient of variation of real time.
+    The coefficient of variation is the standard deviation divided by the mean.
+    The terminal width is read once per run.
 
     Parameters
     ----------
     terminal : mew.Terminal, optional
-        Where to print, colored when it is a terminal. The default is stdout.
+        Where to print, colored when it is a terminal.
+        The default is stdout.
     show_memory : bool, default False
         Add a ``Peak Mem`` column.
     show_cpu : bool, default False
@@ -246,8 +244,9 @@ class RichReporter(Reporter):
         Width of the name column, such as the longest name the run will report.
         The default is all the width the other columns leave.
     show_repetitions : bool, default True
-        Print each repetition of a repeated benchmark. Without them, it appears
-        only in the closing summary. Result files keep every repetition either way.
+        Print each repetition of a repeated benchmark.
+        Without them, it appears only in the closing summary.
+        Result files keep every repetition either way.
     """
 
     def __init__(
@@ -309,8 +308,7 @@ class RichReporter(Reporter):
     def finalize(self) -> None:
         """Sum up the repeated benchmarks in a second table.
 
-        The table lists them in the order they first reported, which random
-        interleaving shuffles.
+        The table lists them in the order they first reported, which random interleaving shuffles.
         """
         groups = [rows for rows in self._repeated.values() if len(rows) > 1]
         self._repeated = {}
