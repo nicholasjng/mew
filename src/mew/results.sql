@@ -18,6 +18,7 @@ FROM read_json(src, union_by_name := true)
 WHERE CASE WHEN schema = 'v1' THEN true
            ELSE error('mew: unsupported result schema ' || coalesce(schema, 'null')) END;
 
+-- mew: next statement
 -- One row per counter, with every other column of its row. The counter's
 -- name is `counter`, since `name` is the benchmark's.
 CREATE OR REPLACE MACRO mew_counters(src) AS TABLE

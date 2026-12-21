@@ -6,14 +6,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import Protocol, TypeVar, cast
 
 from mew._paths import parse_where
 from mew._results import _group_by_run, _is_measurement_row, _run_block, read_rows
 from mew.typing import BenchmarkResult
-
-if TYPE_CHECKING:
-    from duckdb import DuckDBPyConnection
 
 __all__ = ["RunSummary", "load_macros", "read_results", "run_summaries"]
 
@@ -124,7 +121,14 @@ def read_results(
     return cast("list[BenchmarkResult]", read_rows(path, parse_where(where)))
 
 
-def load_macros(con: DuckDBPyConnection) -> DuckDBPyConnection:
+class _SQLExecutor(Protocol):
+    def execute(self, query: str, /) -> object: ...
+
+
+DuckDBConnection = TypeVar("DuckDBConnection", bound=_SQLExecutor)
+
+
+def load_macros(con: DuckDBConnection) -> DuckDBConnection:
     """Define mew's table macros, ``mew_rows`` and ``mew_counters``, on a DuckDB connection.
 
     DuckDB infers a column's type from the values it reads, so an archive whose
@@ -146,13 +150,14 @@ def load_macros(con: DuckDBPyConnection) -> DuckDBPyConnection:
 
     Parameters
     ----------
-    con : duckdb.DuckDBPyConnection
-        The connection to define the macros on.
+    con : DuckDB connection
+        A connection with an ``execute(sql)`` method.
+        Both ``duckdb.DuckDBPyConnection`` and ``ducky.Connection`` qualify.
 
     Returns
     -------
-    duckdb.DuckDBPyConnection
-        ``con``, so connecting and loading is one line.
+    DuckDB connection
+        The same connection, with both macros defined.
 
     Examples
     --------
@@ -160,5 +165,8 @@ def load_macros(con: DuckDBPyConnection) -> DuckDBPyConnection:
     >>> con = load_macros(duckdb.connect())
     >>> con.sql("SELECT name, memory.peak_bytes FROM mew_rows('history.jsonl.gz')")
     """
-    con.execute(files("mew").joinpath("results.sql").read_text(encoding="utf-8"))
+    # Some bindings accept only one statement per call.
+    sql = files("mew").joinpath("results.sql").read_text(encoding="utf-8")
+    for statement in sql.split("\n-- mew: next statement\n"):
+        con.execute(statement)
     return con
