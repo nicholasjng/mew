@@ -486,3 +486,20 @@ def test_file_reporters_write_a_non_finite_value_as_null(tmp_path, reporter):
         else [json.loads(line, parse_constant=reject) for line in text.splitlines()]
     )
     assert [c["value"] for c in rows[0]["counters"]] == [None, None, 1.5]
+
+
+@pytest.mark.parametrize("suffix", [".json", ".jsonl", ".jsonl.gz"])
+def test_show_non_finite_measurements(tmp_path, suffix):
+    path = tmp_path / ("r" + suffix)
+    reporter = JSONReporter if suffix == ".json" else JSONLReporter
+    row = _fake_row("a::one")
+    row["counters"] = [{"name": "rate", "value": math.inf, "format": {"rate": True}}]
+    row["real_time"] = math.nan
+    row["repetitions"] = 2
+    _feed(reporter(output=path), row, row)
+
+    buf, rich = _rich()
+    rich.report_results(read_results(path))
+    rich.finalize()
+    assert "rate=—" in buf.getvalue()
+    assert "Median of repetitions" in buf.getvalue()

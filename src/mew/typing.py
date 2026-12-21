@@ -102,6 +102,7 @@ class BenchmarkResult(TypedDict):
     counters : list of dict
         The run's counters in name order, each with a ``name`` and a ``value``.
         Google Benchmark has already applied the counter's flags to the value.
+        A non-finite counter value reads back from JSON as ``None``.
         A counter the console shows as more than a plain decimal number also
         has a ``format``. Its ``one_k`` is 1024 for binary prefixes, ``rate``
         shows it per second, ``inverted`` shows an inverted rate in seconds,
