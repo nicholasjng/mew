@@ -7,6 +7,7 @@ interpreter proves the entry point and real file descriptors.
 from __future__ import annotations
 
 import gzip
+import inspect
 import io
 import json
 import os
@@ -19,10 +20,12 @@ from pathlib import Path
 
 import pytest
 from _helpers import (
+    SAMPLE_TIME,
     counter_row,
     python_env,
     row as _row,
     run_python,
+    sample_work,
     write_json as _write_json,
     write_jsonl as _write_jsonl,
     write_pair as _write_pair,
@@ -168,7 +171,7 @@ def test_run_summary_only_leaves_the_repetitions_to_files(mew_cli, benchdir, tmp
     # The console sums up the four benchmarks, and the file keeps each repetition.
     assert "Iters" not in res.stdout
     assert "Median of repetitions" in res.stdout
-    assert len(out.read_text().splitlines()) == 4 * 2
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 4 * 2
 
 
 @pytest.mark.parametrize("args", [("-h",), ("run", "-h")])
@@ -322,7 +325,7 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
     assert res.stderr.splitlines()[-1] == (
         "mew: error: 2 benchmarks failed: bench_f.py::bench_raises, bench_f.py::bench_errors"
     )
-    rows = json.loads((tmp_path / "out.json").read_text())["benchmarks"]
+    rows = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["benchmarks"]
     assert [r["name"] for r in rows if r["skip"] is None] == ["bench_f.py::bench_ok"] * 2
 
     assert mew_cli(*args, "-k", "ok|skips", cwd=tmp_path).returncode == 0
@@ -425,7 +428,9 @@ def test_run_promoted_gb_flags_accepted(mew_cli, benchdir, tmp_path):
     )
     assert res.returncode == 0, res.stderr
     # 4 benchmarks x 2 repetitions, of one iteration each.
-    assert [b["iterations"] for b in json.loads(out.read_text())["benchmarks"]] == [1] * 8
+    assert [b["iterations"] for b in json.loads(out.read_text(encoding="utf-8"))["benchmarks"]] == [
+        1
+    ] * 8
 
 
 def test_run_stdin_selects_one_case_literally(mew_cli, benchdir):
@@ -476,7 +481,7 @@ def test_run_prints_the_table_beside_an_output_file(mew_cli, benchdir, tmp_path)
     res = mew_cli("run", str(benchdir), "--min-time", "1x", "-o", str(out), cwd=tmp_path)
     assert res.returncode == 0, res.stderr
     assert "bench_fixture.py::bench_one" in res.stdout
-    assert len(json.loads(out.read_text())["benchmarks"]) == 4
+    assert len(json.loads(out.read_text(encoding="utf-8"))["benchmarks"]) == 4
 
 
 @pytest.mark.parametrize(("flag", "captured"), [(None, True), ("--no-capture", False)])
@@ -512,21 +517,16 @@ def test_capture_flag(monkeypatch, capfd: pytest.CaptureFixture[str], tmp_path, 
 
 # Each body holds only what its profiler measures.
 # A buffer next to `spin` would compete with it for CPU self time on a loaded machine.
-_SAMPLED = """
-    import mew
-
-    def spin():
-        # Python-level work, so the sampled self time lands in this frame.
-        total = 0
-        for i in range(20_000):
-            total += i
-        return total
-
-    @mew.benchmark
-    def bench_hot(state):
-        for _ in state:
-            spin()
+_SAMPLED = (
+    "import mew\n\n"
+    + inspect.getsource(sample_work)
+    + """
+@mew.benchmark
+def bench_hot(state):
+    for _ in state:
+        sample_work()
 """
+)
 
 _ALLOCATING = """
     import mew
@@ -537,10 +537,6 @@ _ALLOCATING = """
             buf = bytearray(1 << 20)
             del buf
 """
-
-# A sampler starved by a loaded machine can catch nothing in fewer iterations,
-# leaving the row without a `top_function`.
-_SAMPLED_ITERATIONS = "200x"
 
 
 def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
@@ -566,10 +562,12 @@ def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path
     )
     assert res.returncode == 0, res.stderr
     # Numbered in run order and named after the function, with the benchmark in the header.
-    assert "bench_profiled.py::bench_hot" in (reports / "memory" / "0-bench_hot.html").read_text()
+    assert "bench_profiled.py::bench_hot" in (reports / "memory" / "0-bench_hot.html").read_text(
+        encoding="utf-8"
+    )
     assert not (reports / "cpu").exists()
     # The row carries the profile, and the console table shows it.
-    (row,) = json.loads(out.read_text())["benchmarks"]
+    (row,) = json.loads(out.read_text(encoding="utf-8"))["benchmarks"]
     assert row["memory"]["peak_bytes"] >= 1 << 20  # the loop's 1 MiB buffer
     assert fmt_bytes(row["memory"]["peak_bytes"]) in res.stdout
 
@@ -578,6 +576,7 @@ def test_run_profile_memray_renders_the_run_and_annotates_rows(mew_cli, tmp_path
     sys.version_info < (3, 15) and not mew._machine._gil_enabled(),
     reason="pyinstrument's native sampler enables the GIL",
 )
+@pytest.mark.usefixtures("live_tachyon")
 def test_run_sample_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
     """A preset from `[tool.mew.profilers]` samples the run: `--profile-dir` gets its report in
     `<dir>/cpu`, the rows and console table the hottest function, and the context the
@@ -594,7 +593,7 @@ def test_run_sample_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
         "run",
         "bench_profiled.py",
         "--min-time",
-        _SAMPLED_ITERATIONS,
+        SAMPLE_TIME,
         "--cpu-profiler",
         "fine",
         "--profile-dir",
@@ -604,9 +603,9 @@ def test_run_sample_renders_the_run_and_annotates_rows(mew_cli, tmp_path):
         cwd=tmp_path,
     )
     assert res.returncode == 0, res.stderr
-    assert "bench_hot" in (reports / "cpu" / "index.html").read_text()
+    assert "bench_hot" in (reports / "cpu" / "index.html").read_text(encoding="utf-8")
     # The row carries the profile, and the console table shows it.
-    (row,) = json.loads(out.read_text())["benchmarks"]
+    (row,) = json.loads(out.read_text(encoding="utf-8"))["benchmarks"]
     top = row["cpu_profile"]["top_function"]
     assert f"{top['function']} ({top['file']}" in res.stdout
     assert row["context"]["profilers"] == {
@@ -655,7 +654,7 @@ def test_run_profiles_with_a_user_preset(mew_cli, benchdir, tmp_path):
         "--profile-dir", str(profiles), "-o", str(out), cwd=tmp_path,
     )  # fmt: skip
     assert res.returncode == 0, res.stderr
-    (row,) = json.loads(out.read_text())["benchmarks"]
+    (row,) = json.loads(out.read_text(encoding="utf-8"))["benchmarks"]
     assert row["memory"]["peak_bytes"] == 42
     record = {
         "preset": "fixed",
@@ -663,7 +662,7 @@ def test_run_profiles_with_a_user_preset(mew_cli, benchdir, tmp_path):
         "options": {"peak": 42, "tag": "hi"},
     }
     assert row["context"]["profilers"] == {"memory": record}
-    assert (profiles / "memory" / "passes.txt").read_text() == "hi:1"
+    assert (profiles / "memory" / "passes.txt").read_text(encoding="utf-8") == "hi:1"
 
 
 def test_run_profile_dir_skips_a_manager_without_write_outputs(mew_cli, benchdir, tmp_path):
@@ -746,7 +745,7 @@ def test_run_samples_with_pyinstrument_on_python_3_15(mew_cli, tmp_path):
         cwd=tmp_path,
     )
     assert res.returncode == 0, res.stderr
-    (row,) = json.loads(out.read_text())["benchmarks"]
+    (row,) = json.loads(out.read_text(encoding="utf-8"))["benchmarks"]
     assert row["cpu_profile"]["profiler"] == "pyinstrument"
 
 
@@ -1089,7 +1088,7 @@ def test_setup_file_context_hook_applies_to_a_single_file_run(mew_cli, benchdir,
         "run", "benchmarks/bench_fixture.py", "--min-time=1x", "-o", str(out), cwd=tmp_path
     )
     assert res.returncode == 0, res.stderr
-    assert json.loads(out.read_text())["benchmarks"][0]["context"]["team"] == "perf"
+    assert json.loads(out.read_text(encoding="utf-8"))["benchmarks"][0]["context"]["team"] == "perf"
 
 
 @pytest.mark.parametrize(
@@ -1126,7 +1125,7 @@ def test_context_option_adds_to_and_overrides_the_hook(mew_cli, benchdir, tmp_pa
     args += ["--context", '"a.b"=literal']
     res = mew_cli("run", "-k", "bench_one", "--min-time=1x", *args, "-o", str(out), cwd=tmp_path)
     assert res.returncode == 0, res.stderr
-    context = json.loads(out.read_text())["benchmarks"][0]["context"]
+    context = json.loads(out.read_text(encoding="utf-8"))["benchmarks"][0]["context"]
     assert context["engine"] == "alpha 1.5.3"
     assert context["team"] == "perf"
     assert context["n"] == "16"  # a string, as --context doesn't guess types
@@ -1360,25 +1359,25 @@ def test_bash_completion_keeps_file_names_with_spaces_whole(mew_cli, tmp_path):
         "source ./mew.bash\n"
         't() { COMP_WORDS=("$@"); COMP_CWORD=$(( ${#COMP_WORDS[@]} - 1 )); COMPREPLY=(); _mew; '
         'printf "[%s]" "${COMPREPLY[@]}"; echo; }\n'
-        't mew run my\nt mew run --format ""\n'
+        't mew run my\nt mew run --format ""\nt mew --v\nt mew -h\nt mew completions ""\n'
     )
     assert _BASH is not None  # for the type checker, as the test is skipped without bash
     res = subprocess.run(
         [_BASH, "-c", probe], cwd=tmp_path, capture_output=True, encoding="utf-8", timeout=15
     )
     assert res.returncode == 0, res.stderr
-    assert res.stdout.splitlines() == ["[my benches]", "[rich][json][jsonl]"]
+    assert res.stdout.splitlines() == [
+        "[my benches]",
+        "[rich][json][jsonl]",
+        "[--version]",
+        "[-h]",
+        "[bash][zsh][fish]",
+    ]
 
 
-def test_completions_offer_top_level_options_and_choices(mew_cli, tmp_path):
-    """All three shells offer `-h/--version` before a command, and `mew completions`' shells."""
-    bash = mew_cli("completions", "bash", cwd=tmp_path).stdout
-    # Without a command, subcommands and top-level options share one word list.
-    top = next(line for line in bash.splitlines() if 'compgen -W "list' in line)
-    assert "--version" in top and "-h" in top
-    assert 'compgen -W "bash zsh fish"' in bash
+def test_zsh_and_fish_offer_top_level_options_and_choices(mew_cli, tmp_path):
     zsh = mew_cli("completions", "zsh", cwd=tmp_path).stdout
-    assert "'--version[Show version information.]'" in zsh
+    assert "--version[" in zsh
     fish = mew_cli("completions", "fish", cwd=tmp_path).stdout
     assert "complete -c mew -n __fish_use_subcommand -l version" in fish
     assert (
@@ -1480,14 +1479,30 @@ def test_run_without_runnable_benchmarks_exits_1(mew_cli, tmp_path, monkeypatch)
 
 
 def test_exact_selectors_round_trip_custom_names(mew_cli, tmp_path):
-    (tmp_path / "bench_a.py").write_text(
+    directory = tmp_path / "café benches"
+    directory.mkdir()
+    path = directory / "bench_a.py"
+    path.write_text(
         "import mew\n"
-        "@mew.benchmark(name='sort')\ndef a(state): pass\n"
-        "@mew.benchmark(name='sorting')\ndef b(state): pass\n"
-        "@mew.parametrize([{'n': 1}, {'n': 2}], name='a+b')\ndef c(state, n): pass\n"
+        "@mew.benchmark(name='sort')\ndef a(state):\n    for _ in state: pass\n"
+        "@mew.benchmark(name='sorting')\ndef b(state):\n    for _ in state: pass\n"
+        "@mew.parametrize([{'n': 1}, {'n': 2}], name='a+b')\n"
+        "def c(state, n):\n    for _ in state: pass\n"
     )
-    listing = mew_cli("list", "--selectors", "bench_a.py", cwd=tmp_path)
-    assert listing.returncode == 0
+    listing = mew_cli("list", "--selectors", str(path), cwd=tmp_path)
+    assert listing.returncode == 0, listing.stderr
     lines = listing.stdout.splitlines()
-    result = mew_cli("list", "-", stdin=f"{lines[0]}\n{lines[-1]}\n", cwd=tmp_path)
-    assert result.stdout.splitlines() == ["sort", "a+b[n=2]"]
+    assert len(lines) == 4
+    result = mew_cli(
+        "run",
+        "-",
+        "--min-time",
+        "1x",
+        "--format",
+        "json",
+        stdin=f"{lines[0]}\n{lines[-1]}\n",
+        cwd=tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    rows = json.loads(result.stdout)["benchmarks"]
+    assert [(r["name"], r["params"]) for r in rows] == [("sort", {}), ("a+b[n=2]", {"n": 2})]

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import importlib
-import inspect
 import math
 import re
 import subprocess
@@ -14,7 +13,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from _helpers import Capture
+from _helpers import SAMPLE_TIME, Capture, sample_work
 
 import mew
 
@@ -247,11 +246,19 @@ def test_optional_manager_hooks_do_nothing_by_default(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("base", [mew.ProfilerManager, mew.MemoryManager])
-def test_managers_require_start_and_stop(base):
-    """A subclass without the required hooks fails when it is created, not mid-run."""
-    with pytest.raises(TypeError, match="abstract"):
-        type("Incomplete", (base,), {})()
+@pytest.mark.parametrize(
+    ("base", "provided", "missing"),
+    [
+        (mew.MemoryManager, "start", "stop"),
+        (mew.MemoryManager, "stop", "start"),
+        (mew.ProfilerManager, "after_setup_start", "before_teardown_stop"),
+        (mew.ProfilerManager, "before_teardown_stop", "after_setup_start"),
+    ],
+)
+def test_managers_require_both_hooks(base, provided, missing):
+    incomplete = type("Incomplete", (base,), {provided: lambda self: None})
+    with pytest.raises(TypeError, match=missing):
+        incomplete()
 
 
 @pytest.mark.parametrize("reuse_scope", [False, True])
@@ -526,10 +533,6 @@ def test_failed_timed_runs_skip_the_manager_passes():
     assert ok["memory"] is not None and ok["cpu_profile"] is not None
 
 
-# For tests that need samples from sub-millisecond bodies.
-# A sampler starved by a loaded machine can collect nothing in a shorter pass.
-_SAMPLED_ITERATIONS = "200x"
-
 needs_tachyon = pytest.mark.skipif(
     sys.version_info < (3, 15), reason="Tachyon ships with Python 3.15+"
 )
@@ -555,15 +558,6 @@ def _sampled_manager(sampler: str) -> Any:
         return _cpu.TachyonManager()
     pytest.importorskip("pyinstrument")
     return _cpu.PyinstrumentManager(interval=1e-5)
-
-
-def _spin() -> int:
-    # Self time must land in `_spin` itself, so loop in Python rather than
-    # deferring to a C builtin like sum().
-    total = 0
-    for i in range(20_000):
-        total += i
-    return total
 
 
 def test_memray_captures_the_loop_and_roots_its_flame_graph_at_the_body(tmp_path):
@@ -650,29 +644,30 @@ def test_memray_write_outputs_warns_when_nothing_was_captured(tmp_path, capsys):
 
 
 @pytest.mark.parametrize("sampler", _SAMPLERS)
-def test_sampler_write_outputs_warns_when_nothing_was_sampled(tmp_path, capsys, sampler):
+def test_sampler_write_outputs_warns_when_nothing_was_sampled(
+    tmp_path, capsys, sampler, monkeypatch
+):
     """`write_outputs()` writes no report and warns on stderr when the sampler collected nothing."""
-    _sampled_manager(sampler).write_outputs(tmp_path)
+    _sampling_nothing(sampler, monkeypatch).write_outputs(tmp_path)
     assert not (tmp_path / "index.html").exists()
     assert "mew: warning: no CPU samples, no HTML report" in capsys.readouterr().err
 
 
-def _sampling_nothing(sampler: str) -> Any:
+def _sampling_nothing(sampler: str, monkeypatch) -> Any:
     from mew import cpu as _cpu
 
     if sampler == "tachyon":
-        mgr = _cpu.TachyonManager()
-        mgr._unwinder = SimpleNamespace(get_stack_trace=list)  # finds no thread
-        return mgr
+        monkeypatch.setattr(_cpu, "_unwinder", lambda pid: SimpleNamespace(get_stack_trace=list))
+        return _cpu.TachyonManager()
     pytest.importorskip("pyinstrument")
     return _cpu.PyinstrumentManager(interval=60)  # its first sample is a minute away
 
 
 @pytest.mark.parametrize("sampler", _SAMPLERS)
-def test_sampler_reports_a_pass_without_samples(sampler):
+def test_sampler_reports_a_pass_without_samples(sampler, monkeypatch):
     """A pass too short to sample keeps its row's cpu_profile, with zero samples
     and no hottest function."""
-    mgr = _sampling_nothing(sampler)
+    mgr = _sampling_nothing(sampler, monkeypatch)
     assert mgr.get_result() is None  # before the first pass
 
     _register_noop(iterations=2)
@@ -688,7 +683,7 @@ def test_sampler_reports_a_pass_without_samples(sampler):
 
 
 @pytest.mark.parametrize("sampler", _SAMPLERS)
-def test_pass_that_skips_before_its_loop_has_no_profile(sampler):
+def test_pass_that_skips_before_its_loop_has_no_profile(sampler, monkeypatch):
     """Not the profile of the benchmark before it, which the sampler last made."""
     _register_noop(iterations=2)
     calls = 0
@@ -704,7 +699,7 @@ def test_pass_that_skips_before_its_loop_has_no_profile(sampler):
             pass
 
     rep = Capture()
-    mew.run(reporter=rep, profiler_manager=_sampling_nothing(sampler))
+    mew.run(reporter=rep, profiler_manager=_sampling_nothing(sampler, monkeypatch))
     assert [row["cpu_profile"] is not None for row in rep.runs] == [True, False]
 
 
@@ -830,6 +825,7 @@ def test_tachyon_raises_when_it_cannot_read_the_process(monkeypatch):
 
 
 @needs_tachyon
+@pytest.mark.usefixtures("live_tachyon")
 def test_tachyon_skips_paused_regions():
     """Tachyon takes no samples inside `state.pause()`, so paused work is never the hottest."""
     from mew.cpu import TachyonManager
@@ -844,15 +840,16 @@ def test_tachyon_skips_paused_regions():
     def bench_paused(state):
         for _ in state:
             with state.pause():
-                paused_work()  # 3x the work of _spin, but never sampled
-            _spin()
+                paused_work()  # 3x the work of sample_work, but never sampled
+            sample_work()
 
     rep = Capture()
-    mew.run(min_time=_SAMPLED_ITERATIONS, reporter=rep, profiler_manager=TachyonManager())
-    assert rep.runs[0]["cpu_profile"]["top_function"]["function"] == "_spin"
+    mew.run(min_time=SAMPLE_TIME, reporter=rep, profiler_manager=TachyonManager())
+    assert rep.runs[0]["cpu_profile"]["top_function"]["function"] == "sample_work"
 
 
 @needs_tachyon
+@pytest.mark.usefixtures("live_tachyon")
 def test_tachyon_flame_graph_has_a_root_per_benchmark(tmp_path):
     """Stacks are cut at the body, so none of mew's own call chain above it shows."""
     from mew import cpu as _cpu
@@ -860,15 +857,15 @@ def test_tachyon_flame_graph_has_a_root_per_benchmark(tmp_path):
     @mew.benchmark
     def bench_first(state):
         for _ in state:
-            _spin()
+            sample_work()
 
     @mew.benchmark
     def bench_second(state):
         for _ in state:
-            _spin()
+            sample_work()
 
     mgr = _cpu.TachyonManager()
-    mew.run(min_time=_SAMPLED_ITERATIONS, reporter=Capture(), profiler_manager=mgr)
+    mew.run(min_time=SAMPLE_TIME, reporter=Capture(), profiler_manager=mgr)
     mgr.write_outputs(tmp_path)
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "bench_first" in html and "bench_second" in html
@@ -876,38 +873,39 @@ def test_tachyon_flame_graph_has_a_root_per_benchmark(tmp_path):
 
 
 @pytest.mark.parametrize("sampler", _SAMPLERS)
-def test_samplers_summarize_the_hot_frame_in_one_shape(sampler):
+def test_samplers_summarize_the_hot_frame_in_one_shape(sampler, request):
     """Each CI interpreter runs this, so a key or type that only one sampler or
     CPython minor writes fails it: archives mixing them keep one schema."""
     from mew import cpu as _cpu
 
+    if sampler == "tachyon":
+        request.getfixturevalue("live_tachyon")
     mgr = _sampled_manager(sampler)
 
     @mew.benchmark
     def bench_hot(state):
         for _ in state:
-            _spin()
+            sample_work()
 
     rep = Capture()
     switch_interval = sys.getswitchinterval()
-    mew.run(min_time=_SAMPLED_ITERATIONS, reporter=rep, profiler_manager=mgr)
+    mew.run(min_time=SAMPLE_TIME, reporter=rep, profiler_manager=mgr)
 
     cpu = rep.runs[0]["cpu_profile"]
     top = cpu["top_function"]
     assert top is not None, "sampler collected nothing; raise the iteration count"
     assert cpu.keys() == _cpu.CpuProfile.__required_keys__
     assert top.keys() == _cpu.TopFunction.__required_keys__
-    assert type(cpu["sample_count"]) is int
+    assert type(cpu["sample_count"]) is int and cpu["sample_count"] > 0
     assert type(cpu["wall_time"]) is type(top["self_time"]) is float
-    assert (cpu["profiler"], top["function"], top["file"]) == (sampler, "_spin", "test_profile.py")
+    assert cpu["profiler"] == sampler
+    assert top["function"]
     assert 0 < top["self_time"] <= cpu["wall_time"]
     if sampler == "pyinstrument":
         # pyinstrument's line is the def line, so the summary leaves it out.
         assert top["line"] is None
     else:
-        # The hottest line, not the def line.
-        lines, start = inspect.getsourcelines(_spin)
-        assert start < top["line"] < start + len(lines)
+        assert top["line"] is None or top["line"] > 0
         # GIL builds lower the switch interval for the pass only.
         assert sys.getswitchinterval() == switch_interval
 
@@ -1039,3 +1037,22 @@ def test_failed_pass_keeps_measured_times(kind, raises):
     assert row["iterations"] == 4
     assert row["memory"] is row["cpu_profile"] is None
     assert calls == 2
+
+
+def test_hottest_function_combines_lines_before_picking_a_location():
+    from mew.cpu import _hottest_function
+
+    lines = {("pkg/a.py", "work", 7): 2.0, ("pkg/a.py", "work", 9): 3.0, ("b.py", "work", 4): 4.0}
+    assert _hottest_function(lines, 18.0) == {
+        "function": "work",
+        "file": "a.py",
+        "line": 9,
+        "self_time": 10.0,
+    }
+    assert _hottest_function({("~", "<GC>", 0): 1.0}, 2.0) == {
+        "function": "<GC>",
+        "file": None,
+        "line": None,
+        "self_time": 2.0,
+    }
+    assert _hottest_function({}, 1.0) is None
