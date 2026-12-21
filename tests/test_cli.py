@@ -355,8 +355,6 @@ def test_run_exits_4_when_a_benchmark_fails(mew_cli, tmp_path):
         (("compare", "a.json", "b.json", "--gate=5"), "expected <n>%, got '5'"),
         (("compare", "a.json", "b.json", "--gate=-1%"), "got '-1%'"),
         (("compare", "a.json", "b.json", "--gate=nan%"), "got 'nan%'"),
-        # A bare --gate before the files would take the first for its value.
-        (("compare", "--gate", "a.json", "b.json"), "hint: write --gate=<n>%"),
         # What the library raises, as one line rather than a traceback.
         (("compare", "a.json"), "mew: error: expected at least two result files"),
         (("compare", "a.json", "b.json"), "mew: error: no such file or directory: a.json"),
@@ -766,6 +764,13 @@ def test_compare_gate_exits_3_on_a_regression(mew_cli, tmp_path, flags, code):
     res = mew_cli("compare", str(base), str(other), *flags, cwd=tmp_path)
     assert res.returncode == code, res.stderr
     assert ("❌" in res.stderr) is bool(flags)
+
+
+@pytest.mark.parametrize(("flags", "code"), [(("--gate",), 3), (("--gate", "30%"), 0)])
+def test_gate_before_files(mew_cli, tmp_path, flags, code):
+    other, base = _write_pair(tmp_path, other=[_row("b", 120.0)], base=[_row("b", 100.0)])
+    res = mew_cli("compare", *flags, str(base), str(other), cwd=tmp_path)
+    assert res.returncode == code, res.stderr
 
 
 def test_compare_format_markdown_prints_the_verdicts_to_stdout(mew_cli, tmp_path):
