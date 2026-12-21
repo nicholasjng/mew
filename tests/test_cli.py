@@ -1414,3 +1414,26 @@ def test_a_selector_found_from_the_cwd_wins_over_the_root(mew_cli, tmp_path):
     _write_bench(tmp_path / "sub" / "bench_sort.py")
     res = mew_cli("list", "bench_sort.py", cwd=tmp_path / "sub")
     assert res.stdout.split() == ["sub/bench_sort.py::bench_sort"]
+
+
+def test_output_directory_is_rejected_before_opening_files(mew_cli, benchdir, tmp_path):
+    (tmp_path / "bad.json").mkdir()
+    res = mew_cli("run", str(benchdir), "-o", "first.json", "-o", "bad.json", cwd=tmp_path)
+    assert res.returncode == 2
+    assert res.stderr.strip() == "mew: error: bad.json: is a directory"
+    assert not (tmp_path / "first.json").exists()
+
+
+@pytest.mark.parametrize("callback", ["report_context", "report_results", "finalize"])
+def test_output_error_exits_2(mew_cli, benchdir, tmp_path, monkeypatch, callback):
+    finalize = mew.JSONLReporter.finalize
+
+    def fail(self, *args):
+        if callback == "finalize":
+            finalize(self)
+        raise OSError(28, "No space left on device", "results.jsonl")
+
+    monkeypatch.setattr(mew.JSONLReporter, callback, fail)
+    res = mew_cli("run", str(benchdir), "--min-time", "1x", "-o", "results.jsonl", cwd=tmp_path)
+    assert res.returncode == 2
+    assert res.stderr.strip() == "mew: error: results.jsonl: no space left on device"

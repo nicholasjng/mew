@@ -253,7 +253,7 @@ def _build_reporters(
 
     Stdout always reports, as in Google Benchmark: a file adds to it.
 
-    Raises :class:`ValueError` for a file the run can't write to, and for
+    Raises :class:`ValueError` for an invalid output path and for
     ``append`` without a ``.jsonl`` file or with a ``.json`` one, which is a
     single streamed document.
     """
@@ -276,6 +276,8 @@ def _build_reporters(
         # Checked here, as files are only opened once the run starts.
         if not sink.parent.is_dir():
             raise ValueError(f"no such file or directory: {Path(raw).parent}")
+        if sink.is_dir():
+            raise ValueError(f"{raw}: is a directory")
         if fmt == "json":
             reps.append(JSONReporter(output=Path(raw)))
         elif fmt == "jsonl":
@@ -399,21 +401,28 @@ def run(
 
         failures = _Failures()
         reporters.append(failures)
-        _run(
-            entries,
-            reporter=reporters,
-            min_time=min_time,
-            min_warmup_time=min_warmup_time,
-            repetitions=repetitions,
-            random_interleaving=random_interleaving,
-            run_name=run_name,
-            context=context,
-            strict=strict,
-            capture_output=not no_capture,
-            memory_manager=memory_manager,
-            profiler_manager=profiler_manager,
-            dry_run=dry_run,
-        )
+        try:
+            _run(
+                entries,
+                reporter=reporters,
+                min_time=min_time,
+                min_warmup_time=min_warmup_time,
+                repetitions=repetitions,
+                random_interleaving=random_interleaving,
+                run_name=run_name,
+                context=context,
+                strict=strict,
+                capture_output=not no_capture,
+                memory_manager=memory_manager,
+                profiler_manager=profiler_manager,
+                dry_run=dry_run,
+            )
+        except BrokenPipeError:
+            raise  # main() handles a closed stdout.
+        except OSError as e:
+            reason = e.strerror.lower() if e.strerror else str(e)
+            error(f"{e.filename}: {reason}" if e.filename else reason)
+            raise SystemExit(2) from e
 
         # Rendered from what the run already recorded, without running the suite again.
         if profile_dir is not None:
