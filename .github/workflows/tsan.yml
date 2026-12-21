@@ -57,7 +57,7 @@ jobs:
           CC: clang
           CXX: clang++
         run: |
-          MEW_TSAN=1 uv sync \
+          MEW_TSAN=1 uv sync --locked --no-default-groups \
             --python "$CPYTHON_PREFIX/bin/python3" \
             --all-extras --group test \
             --reinstall-package=mew-bench

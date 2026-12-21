@@ -11,9 +11,11 @@ build:
     - ninja-build
   jobs:
     post_create_environment:
-      - pip install uv
+      - python -m pip install uv
     install:
-      - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --all-extras --group docs
+      - >-
+        UV_PROJECT_ENVIRONMENT="$READTHEDOCS_VIRTUALENV_PATH"
+        uv sync --locked --no-default-groups --all-extras --group docs
 
 sphinx:
   configuration: docs/conf.py
