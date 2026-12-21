@@ -50,7 +50,7 @@ def full(tmp_path):
         state.set_counter("bytes_per_second", n, flags=mew.CounterFlags.kIsRate)
         state.set_counter("nan", math.nan)
 
-    out = tmp_path / "full.jsonl.gz"
+    out = tmp_path / "O'Brien full.jsonl.gz"
     mew.run(
         min_time="1x",
         reporter=JSONLReporter(output=out),
@@ -70,7 +70,7 @@ def bare(tmp_path):
         for _ in state:
             pass
 
-    out = tmp_path / "bare.jsonl"
+    out = tmp_path / "O'Brien bare.jsonl"
     mew.run(min_time="1x", reporter=JSONLReporter(output=out))
     return str(out)
 
@@ -78,22 +78,20 @@ def bare(tmp_path):
 def test_mew_rows_types_counters_and_memory_in_every_archive(con, full, bare):
     """`mew_rows` reads counters as a struct list and memory as a struct in a full archive, a bare
     one and both, so arithmetic on them is a number or NULL, never a type error."""
-    for src in (f"'{full}'", f"'{bare}'", f"['{full}', '{bare}']"):
-        types = dict(
-            con.execute(
-                f"SELECT column_name, column_type FROM (DESCRIBE FROM mew_rows({src}))"
-            ).fetchall()
-        )
-        # DuckDB quotes the field names it reserves, such as "name" and "value".
-        assert types["counters"].replace('"', "").startswith("STRUCT(name VARCHAR, value DOUBLE")
-        assert types["memory"].startswith("STRUCT(peak_bytes BIGINT")
+    for src, expected in ((full, 2), (bare, 1), ([full, bare], 3)):
+        # Even an all-null archive must support arithmetic on nested fields.
+        result = con.execute(
+            "SELECT memory.peak_bytes + 1, counters[1].value + 1 FROM mew_rows(?)", [src]
+        ).fetchall()
+        assert len(result) == expected
 
     rows = con.execute(
-        f"""
+        """
         SELECT regexp_extract(name, '[^.:]+$'), params.n, context.dataset.size,
                memory.peak_bytes + 1, memory.total_bytes, len(counters)
-        FROM mew_rows(['{full}', '{bare}']) ORDER BY ALL
-        """
+        FROM mew_rows(?) ORDER BY ALL
+        """,
+        [[full, bare]],
     ).fetchall()
     assert rows == [
         ("bench_bare", None, None, None, None, 0),
@@ -106,11 +104,12 @@ def test_mew_counters_has_a_row_per_counter(con, full, bare):
     """`mew_counters` unnests each row's counters as `counter`, keeping the benchmark's `name`, a
     NaN as a NULL double, and no rows for an archive without counters."""
     rows = con.execute(
-        f"""
+        """
         SELECT regexp_extract(name, '[^.:]+$'), counter, value IS NULL, format.rate,
                run.id IS NOT NULL
-        FROM mew_counters(['{full}', '{bare}']) ORDER BY ALL
-        """
+        FROM mew_counters(?) ORDER BY ALL
+        """,
+        [[full, bare]],
     ).fetchall()
     assert rows == [
         ("bench_fam[n=10]", "bytes_per_second", False, True, True),
@@ -118,21 +117,21 @@ def test_mew_counters_has_a_row_per_counter(con, full, bare):
         ("bench_fam[n=1]", "bytes_per_second", False, True, True),
         ("bench_fam[n=1]", "nan", True, None, True),
     ]
-    assert con.execute(f"SELECT count(*) FROM mew_counters('{bare}')").fetchone() == (0,)
+    assert con.execute("SELECT count(*) FROM mew_counters(?)", [bare]).fetchone() == (0,)
 
 
 def test_mew_rows_fails_on_an_unknown_schema(con, bare, tmp_path):
     """A row of another result schema fails the query, rather than dropping out of it."""
     duckdb = pytest.importorskip("duckdb")
-    with open(bare) as f:
+    with open(bare, encoding="utf-8") as f:
         row = json.loads(f.readline())
     other = tmp_path / "v2.jsonl.gz"
-    with gzip.open(other, "wt") as f:
+    with gzip.open(other, "wt", encoding="utf-8") as f:
         f.write(json.dumps(row | {"schema": "v2"}) + "\n")
     with pytest.raises(duckdb.Error, match="mew: unsupported result schema v2"):
-        con.execute(f"FROM mew_rows(['{bare}', '{other}'])").fetchall()
+        con.execute("FROM mew_rows(?)", [[bare, str(other)]]).fetchall()
 
 
 def test_load_macros_twice_is_harmless(con, bare):
     """Every macro is `CREATE OR REPLACE`, so loading on a connection that has them works."""
-    assert load_macros(con).execute(f"SELECT count(*) FROM mew_rows('{bare}')").fetchone() == (1,)
+    assert load_macros(con).execute("SELECT count(*) FROM mew_rows(?)", [bare]).fetchone() == (1,)
