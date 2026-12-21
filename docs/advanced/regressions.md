@@ -6,6 +6,7 @@
 ## The gate
 
 ```console
+$ mew compare --gate baseline.json candidate.json
 $ mew compare --gate=5% baseline.json candidate.json
 ```
 

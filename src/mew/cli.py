@@ -753,12 +753,10 @@ def _repetitions(value: str) -> int:
     return parsed
 
 
-def _percent(value: str) -> float:
-    """Parse a ``--gate`` percent such as ``5%`` into 5.0.
-
-    The ``%`` suffix is required, so the flag reads unambiguously on the command line,
-    and a result file after a bare ``--gate`` isn't taken for its value.
-    """
+def _gate_threshold(value: str) -> float | bool:
+    """Parse a percentage or select the configured threshold."""
+    if value == "default":
+        return True
     try:
         if not value.endswith("%"):
             raise ValueError
@@ -767,7 +765,7 @@ def _percent(value: str) -> float:
             raise ValueError
         return parsed
     except ValueError:
-        hint = "" if "%" in value else "\nhint: write --gate=<n>%, or put --gate after the files"
+        hint = "" if "%" in value else "\nhint: write --gate=<n>%"
         raise argparse.ArgumentTypeError(f"expected <n>%, got {value!r}{hint}") from None
 
 
@@ -966,7 +964,7 @@ def _add_compare_cmd(sub: argparse._SubParsersAction) -> None:
         "--gate",
         nargs="?",
         const=True,
-        type=_percent,
+        type=_gate_threshold,
         metavar="<n%>",
         help="Print a verdict on each benchmark. Exit with status 3 if one regressed by more than "
         "<n%%> or newly failed. The default is the threshold in [tool.mew.regressions], or 5%%.",
@@ -1098,7 +1096,16 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Parse ``argv`` and dispatch to the selected command. Returns the exit code."""
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args_in = list(sys.argv[1:] if argv is None else argv)
+    if args_in[:1] == ["compare"]:
+        # argparse consumes the next file as an optional value. Keep accepting
+        # a separate percentage, and leave filenames after -- untouched.
+        for i, arg in enumerate(args_in[:-1]):
+            if arg == "--":
+                break
+            if arg == "--gate" and not args_in[i + 1].endswith("%"):
+                args_in[i] = "--gate=default"
+    args = parser.parse_args(args_in)
     func = getattr(args, "_func", None)
     if func is None:
         parser.print_help()
