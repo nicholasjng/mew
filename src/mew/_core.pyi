@@ -1,9 +1,9 @@
 """The mew C++ core (Google Benchmark bindings)."""
 
 import enum
-import types
 from collections.abc import Callable, Sequence
-from typing import Any, Self
+from types import TracebackType
+from typing import Any, Self, TypedDict
 
 import mew._bases
 import mew._reporter
@@ -16,7 +16,11 @@ BENCHMARK_VERSION: str = "v1.10.0-56-g7a233d1c+mew"
 def warmup_free_threading() -> None:
     """Attach one native thread to initialize free-threaded CPython state."""
 
-def cpu_info() -> dict[str, int | bool]:
+class _CPUInfo(TypedDict):
+    num_cpus: int
+    cpu_scaling_enabled: bool
+
+def cpu_info() -> _CPUInfo:
     """
     CPU count, and whether frequency scaling was detected (sysfs on Linux, sysctl on macOS).
     """
@@ -24,9 +28,9 @@ def cpu_info() -> dict[str, int | bool]:
 def run_benchmarks(
     argv: Sequence[str],
     reporter: mew._reporter.Reporter,
-    run_context: dict[str, Any] = {},
-    params: dict[str, dict[str, Any]] = {},
-    versions: dict[str, str | None] = {},
+    run_context: dict[str, Any] = ...,
+    params: dict[str, dict[str, Any]] = ...,
+    versions: dict[str, str | None] = ...,
     capture: mew._runner._OutputCapture | None = None,
     timeout: float = 0.0,
     stderr_fd: int = -1,
@@ -81,18 +85,19 @@ class CounterOneK(enum.Enum):
 class BatchIter:
     """Iterator yielding batch sizes from `State.batches`."""
 
-    def __iter__(self) -> BatchIter: ...
-    def __next__(self) -> int: ...
+    def __iter__(self, /) -> Self: ...
+    def __next__(self, /) -> int: ...
 
 class PauseScope:
     """Context manager that pauses State timing within a scope."""
 
-    def __enter__(self) -> Self: ...
+    def __enter__(self, /) -> Self: ...
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
         exc_value: BaseException | None,
-        traceback: types.TracebackType | None,
+        traceback: TracebackType | None,
+        /,
     ) -> None: ...
 
 class State:
@@ -110,9 +115,9 @@ class State:
     memory, and may return garbage or crash the interpreter.
     """
 
-    def __iter__(self) -> State: ...
-    def __next__(self) -> None: ...
-    def pause(self) -> PauseScope:
+    def __iter__(self, /) -> Self: ...
+    def __next__(self, /) -> None: ...
+    def pause(self, /) -> PauseScope:
         """
         Return a context manager that pauses timing for its ``with`` block.
 
@@ -265,7 +270,10 @@ class State:
         """Iteration count Google Benchmark budgeted for this run."""
 
 def register_benchmark(
-    name: str, fn: Callable[[State], None], options: dict[str, Any] = {}, file: str | None = None
+    name: str,
+    fn: Callable[[State], None],
+    options: dict[str, Any] = ...,
+    file: str | None = None,
 ) -> None:
     """
     Register `fn` as a benchmark under `name`, with mew's normalized benchmark options.
