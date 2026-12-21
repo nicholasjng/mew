@@ -110,6 +110,10 @@ def _terminal_width() -> int:
         os.close(fd)
 
 
+# Keep table columns aligned on redirected streams with a legacy encoding.
+_ASCII_TABLE = str.maketrans({"│": "|", "─": "-", "…": ".", "—": "-", "·": "*", "×": "x"})
+
+
 class Terminal:
     """An output stream with a width in columns and a color setting.
 
@@ -161,7 +165,12 @@ class Terminal:
         """
         lines = obj.render(self.width, color=self._color) if isinstance(obj, Table) else [str(obj)]
         for line in lines:
-            self._file.write(line + "\n")
+            try:
+                self._file.write(line + "\n")
+            except UnicodeEncodeError as e:
+                # Escape unrepresentable names without changing the caller's stream settings.
+                safe = line.translate(_ASCII_TABLE).encode(e.encoding, "backslashreplace")
+                self._file.write(safe.decode(e.encoding) + "\n")
 
 
 def _visible_len(cell: Cell) -> int:
