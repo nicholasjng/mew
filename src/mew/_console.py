@@ -303,15 +303,19 @@ class Table:
         return lines
 
 
-def fmt_time(ns: float) -> str:
+def fmt_time(ns: float | None) -> str:
     """Nanoseconds as ``7.00 s``, in the largest of s/ms/us/ns that keeps the value >= 1."""
+    if ns is None:
+        return "—"
     for threshold, unit in ((1e9, "s"), (1e6, "ms"), (1e3, "us")):
         if abs(ns) >= threshold:
             return f"{ns / threshold:.2f} {unit}"
     return f"{ns:.2f} ns"
 
 
-def fmt_bytes(n: int) -> str:
+def fmt_bytes(n: int | None) -> str:
+    if n is None:
+        return "—"
     for threshold, unit in ((1 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")):
         if n >= threshold:
             return f"{n / threshold:.1f} {unit}"
@@ -348,11 +352,13 @@ def human_readable(value: float, one_k: int, exponent: bool) -> str:
     return mantissa + (_SMALL_SI[-power - 1] if power < 0 else "")
 
 
-def fmt_counter(value: float, fmt: Mapping[str, Any] | None) -> str:
+def fmt_counter(value: float | None, fmt: Mapping[str, Any] | None) -> str:
     """A counter value as Google Benchmark's console shows it, e.g. ``1.2Gi/s``.
 
     ``fmt`` is the counter's ``format`` record from a result row, if it has one.
     """
+    if value is None:
+        return "—"
     fmt = fmt or {}
     text = human_readable(value, fmt.get("one_k", 1000), fmt.get("exponent", False))
     if fmt.get("rate"):

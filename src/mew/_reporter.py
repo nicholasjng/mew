@@ -321,15 +321,18 @@ class RichReporter(Reporter):
         for header in ("Reps", "Real", "± stddev", "CV", "CPU"):
             table.add_column(header, justify="right")
         for rows in groups:
-            real = [row["real_time"] for row in rows]
-            mean, stddev = statistics.fmean(real), statistics.stdev(real)
+            # JSON stores non-finite times as null. Each clock can be missing independently.
+            real = [r["real_time"] for r in rows if r["real_time"] is not None]
+            cpu = [r["cpu_time"] for r in rows if r["cpu_time"] is not None]
+            mean = statistics.fmean(real) if real else None
+            stddev = statistics.stdev(real) if len(real) > 1 else None
             table.add_row(
                 rows[0]["name"],
                 str(len(rows)),
-                fmt_time(statistics.median(real)),
+                fmt_time(statistics.median(real) if real else None),
                 fmt_time(stddev),
-                f"{stddev / abs(mean):.2%}" if mean else "-",
-                fmt_time(statistics.median(row["cpu_time"] for row in rows)),
+                f"{stddev / abs(mean):.2%}" if mean and stddev is not None else "-",
+                fmt_time(statistics.median(cpu) if cpu else None),
             )
         self._term.print()
         for line in table.render(self._width, color=self._term.color):
