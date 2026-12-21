@@ -46,7 +46,7 @@ index 43e693d..b2f892b 100644
  
    struct PerFamilyRunReports {
 diff --git a/src/benchmark_runner.cc b/src/benchmark_runner.cc
-index 9ebc3d5..65b8cab 100644
+index d2a1fee..0ddb307 100644
 --- a/src/benchmark_runner.cc
 +++ b/src/benchmark_runner.cc
 @@ -87,7 +87,8 @@ BenchmarkReporter::Run CreateRunReport(
@@ -67,38 +67,38 @@ index 9ebc3d5..65b8cab 100644
  
      report.memory_result = memory_result;
      report.allocs_per_iter =
-@@ -505,7 +507,8 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+@@ -510,7 +512,7 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
    return memory_result;
  }
  
--void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
+-void BenchmarkRunner::RunProfilerManager(
 +ProfilerManager::Result BenchmarkRunner::RunProfilerManager(
-+    IterationCount profile_iterations) {
+     IterationCount profile_iterations, std::string& error) {
    std::unique_ptr<internal::ThreadManager> manager;
    manager.reset(new internal::ThreadManager(1));
-   b.Setup();
-@@ -514,6 +517,9 @@ void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
-               /*profiler_manager=*/profiler_manager);
+@@ -524,6 +526,9 @@ void BenchmarkRunner::RunProfilerManager(
+   }
    manager.reset();
-   b.Teardown();
+   b.Teardown(/*threads=*/1);
 +  ProfilerManager::Result profile_result;
 +  profiler_manager->GetResult(profile_result);
 +  return profile_result;
  }
  
  void BenchmarkRunner::DoOneRepetition() {
-@@ -574,17 +580,19 @@ void BenchmarkRunner::DoOneRepetition() {
-     memory_result = RunMemoryManager(memory_iterations);
+@@ -585,17 +590,20 @@ void BenchmarkRunner::DoOneRepetition() {
+     memory_result = RunMemoryManager(memory_iterations, pass_error);
    }
  
 +  ProfilerManager::Result profile_result;
-   if (profiler_manager != nullptr &&
+   if (profiler_manager != nullptr && pass_error.empty() &&
        i.results.skipped_ == internal::NotSkipped) {
      // We want to externally profile the benchmark for the same number of
      // iterations because, for example, if we're tracing the benchmark then we
      // want trace data to reasonably match PMU data.
--    RunProfilerManager(iters);
-+    profile_result = RunProfilerManager(iters);
+-    RunProfilerManager(iters, pass_error);
++    profile_result = RunProfilerManager(iters, pass_error);
++    if (!pass_error.empty()) profile_result = {};
    }
  
    // Ok, now actually report.
@@ -107,18 +107,18 @@ index 9ebc3d5..65b8cab 100644
 +      b, i.results, memory_result, i.seconds, num_repetitions_done, repeats,
 +      profile_result);
  
-   if (reports_for_family != nullptr) {
-     ++reports_for_family->num_runs_done;
+   // Mark the failed repetition after copying the measured times.
+   if (!pass_error.empty()) {
 diff --git a/src/benchmark_runner.h b/src/benchmark_runner.h
-index 9a2231a..d8dbc83 100644
+index 89a127c..b5a8c63 100644
 --- a/src/benchmark_runner.h
 +++ b/src/benchmark_runner.h
-@@ -107,7 +107,7 @@ class BenchmarkRunner {
+@@ -108,7 +108,7 @@ class BenchmarkRunner {
+   MemoryManager::Result RunMemoryManager(
+       IterationCount memory_iterations, std::string& error);
  
-   MemoryManager::Result RunMemoryManager(IterationCount memory_iterations);
- 
--  void RunProfilerManager(IterationCount profile_iterations);
-+  ProfilerManager::Result RunProfilerManager(IterationCount profile_iterations);
+-  void RunProfilerManager(
++  ProfilerManager::Result RunProfilerManager(
+       IterationCount profile_iterations, std::string& error);
  
    IterationCount PredictNumItersNeeded(const IterationResults& i) const;
- 
