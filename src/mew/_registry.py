@@ -108,9 +108,11 @@ def case_names(entry: Entry) -> Iterator[tuple[int, str]]:
 
 def selected_cases(entry: Entry) -> Iterator[tuple[int, str]]:
     """Yield ``(case_index, name[label])`` for each case a name filter left selected."""
-    for i, name in case_names(entry):
-        if entry._cases is None or i in entry._cases:
-            yield i, name
+    if entry._cases is None:
+        yield from case_names(entry)
+    elif entry._family is not None:
+        for i in entry._cases:
+            yield i, f"{entry.name}[{entry._family.labels[i]}]"
 
 
 def longest_row_name(entries: Iterable[Entry]) -> int:
@@ -120,8 +122,7 @@ def longest_row_name(entries: Iterable[Entry]) -> int:
     """
     longest = 0
     for entry in entries:
-        cases = [name for _, name in selected_cases(entry)]
-        width = max(map(len, cases or [entry.name]))
+        width = max((len(name) for _, name in selected_cases(entry)), default=len(entry.name))
         if entry.options.get("threads") is not None:
             width += len(f"/threads:{max(thread_counts(entry.options))}")
         longest = max(longest, width)
@@ -141,9 +142,8 @@ def narrow_entry(entry: Entry, filters: Iterable[re.Pattern[str]]) -> Entry | No
     for rx in filters:
         # A plain benchmark, or a family whose own name matches, is selected whole.
         if rx.search(entry.name):
-            selected.update(range(n))
-        else:
-            selected.update(i for i, name in case_names(entry) if rx.search(name))
+            return entry
+        selected.update(i for i, name in case_names(entry) if rx.search(name))
     cases = current & selected
     if not cases:
         return None
