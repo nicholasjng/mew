@@ -13,6 +13,7 @@
 
 #include "abort.h"
 #include "bindings.h"
+#include "timeout.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -201,7 +202,7 @@ void register_reporter(nb::module_& m) {
     m.def(
         "run_benchmarks",
         [](std::vector<std::string> argv, nb::object reporter, nb::dict run_context,
-           nb::dict params, nb::dict versions, nb::object capture) {
+           nb::dict params, nb::dict versions, nb::object capture, double timeout, int stderr_fd) {
             // GB only shuffles the char** array, never writes into the strings.
             std::vector<char*> argp;
             argp.reserve(argv.size());
@@ -217,7 +218,7 @@ void register_reporter(nb::module_& m) {
             size_t count;
             {
                 nb::gil_scoped_release release;
-                count = benchmark::RunSpecifiedBenchmarks(&pr);
+                count = run_with_timeout(pr, timeout, stderr_fd);
             }
 
             // Not cleared here.
@@ -230,7 +231,7 @@ void register_reporter(nb::module_& m) {
             return count;
         },
         "argv"_a, "reporter"_a, "run_context"_a = nb::dict(), "params"_a = nb::dict(),
-        "versions"_a = nb::dict(), "capture"_a = nb::none(),
+        "versions"_a = nb::dict(), "capture"_a = nb::none(), "timeout"_a = 0.0, "stderr_fd"_a = -1,
         "Initialize Google Benchmark with `argv` and run all registered benchmarks,\n"
         "reporting through `reporter`.\n"
         "`params` maps a registered name to its case's parameters, and `versions` to\n"

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from mew._managers import Preset, parse_presets
+from mew._options import parse_timeout
 from mew._registry import project_root
 from mew.regressions import AllowRule, CounterRule, RegressionConfig
 
@@ -16,6 +17,7 @@ __all__ = ["Config", "Preset", "load"]
 
 # `[tool.mew]` keys.
 _KEYS = (
+    "timeout",
     "benchpaths",
     "python-files",
     "setup",
@@ -48,6 +50,8 @@ class Config:
         direction is an improvement per counter. The first match wins.
     profilers : dict[str, Preset]
         The ``[tool.mew.profilers.<name>]`` presets, by name.
+    timeout : float or None
+        Wall-clock limit in seconds per benchmark call for ``mew run``.
     project_root : Path
         Directory of the ``pyproject.toml`` these settings came from. Without
         one, the defaults are in use, rooted at the repository the search
@@ -63,6 +67,7 @@ class Config:
     counters: tuple[CounterRule, ...] = ()
     profilers: dict[str, Preset] = field(default_factory=dict)
     project_root: Path = field(default_factory=Path.cwd)
+    timeout: float | None = None
 
 
 def _read_table(raw: Any, known: Sequence[str], table: str) -> dict[str, Any]:
@@ -154,6 +159,11 @@ def _parse_config(raw: Mapping[str, Any], *, project_root: Path) -> Config:
         profilers=parse_presets(tool.get("profilers", {})),
         project_root=project_root,
     )
+    if "timeout" in tool:
+        try:
+            cfg.timeout = parse_timeout(tool["timeout"])
+        except ValueError as e:
+            raise ValueError(f"timeout: {e}") from e
     if (value := tool.get("benchpaths")) is not None:
         cfg.benchpaths = _parse_str_list(value, "benchpaths")
     if (value := tool.get("python_files")) is not None:

@@ -11,6 +11,7 @@
 
 #include "abort.h"
 #include "bindings.h"
+#include "timeout.h"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -41,6 +42,7 @@ std::string skip_message(const nb::python_error& e, nb::handle file) {
 // Runs `fn` as a benchmark body.
 // An exception skips the benchmark, as nothing may unwind through Google Benchmark.
 void run_python_benchmark(benchmark::State& s, const nb::callable& fn, nb::handle file) {
+    TimeoutScope timeout(s);
     // Avoid Python calls while an abort is pending.
     if (abort_pending()) {
         s.SkipWithError("aborted");

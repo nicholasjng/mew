@@ -34,7 +34,6 @@ from mew import (
     _managers,
     _paths,
     _registry,
-    run as _run,
 )
 from mew._console import (
     Table,
@@ -53,9 +52,11 @@ from mew._options import (
     check_strict,
     parse_min_time,
     parse_min_warmup_time,
+    parse_timeout,
 )
 from mew._registry import compile_name_filter, longest_row_name, selected_cases
 from mew._results import load_runs, result_format
+from mew._runner import _run
 from mew.results import run_summaries
 from mew.typing import BenchmarkResult
 
@@ -350,6 +351,7 @@ def run(
     memory_profiler: str | None,
     profile_dir: Path | None,
     dry_run: bool,
+    timeout: float | None,
 ) -> None:
     """Discover and run benchmarks."""
     # Checked before discovery, so a bad name fails before any benchmark file is imported.
@@ -425,6 +427,7 @@ def run(
                 memory_manager=memory_manager,
                 profiler_manager=profiler_manager,
                 dry_run=dry_run,
+                timeout=cfg.timeout if timeout is None else timeout,
             )
         except BrokenPipeError:
             raise  # main() handles a closed stdout.
@@ -739,6 +742,13 @@ def _warmup_seconds(value: str) -> float:
         raise argparse.ArgumentTypeError(f"expected a duration, got {value!r}") from None
 
 
+def _timeout(value: str) -> float:
+    try:
+        return parse_timeout(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+
+
 def _min_time(value: str) -> str:
     """Validate a duration or an ``Nx`` fixed-iteration count for --min-time."""
     try:
@@ -872,6 +882,13 @@ def _add_run_cmd(sub: argparse._SubParsersAction) -> None:
         default="rich",
         choices=("rich", "json", "jsonl"),
         help="Set the format of standard output. The default is rich, a table.",
+    )
+    p.add_argument(
+        "--timeout",
+        type=_timeout,
+        metavar="<time>",
+        help="Stop the run with status 5 if a benchmark call exceeds <time> of wall-clock time, "
+        "including setup and paused timing. Overrides [tool.mew] timeout. No limit by default.",
     )
     p.add_argument(
         "--min-time",
