@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+from typing import assert_type
 
 import pytest
 
@@ -135,3 +136,20 @@ def test_mew_rows_fails_on_an_unknown_schema(con, bare, tmp_path):
 def test_load_macros_twice_is_harmless(con, bare):
     """Every macro is `CREATE OR REPLACE`, so loading on a connection that has them works."""
     assert load_macros(con).execute("SELECT count(*) FROM mew_rows(?)", [bare]).fetchone() == (1,)
+
+
+def test_load_macros_accepts_single_statement_connections(bare):
+    """A binding may accept one statement per call and return no cursor."""
+    duckdb = pytest.importorskip("duckdb")
+    with duckdb.connect() as db:
+
+        class Connection:
+            def execute(self, sql: str, /) -> None:
+                assert len(db.extract_statements(sql)) == 1
+                db.execute(sql)
+
+        con = Connection()
+        loaded = load_macros(con)
+        assert_type(loaded, Connection)
+        assert loaded is con
+        assert db.execute("SELECT count(*) FROM mew_counters(?)", [bare]).fetchone() == (0,)
