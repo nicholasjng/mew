@@ -221,8 +221,11 @@ def test_threaded_benchmark_skipped_on_gil_build():
     """Threaded mode would deadlock on GB's start barrier under the GIL, so mew
     warns and drops the benchmark, without a row."""
     cap = Capture()
-    with pytest.warns(RuntimeWarning, match="skipped 1 threaded benchmark on a GIL build"):
+    with pytest.warns(
+        RuntimeWarning, match="skipped 1 threaded benchmark on a GIL build"
+    ) as caught:
         assert mew.run(min_time="1x", reporter=cap) == 0
+    assert caught[0].filename == __file__
     assert cap.runs == []
 
 

@@ -232,7 +232,7 @@ def run(
             f"{names_of(skipped)}\n"
             "hint: threads need a free-threaded interpreter",
             RuntimeWarning,
-            stacklevel=2,
+            stacklevel=3,  # Skip run() and the contextlib wrapper for _exclusive_run().
         )
         selected = [e for e in selected if not is_threaded(e.options)]
         if not selected:
