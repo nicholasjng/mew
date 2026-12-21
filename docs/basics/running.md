@@ -54,6 +54,13 @@ This lets you filter the output of `mew list` and pass it back in:
 $ mew list -k sort | grep -v large | mew run -
 ```
 
+For custom names, use `mew list --selectors`.
+Each line contains `<file>::=<name>`, which matches the full name literally, including a case label.
+
+```console
+$ mew list --selectors -t sort | mew run -
+```
+
 ## Run length
 
 By default, mew measures each benchmark for at least half a second.

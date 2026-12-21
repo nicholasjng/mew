@@ -1455,3 +1455,17 @@ def test_run_without_runnable_benchmarks_exits_1(mew_cli, tmp_path, monkeypatch)
     res = mew_cli("run", "bench_t.py", cwd=tmp_path)
     assert res.returncode == 1
     assert res.stderr.startswith("mew: warning: skipped 1 threaded benchmark")
+
+
+def test_exact_selectors_round_trip_custom_names(mew_cli, tmp_path):
+    (tmp_path / "bench_a.py").write_text(
+        "import mew\n"
+        "@mew.benchmark(name='sort')\ndef a(state): pass\n"
+        "@mew.benchmark(name='sorting')\ndef b(state): pass\n"
+        "@mew.parametrize([{'n': 1}, {'n': 2}], name='a+b')\ndef c(state, n): pass\n"
+    )
+    listing = mew_cli("list", "--selectors", "bench_a.py", cwd=tmp_path)
+    assert listing.returncode == 0
+    lines = listing.stdout.splitlines()
+    result = mew_cli("list", "-", stdin=f"{lines[0]}\n{lines[-1]}\n", cwd=tmp_path)
+    assert result.stdout.splitlines() == ["sort", "a+b[n=2]"]
