@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -84,3 +85,9 @@ def _isolated_git(tmp_path, monkeypatch: pytest.MonkeyPatch):
     for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
         monkeypatch.setenv(var, "t@t")
     monkeypatch.delenv("DYLD_INSERT_LIBRARIES", raising=False)
+
+
+@pytest.fixture
+def v1_archive() -> Path:
+    """Frozen output from mew 0.6.0 (41a02476), independent of today's writer."""
+    return Path(__file__).parent / "data" / "mew-0.6.0.jsonl"

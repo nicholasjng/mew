@@ -505,3 +505,12 @@ def test_show_non_finite_measurements(tmp_path, suffix):
     assert "Median of repetitions" in buf.getvalue()
     cells = buf.getvalue().splitlines()[-1].split("│")
     assert [cell.strip() for cell in cells] == ["a::one", "2", "—", "—", "-", "1.00 ns"]
+
+
+def test_read_v1_archive(v1_archive):
+    measured, skipped = read_results(v1_archive, where={"run.name": "base"})
+    assert measured["context"]["mew"] == "0.6.0"
+    assert measured["name"] == "decode[n=8]"
+    assert measured["params"] == {"n": 8}
+    assert measured["real_time"] == 1_000_000
+    assert skipped["skip"] == {"reason": "skipped", "message": "no device"}

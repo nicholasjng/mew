@@ -529,3 +529,14 @@ def test_report_rejects_a_revision_outside_a_repository(tmp_path, monkeypatch, c
 def test_machine_label(context, label):
     """A machine goes by its OS and CPU, or its architecture where the OS names no CPU."""
     assert _report.machine_label(context) == label
+
+
+def test_report_v1_archive(v1_archive, project, monkeypatch):
+    monkeypatch.chdir(project)
+    page = project / "history.html"
+    assert main(["report", str(v1_archive), "-o", str(page)]) == 0
+    (machine,) = _page_data(page.read_text(encoding="utf-8"))["machines"]
+    assert set(machine["bench"]) == {"decode[n=8]"}
+    metrics = machine["bench"]["decode[n=8]"]
+    assert metrics["real_time"]["m"] == [1_000_000, 1_500_000]
+    assert metrics["memory.allocations_per_iteration"]["m"] == [2, 2]

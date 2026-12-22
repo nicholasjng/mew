@@ -1550,3 +1550,25 @@ def test_report_rejects_default_output_linked_to_archive(mew_cli, tmp_path, link
     assert res.returncode == 2
     assert res.stderr.strip() == "mew: error: history.html: would overwrite history.jsonl"
     assert archive.read_bytes() == original
+
+
+def test_show_v1_archive(mew_cli, tmp_path, v1_archive):
+    res = mew_cli("show", str(v1_archive), "--where", "run.name=head", cwd=tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "decode[n=8]" in res.stdout
+    assert "1.50 ms" in res.stdout
+    assert "items=8" in res.stdout
+    assert "no device" in res.stdout
+
+
+def test_gate_v1_archive_by_run_id(mew_cli, tmp_path, v1_archive):
+    res = mew_cli(
+        "compare",
+        f"{v1_archive}@01a29d25-a8df",
+        f"{v1_archive}@01a29d25-a8fe",
+        "--gate",
+        cwd=tmp_path,
+    )
+    assert res.returncode == 3, res.stderr
+    assert "decode[n=8]" in res.stderr
+    assert "+50.00%" in res.stderr
