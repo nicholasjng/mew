@@ -277,12 +277,19 @@ def _build_reporters(
         raise ValueError("--append needs a .jsonl or .jsonl.gz output and no .json output")
 
     reps: list[Reporter] = []
-    seen: set[Path] = set()
+    seen: set[Path | tuple[int, int]] = set()
     for raw, fmt in zip(outputs, formats, strict=True):
         sink = Path(raw).resolve()
-        if sink in seen:
+        # Existing outputs may be hard links. Resolve aliases of new paths too.
+        try:
+            info = sink.stat()
+        except FileNotFoundError:
+            key = sink
+        else:
+            key = (info.st_dev, info.st_ino)
+        if key in seen:
             raise ValueError(f"duplicate output file: {raw}")
-        seen.add(sink)
+        seen.add(key)
         # Checked here, as files are only opened once the run starts.
         if not sink.parent.is_dir():
             raise ValueError(f"no such file or directory: {Path(raw).parent}")
@@ -399,7 +406,7 @@ def run(
             # Recorded as provenance, so `mew compare` shows where files differ.
             context["profilers"] = {slot: m.record for slot, m in managers.items()}
 
-        with _usage_error(ValueError):
+        with _usage_error(ValueError, OSError):
             reporters = _build_reporters(
                 output,
                 stdout_format=format,

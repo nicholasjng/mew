@@ -1506,3 +1506,47 @@ def test_exact_selectors_round_trip_custom_names(mew_cli, tmp_path):
     assert result.returncode == 0, result.stderr
     rows = json.loads(result.stdout)["benchmarks"]
     assert [(r["name"], r["params"]) for r in rows] == [("sort", {}), ("a+b[n=2]", {"n": 2})]
+
+
+@pytest.fixture(params=["hardlink", "symlink"])
+def link_output(request):
+    def link(path, target):
+        try:
+            if request.param == "hardlink":
+                path.hardlink_to(target)
+            else:
+                path.symlink_to(target)
+        except (OSError, NotImplementedError) as exc:
+            pytest.skip(f"{request.param} unavailable: {exc}")
+
+    return link
+
+
+def test_run_rejects_linked_outputs_before_truncation(mew_cli, tmp_path, benchdir, link_output):
+    first = tmp_path / "first.jsonl"
+    first.write_bytes(b"keep me")
+    link_output(tmp_path / "second.jsonl", first)
+    res = mew_cli(
+        "run",
+        str(benchdir),
+        "--min-time=1x",
+        "-o",
+        "first.jsonl",
+        "-o",
+        "second.jsonl",
+        cwd=tmp_path,
+    )
+    assert res.returncode == 2
+    assert res.stderr.strip() == "mew: error: duplicate output file: second.jsonl"
+    assert first.read_bytes() == b"keep me"
+
+
+def test_report_rejects_default_output_linked_to_archive(mew_cli, tmp_path, link_output):
+    archive = tmp_path / "history.jsonl"
+    _write_jsonl(archive, [_row("bench", 1.0)])
+    original = archive.read_bytes()
+    link_output(tmp_path / "history.html", archive)
+    res = mew_cli("report", archive.name, cwd=tmp_path)
+    assert res.returncode == 2
+    assert res.stderr.strip() == "mew: error: history.html: would overwrite history.jsonl"
+    assert archive.read_bytes() == original
