@@ -10,6 +10,7 @@ There is no East-Asian width handling.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from collections.abc import Mapping
 from typing import Any, TextIO
@@ -208,6 +209,21 @@ def _format_cell(cell: Cell, width: int, justify: str, color: bool) -> str:
     return " " * pad + body if justify == "right" else body + " " * pad
 
 
+def markdown_code(text: str) -> str:
+    """Quote a nonempty name as a Markdown code span."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    # Separate boundary backticks from the fence. Markdown strips one pair of
+    # padding spaces unless the entire span consists of spaces.
+    if (
+        text.startswith("`")
+        or text.endswith("`")
+        or (text.startswith(" ") and text.endswith(" ") and text.strip(" "))
+    ):
+        text = f" {text} "
+    return f"{fence}{text}{fence}"
+
+
 class Table:
     """A simple column table: fixed columns sized to content, one flexible column.
 
@@ -297,8 +313,8 @@ class Table:
 
         def text(cell: Cell, i: int) -> str:
             s = cell if isinstance(cell, str) else "".join(t for t, _ in cell)
-            if i == self._flex and s and "`" not in s:
-                s = f"`{s}`"
+            if i == self._flex and s:
+                s = markdown_code(s)
             # A pipe would end the cell, even inside a code span.
             return s.replace("|", r"\|")
 

@@ -20,6 +20,7 @@ from mew._console import (
     fmt_bytes,
     fmt_counter,
     fmt_time,
+    markdown_code,
     overflow,
     plural,
     sgr,
@@ -381,7 +382,10 @@ def _regression_panel(
     lines = [f"Regressions (threshold +{default_threshold:.1f}%):"]
     if markdown:
         lines.append("")
-        lines += [f"- {mark.strip()} `{name}` {' '.join(details)}" for mark, name, details in items]
+        lines += [
+            f"- {mark.strip()} {markdown_code(name)} {' '.join(details)}"
+            for mark, name, details in items
+        ]
     else:
         lines += [f"  {mark} {name}   {'   '.join(details)}" for mark, name, details in items]
 

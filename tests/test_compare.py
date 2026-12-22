@@ -1078,3 +1078,25 @@ def test_unknown_format_is_an_error(tmp_path: Path) -> None:
     other, base = _write_pair(tmp_path, other=[_row("b", 1.0)], base=[_row("b", 1.0)])
     with pytest.raises(ValueError, match="unknown format 'html'"):
         compare([base, other], format="html")
+
+
+@pytest.mark.parametrize(
+    ("name", "span"),
+    [
+        ("sort[a`b]", "``sort[a`b]``"),
+        ("`sort``", "``` `sort`` ```"),
+        ("a``b|c`d", "```a``b|c`d```"),
+        (" padded ", "`  padded  `"),
+    ],
+)
+def test_markdown_preserves_names_in_tables_and_verdicts(tmp_path, name, span):
+    other, base = _write_pair(tmp_path, other=[_row(name, 120)], base=[_row(name, 100)])
+    console = Console()
+    assert (
+        compare([base, other], format="markdown", regressions=RegressionConfig(5), terminal=console)
+        == 3
+    )
+    lines = console.export_text().splitlines()
+    cell = span.replace("|", r"\|")
+    assert any(line.startswith(f"| {cell} |") for line in lines)
+    assert f"- ❌ {span} +20.00%" in lines
