@@ -52,9 +52,9 @@ build = [
     "ty>=1.0.0",
 ]
 docs = [
-    "sphinx>=8",
     "furo>=2024.8",
     "myst-parser>=4",
+    "sphinx>=8",
     "sphinx-design>=0.6",
     "sphinx-copybutton>=0.5",
     "sphinx-autodoc-typehints>=2.4",
@@ -65,7 +65,7 @@ test = ["pytest>=9", "coverage>=7.10"]
 [tool.uv]
 default-groups = ["build"]
 exclude-newer = "1 week"
-exclude-newer-package = { ruff = false, ty = false, nanobind = false, scikit-build-core = false }
+exclude-newer-package = { nanobind = false, ruff = false, ty = false }
 
 [project.scripts]
 mew = "mew.cli:main"

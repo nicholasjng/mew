@@ -9,9 +9,9 @@ import mew._bases
 import mew._reporter
 import mew._runner
 
-BENCHMARK_COMMIT: str = "7a233d1c4d1525c91e81ec05b0928694b146585a"
+BENCHMARK_COMMIT: str = "44fe2bc08fd94dc07c531b8aa8c839e49f1314fc"
 
-BENCHMARK_VERSION: str = "v1.10.0-56-g7a233d1c+mew"
+BENCHMARK_VERSION: str = "v1.10.0-57-g44fe2bc0+mew"
 
 def warmup_free_threading() -> None:
     """Attach one native thread to initialize free-threaded CPython state."""
