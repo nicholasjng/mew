@@ -1,5 +1,5 @@
 diff --git a/src/benchmark_runner.cc b/src/benchmark_runner.cc
-index 0655569..d2a1fee 100644
+index 0655569..c8092d3 100644
 --- a/src/benchmark_runner.cc
 +++ b/src/benchmark_runner.cc
 @@ -496,3 +496,3 @@ void BenchmarkRunner::RunWarmUp() {
@@ -7,25 +7,31 @@ index 0655569..d2a1fee 100644
 -    IterationCount memory_iterations) {
 +    IterationCount memory_iterations, std::string& error) {
    std::unique_ptr<internal::ThreadManager> manager;
-@@ -504,2 +504,5 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+@@ -504,2 +504,8 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
        RunInThreadMemory(&b, memory_iterations, manager.get(), memory_manager);
-+  if (manager->results.skipped_ == internal::SkippedWithError) {
-+    error = "memory pass: " + manager->results.skip_message_;
++  {
++    MutexLock l(manager->GetBenchmarkMutex());
++    if (manager->results.skipped_ == internal::SkippedWithError) {
++      error = "memory pass: " + manager->results.skip_message_;
++    }
 +  }
    manager.reset();
-@@ -509,3 +512,4 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+@@ -509,3 +515,4 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
  
 -void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
 +void BenchmarkRunner::RunProfilerManager(
 +    IterationCount profile_iterations, std::string& error) {
    std::unique_ptr<internal::ThreadManager> manager;
-@@ -517,2 +521,5 @@ void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
+@@ -517,2 +524,8 @@ void BenchmarkRunner::RunProfilerManager(IterationCount profile_iterations) {
                /*profiler_manager=*/profiler_manager);
-+  if (manager->results.skipped_ == internal::SkippedWithError) {
-+    error = "profiler pass: " + manager->results.skip_message_;
++  {
++    MutexLock l(manager->GetBenchmarkMutex());
++    if (manager->results.skipped_ == internal::SkippedWithError) {
++      error = "profiler pass: " + manager->results.skip_message_;
++    }
 +  }
    manager.reset();
-@@ -567,6 +574,7 @@ void BenchmarkRunner::DoOneRepetition() {
+@@ -567,6 +580,7 @@ void BenchmarkRunner::DoOneRepetition() {
             "then we should have accepted the current iteration run.");
    }
  
@@ -33,7 +39,7 @@ index 0655569..d2a1fee 100644
    // Produce memory measurements if requested.
    MemoryManager::Result memory_result;
    if (memory_manager != nullptr && i.results.skipped_ == internal::NotSkipped) {
-@@ -574,21 +582,27 @@ void BenchmarkRunner::DoOneRepetition() {
+@@ -574,21 +588,27 @@ void BenchmarkRunner::DoOneRepetition() {
      // allocations in benchmarks that are not properly managed.
      const IterationCount memory_iterations =
          std::min<IterationCount>(16, iters);
