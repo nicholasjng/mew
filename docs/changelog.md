@@ -1,15 +1,35 @@
 # Changelog
 
 Versions follow [semantic versioning](https://semver.org/).
-Until 1.0, minor releases may break the API.
 The [stability policy](reference/stability.md) says what counts as a break.
 
-## Unreleased
+## Version 1.0.0 (Dec 22, 2026)
+
+Starting with 1.0, breaking changes to the documented Python API, CLI flags and exit codes, or `[tool.mew]` configuration require a major release.
+
+### Changed
+
+- `[tool.mew]` rejects blank discovery paths, file patterns and setup paths, and conflicting spellings of the same profiler option.
+  Move any `path::filter` selectors from `benchpaths` to the command line.
+- Starting a second benchmark run while one is in progress raises `RuntimeError`.
+  Benchmarks can still use multiple threads.
+- `mew run` exits with status 1 when no benchmark runs.
+- `mew compare --gate` now catches a failed candidate repetition even when other repetitions succeed.
 
 ### Added
 
+- `mew run --timeout 30s` sets a wall-clock limit for each benchmark call.
+  A timeout stops the process with status 5.
+  You can also set `timeout` in `[tool.mew]`.
+- `mew list --selectors` prints selectors you can pipe to `mew run -`, including for benchmarks with custom names.
 - `mew compare --format markdown` and `compare(format="markdown")` print the comparison as GitHub-flavored Markdown, such as for a pull request comment or a CI job summary.
   The document has the full table, and the verdicts of `--gate` in place of the panel on standard error.
+
+### Fixed
+
+- `mew compare --gate` accepts result paths directly after the flag.
+- The CLI rejects conflicting output paths before opening files and reports result-file errors with exit status 2.
+- `mew show` handles null measurements in saved results.
 
 ## Version 0.6.0 (Dec 17, 2026)
 

@@ -89,10 +89,12 @@ def _parse_str_list(raw: Any, key: str) -> list[str]:
     case must be handled before the list case.
     """
     if isinstance(raw, str):
-        return [raw]
-    if isinstance(raw, list) and all(isinstance(x, str) for x in raw):
-        return raw
-    raise ValueError(f"[tool.mew] {key} must be a string or a list of strings")
+        raw = [raw]
+    if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
+        raise ValueError(f"[tool.mew] {key} must be a string or a list of strings")
+    if any(not entry.strip() for entry in raw):
+        raise ValueError(f"[tool.mew] {key} entries must not be blank")
+    return raw
 
 
 def _parse_str(tool: dict[str, Any], key: str) -> str | None:
@@ -100,6 +102,8 @@ def _parse_str(tool: dict[str, Any], key: str) -> str | None:
     value = tool.get(key)
     if value is not None and not isinstance(value, str):
         raise ValueError(f"[tool.mew] {key} must be a string")
+    if value is not None and not value.strip():
+        raise ValueError(f"[tool.mew] {key} must not be blank")
     return value
 
 
@@ -160,6 +164,8 @@ def _parse_config(raw: Mapping[str, Any], *, project_root: Path) -> Config:
             raise ValueError(f"timeout: {e}") from e
     if (value := tool.get("benchpaths")) is not None:
         cfg.benchpaths = _parse_str_list(value, "benchpaths")
+        if any("::" in path for path in cfg.benchpaths):
+            raise ValueError("[tool.mew] benchpaths takes paths only. Pass selectors on the CLI.")
     if (value := tool.get("python_files")) is not None:
         cfg.python_files = _parse_str_list(value, "python-files")
     return cfg

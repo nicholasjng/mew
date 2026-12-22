@@ -65,6 +65,15 @@ def test_load_reads_every_setting(tmp_path: Path):
     ("setting", "message"),
     [
         ("benchpaths = 42", "benchpaths must be a string or a list of strings"),
+        ('benchpaths = ""', "benchpaths entries must not be blank"),
+        ('benchpaths = ["perf", "bench::foo"]', "benchpaths takes paths only"),
+        ('benchpaths = "benchmarks::["', "benchpaths takes paths only"),
+        ('python-files = ["*.py", "  "]', "python-files entries must not be blank"),
+        ('setup = " "', "setup must not be blank"),
+        (
+            '[tool.mew.profilers.fine]\nclass = "m:C"\nsample-rate = 1\nsample_rate = 2',
+            "[tool.mew.profilers.fine]: multiple options map to 'sample_rate'",
+        ),
         ("setup = 95", "setup must be a string"),
         # A typo would otherwise load the default.
         (

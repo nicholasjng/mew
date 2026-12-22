@@ -122,7 +122,14 @@ def parse_presets(raw: Any) -> dict[str, Preset]:
         spec = body.get("class")
         if not isinstance(spec, str) or ":" not in spec:
             raise ValueError(f"{where}: 'class' must be a 'module:Class' or 'path.py:Class' string")
-        options = {k.replace("-", "_"): v for k, v in body.items() if k not in _RESERVED_KEYS}
+        options = {}
+        for key, value in body.items():
+            if key in _RESERVED_KEYS:
+                continue
+            keyword = key.replace("-", "_")
+            if keyword in options:
+                raise ValueError(f"{where}: multiple options map to {keyword!r}")
+            options[keyword] = value
         presets[name] = Preset(spec=spec, options=options, name=name)
     return presets
 

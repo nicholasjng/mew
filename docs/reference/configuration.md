@@ -14,6 +14,10 @@ setup = "benchmarks/conf.py"               # imported before any benchmark file
 timeout = "30s"                           # wall-clock limit per benchmark call
 ```
 
+Use file or directory paths in `benchpaths` and pass `path::filter` selectors on the command line.
+Entries in `benchpaths` and `python-files` and the `setup` path must be nonblank.
+Profiler options map dashes to underscores, so specifying both `sample-rate` and `sample_rate` in one preset is an error.
+
 `timeout` accepts a positive duration such as `30`, `"500ms"`, `"30s"` or `"1m"`.
 Bare numbers denote seconds.
 By default, calls have no time limit.

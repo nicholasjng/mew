@@ -25,7 +25,7 @@ from mew._reporter import (
 )
 from mew._runner import run
 
-__version__ = "0.6.0"
+__version__ = "1.0.0"
 
 # Registrations hold Python callables, which must be released while the interpreter is alive.
 atexit.register(_clear_registered_benchmarks)
