@@ -62,13 +62,13 @@ jobs:
             --all-extras --group test \
             --reinstall-package=mew-bench
 
-      # The faulthandler timeout starts a watchdog thread for each test.
-      # memray swaps the raw allocator while that thread reads it,
-      # which TSAN reports as a race in CPython.
       - name: Run tests under ThreadSanitizer
         run: |
-          TSAN_OPTIONS="halt_on_error=1:detect_deadlocks=0:print_full_thread_history=1:suppressions=$CPYTHON_SRC/Tools/tsan/suppressions_free_threading.txt:log_path=$RUNNER_TEMP/tsan-report" \
-            .venv/bin/python -m pytest --capture no -o faulthandler_timeout=0
+          # memray swaps allocators while CPython threads can still read them.
+          suppressions="$CPYTHON_SRC/Tools/tsan/suppressions_free_threading.txt"
+          printf '\nrace:PyMem_SetAllocator\n' >> "$suppressions"
+          TSAN_OPTIONS="halt_on_error=0:detect_deadlocks=0:print_full_thread_history=1:suppressions=$suppressions:log_path=$RUNNER_TEMP/tsan-report" \
+            .venv/bin/python -m pytest -v --capture no -o faulthandler_timeout=0
 
       - name: Print ThreadSanitizer reports
         if: always()
