@@ -153,3 +153,14 @@ def test_load_macros_accepts_single_statement_connections(bare):
         assert_type(loaded, Connection)
         assert loaded is con
         assert db.execute("SELECT count(*) FROM mew_counters(?)", [bare]).fetchone() == (0,)
+
+
+def test_macros_read_v1_archive(con, v1_archive):
+    rows = con.execute(
+        """
+        SELECT run.name, params.n, memory.peak_bytes, counter, value
+        FROM mew_counters(?) ORDER BY run.name
+        """,
+        [str(v1_archive)],
+    ).fetchall()
+    assert rows == [("base", 8, 1024, "items", 8), ("head", 8, 1024, "items", 8)]
