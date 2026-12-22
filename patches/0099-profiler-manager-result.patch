@@ -46,7 +46,7 @@ index 43e693d..b2f892b 100644
  
    struct PerFamilyRunReports {
 diff --git a/src/benchmark_runner.cc b/src/benchmark_runner.cc
-index d2a1fee..0ddb307 100644
+index c8092d3..efd5835 100644
 --- a/src/benchmark_runner.cc
 +++ b/src/benchmark_runner.cc
 @@ -87,7 +87,8 @@ BenchmarkReporter::Run CreateRunReport(
@@ -67,7 +67,7 @@ index d2a1fee..0ddb307 100644
  
      report.memory_result = memory_result;
      report.allocs_per_iter =
-@@ -510,7 +512,7 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
+@@ -513,7 +515,7 @@ MemoryManager::Result BenchmarkRunner::RunMemoryManager(
    return memory_result;
  }
  
@@ -76,7 +76,7 @@ index d2a1fee..0ddb307 100644
      IterationCount profile_iterations, std::string& error) {
    std::unique_ptr<internal::ThreadManager> manager;
    manager.reset(new internal::ThreadManager(1));
-@@ -524,6 +526,9 @@ void BenchmarkRunner::RunProfilerManager(
+@@ -530,6 +532,9 @@ void BenchmarkRunner::RunProfilerManager(
    }
    manager.reset();
    b.Teardown(/*threads=*/1);
@@ -86,7 +86,7 @@ index d2a1fee..0ddb307 100644
  }
  
  void BenchmarkRunner::DoOneRepetition() {
-@@ -585,17 +590,20 @@ void BenchmarkRunner::DoOneRepetition() {
+@@ -591,17 +596,20 @@ void BenchmarkRunner::DoOneRepetition() {
      memory_result = RunMemoryManager(memory_iterations, pass_error);
    }
  
